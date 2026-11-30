@@ -278,6 +278,53 @@ func TestCronService_ComputeNextRun(t *testing.T) {
 	}
 }
 
+func TestCronService_RejectsInvalidSchedulesBeforePersisting(t *testing.T) {
+	cs, path := setupService(t, nil)
+	defer os.Remove(path)
+	now := time.Now().UnixMilli()
+
+	tests := []struct {
+		name     string
+		schedule CronSchedule
+	}{
+		{name: "zero interval", schedule: CronSchedule{Kind: "every", EveryMS: int64Ptr(0)}},
+		{name: "interval too large", schedule: CronSchedule{Kind: "every", EveryMS: int64Ptr(MaxScheduleIntervalMS + 1)}},
+		{name: "invalid cron", schedule: CronSchedule{Kind: "cron", Expr: "not a cron"}},
+		{name: "past one-shot", schedule: CronSchedule{Kind: "at", AtMS: int64Ptr(now - 2*schedulePastGraceMS)}},
+		{name: "unknown kind", schedule: CronSchedule{Kind: "later"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, err := cs.AddJob("invalid", tt.schedule, "message", "cli", "test"); err == nil {
+				t.Fatal("AddJob() error = nil, want invalid schedule rejection")
+			}
+			if jobs := cs.ListJobs(true); len(jobs) != 0 {
+				t.Fatalf("invalid schedule was persisted: %+v", jobs)
+			}
+		})
+	}
+}
+
+func TestCronService_RejectsInvalidUpdateAndPreservesJob(t *testing.T) {
+	cs, path := setupService(t, nil)
+	defer os.Remove(path)
+	interval := int64(60_000)
+	job, err := cs.AddJob("valid", CronSchedule{Kind: "every", EveryMS: &interval}, "message", "cli", "test")
+	if err != nil {
+		t.Fatalf("AddJob() error = %v", err)
+	}
+
+	job.Schedule = CronSchedule{Kind: "cron", Expr: "invalid"}
+	if err := cs.UpdateJob(job); err == nil {
+		t.Fatal("UpdateJob() error = nil, want invalid schedule rejection")
+	}
+	stored, ok := cs.GetJob(job.ID)
+	if !ok || stored.Schedule.Kind != "every" || stored.State.NextRunAtMS == nil {
+		t.Fatalf("invalid update changed stored job: %+v", stored)
+	}
+}
+
 // 3. Test Execution Flow
 func TestCronService_ExecutionFlow(t *testing.T) {
 	var mu sync.Mutex
@@ -429,10 +476,7 @@ func TestCronService_RestartRunsOverdueOneShot(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "jobs.json")
 	cs := NewCronService(path, nil)
 	at := time.Now().Add(-time.Minute).UnixMilli()
-	job, err := cs.AddJob("overdue", CronSchedule{Kind: "at", AtMS: &at}, "reminder", "cli", "direct")
-	if err != nil {
-		t.Fatal(err)
-	}
+	job := addPersistedCronJob(t, cs, CronSchedule{Kind: "at", AtMS: &at})
 	// Persist the state of a pending task whose deadline passed while stopped.
 	job.State.NextRunAtMS = &at
 	if err := cs.UpdateJob(job); err != nil {
@@ -452,6 +496,33 @@ func TestCronService_RestartRunsOverdueOneShot(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("overdue reminder did not run")
 	}
+}
+
+func addPersistedCronJob(t *testing.T, cs *CronService, schedule CronSchedule) *CronJob {
+	t.Helper()
+	now := time.Now().UnixMilli()
+	job := &CronJob{
+		ID:             generateID(),
+		Name:           "persisted",
+		Enabled:        true,
+		Schedule:       schedule,
+		Payload:        CronPayload{Kind: "agent_turn", Message: "reminder", Channel: "cli", To: "direct"},
+		State:          CronJobState{NextRunAtMS: schedule.AtMS},
+		CreatedAtMS:    now,
+		UpdatedAtMS:    now,
+		DeleteAfterRun: true,
+	}
+	cs.mu.Lock()
+	defer cs.mu.Unlock()
+	if err := cs.beginUpdate(); err != nil {
+		t.Fatal(err)
+	}
+	defer cs.rollbackUpdate()
+	cs.store.Jobs = append(cs.store.Jobs, *job)
+	if err := cs.saveStoreUnsafe(); err != nil {
+		t.Fatal(err)
+	}
+	return job
 }
 
 func TestCronService_PersistsExecutionFailure(t *testing.T) {

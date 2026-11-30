@@ -1,7 +1,9 @@
 package tools
 
 import (
+	"io"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 )
@@ -99,4 +101,57 @@ func TestProcessSession_ToSessionInfo(t *testing.T) {
 	require.Equal(t, "running", info.Status)
 	require.Equal(t, 12345, info.PID)
 	require.Equal(t, int64(1000), info.StartedAt)
+}
+
+type blockingWriteCloser struct {
+	started chan struct{}
+	release chan struct{}
+}
+
+func (w *blockingWriteCloser) Write(p []byte) (int, error) {
+	close(w.started)
+	<-w.release
+	return len(p), nil
+}
+
+func (*blockingWriteCloser) Close() error { return nil }
+
+var _ io.WriteCloser = (*blockingWriteCloser)(nil)
+
+func TestProcessSession_BlockingWriteDoesNotBlockStatus(t *testing.T) {
+	writer := &blockingWriteCloser{
+		started: make(chan struct{}),
+		release: make(chan struct{}),
+	}
+	session := &ProcessSession{
+		ID:           "blocked-write",
+		Status:       "running",
+		PID:          12345,
+		stdinWriter:  writer,
+		outputBuffer: nil,
+	}
+
+	writeDone := make(chan error, 1)
+	go func() {
+		writeDone <- session.Write("input")
+	}()
+	select {
+	case <-writer.started:
+	case <-time.After(time.Second):
+		t.Fatal("write did not start")
+	}
+
+	statusDone := make(chan string, 1)
+	go func() {
+		statusDone <- session.GetStatus()
+	}()
+	select {
+	case status := <-statusDone:
+		require.Equal(t, "running", status)
+	case <-time.After(200 * time.Millisecond):
+		t.Fatal("status query blocked behind stdin write")
+	}
+
+	close(writer.release)
+	require.NoError(t, <-writeDone)
 }

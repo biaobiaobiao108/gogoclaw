@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -155,6 +156,48 @@ func TestNewSafeDialContext_AllowsWhitelistedPrivateDNSResolution(t *testing.T) 
 	case <-accepted:
 	case <-time.After(time.Second):
 		t.Fatal("expected localhost listener to accept a connection")
+	}
+}
+
+func TestNewSafeDialContext_ProxyAllowanceIsLimitedToConfiguredFirstHop(t *testing.T) {
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer proxy.Close()
+	proxyURL, err := url.Parse(proxy.URL)
+	if err != nil {
+		t.Fatalf("url.Parse() error = %v", err)
+	}
+
+	for _, scheme := range []string{"http", "https", "socks5", "socks5h"} {
+		t.Run(scheme, func(t *testing.T) {
+			configuredProxy := *proxyURL
+			configuredProxy.Scheme = scheme
+			client, err := CreateSafeHTTPClient(SafeHTTPClientOptions{
+				ProxyURL: configuredProxy.String(),
+				Timeout:  time.Second,
+			})
+			if err != nil {
+				t.Fatalf("CreateSafeHTTPClient() error: %v", err)
+			}
+
+			req, err := http.NewRequest(http.MethodGet, "http://example.com/", nil)
+			if err != nil {
+				t.Fatalf("http.NewRequest() error: %v", err)
+			}
+			AllowConfiguredProxyFirstHop(req, client.Transport)
+
+			dialContext := NewSafeDialContext(&net.Dialer{Timeout: time.Second}, nil, nil)
+			conn, err := dialContext(req.Context(), "tcp", proxyURL.Host)
+			if err != nil {
+				t.Fatalf("expected configured proxy first hop to be allowed, got %v", err)
+			}
+			_ = conn.Close()
+			if _, err := dialContext(req.Context(), "tcp", "127.0.0.2:7890"); err == nil ||
+				!strings.Contains(err.Error(), "private") {
+				t.Fatalf("expected unrelated private host to stay blocked, got %v", err)
+			}
+		})
 	}
 }
 

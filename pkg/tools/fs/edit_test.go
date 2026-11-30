@@ -6,9 +6,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // TestEditTool_EditFile_Success verifies successful file editing
@@ -461,4 +463,109 @@ func TestEditFileTool_Restricted_FileNotFound(t *testing.T) {
 	result := tool.Execute(ctx, args)
 	assert.True(t, result.IsError)
 	assert.Contains(t, result.ForLLM, "not found")
+}
+
+func TestEditFileTool_RejectsFileOverSizeLimit(t *testing.T) {
+	workspace := t.TempDir()
+	path := filepath.Join(workspace, "large.txt")
+	require.NoError(t, os.WriteFile(path, []byte("0123456789"), 0o600))
+
+	tool := NewEditFileToolWithLimit(workspace, true, 8)
+	result := tool.Execute(context.Background(), map[string]any{
+		"path":     "large.txt",
+		"old_text": "0123",
+		"new_text": "abcd",
+	})
+
+	assert.True(t, result.IsError)
+	assert.Contains(t, result.ForLLM, "size limit")
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, "0123456789", string(data))
+}
+
+func TestEditFileTool_RejectsOversizedReplacementBeforeBuildingResult(t *testing.T) {
+	workspace := t.TempDir()
+	path := filepath.Join(workspace, "small.txt")
+	require.NoError(t, os.WriteFile(path, []byte("tiny"), 0o600))
+
+	tool := NewEditFileToolWithLimit(workspace, true, 8)
+	result := tool.Execute(context.Background(), map[string]any{
+		"path":     "small.txt",
+		"old_text": "tiny",
+		"new_text": "replacement-too-large",
+	})
+
+	assert.True(t, result.IsError)
+	assert.Contains(t, result.ForLLM, "size limit")
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, "tiny", string(data))
+}
+
+func TestAppendFileTool_RejectsResultOverSizeLimit(t *testing.T) {
+	workspace := t.TempDir()
+	path := filepath.Join(workspace, "near-limit.txt")
+	require.NoError(t, os.WriteFile(path, []byte("123456"), 0o600))
+
+	tool := NewAppendFileToolWithLimit(workspace, true, 8)
+	result := tool.Execute(context.Background(), map[string]any{
+		"path":    "near-limit.txt",
+		"content": "789",
+	})
+
+	assert.True(t, result.IsError)
+	assert.Contains(t, result.ForLLM, "size limit")
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, "123456", string(data))
+}
+
+func TestConcurrentAppendPreservesEveryUpdate(t *testing.T) {
+	workspace := t.TempDir()
+	path := filepath.Join(workspace, "shared.txt")
+	require.NoError(t, os.WriteFile(path, nil, 0o600))
+
+	tool := NewAppendFileTool(workspace, true)
+	const writers = 16
+	var wg sync.WaitGroup
+	errs := make(chan string, writers)
+	for i := 0; i < writers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			result := tool.Execute(context.Background(), map[string]any{
+				"path":    "shared.txt",
+				"content": "x",
+			})
+			if result.IsError {
+				errs <- result.ForLLM
+			}
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for errText := range errs {
+		t.Fatalf("concurrent append failed: %s", errText)
+	}
+
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Len(t, data, writers)
+}
+
+func TestWriteFileIfUnchangedDetectsExternalChange(t *testing.T) {
+	workspace := t.TempDir()
+	path := filepath.Join(workspace, "versioned.txt")
+	fs := buildFs(workspace, true, nil)
+	require.NoError(t, fs.WriteFile(path, []byte("first")))
+	expected, err := fs.ReadFile(path)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(path, []byte("second"), 0o600))
+
+	err = fs.WriteFileIfUnchanged(path, expected, []byte("updated"))
+	assert.ErrorIs(t, err, ErrFileChanged)
+	data, readErr := os.ReadFile(path)
+	require.NoError(t, readErr)
+	assert.Equal(t, "second", string(data))
 }

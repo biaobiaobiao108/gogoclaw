@@ -76,6 +76,11 @@ export function ExecSection({ form, onFieldChange }: ExecSectionProps) {
         checked={form.approvalYolo}
         onCheckedChange={(checked) => onFieldChange("approvalYolo", checked)}
       />
+      {form.approvalYolo && (
+        <div className="bg-destructive/10 text-destructive rounded-md px-3 py-2 text-sm">
+          {t("pages.config.approval_yolo_high_risk")}
+        </div>
+      )}
       <SwitchCardField
         label={t("pages.config.approval_enabled")}
         hint={t("pages.config.approval_enabled_hint")}

@@ -371,10 +371,12 @@
       "interval_minutes": 5
     },
     "append_file": {
-      "enabled": true
+      "enabled": true,
+      "max_file_size": 16777216
     },
     "edit_file": {
-      "enabled": true
+      "enabled": true,
+      "max_file_size": 16777216
     },
     "find_skills": {
       "enabled": true

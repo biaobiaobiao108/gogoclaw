@@ -23,6 +23,7 @@ type PublicExposureStatus struct {
 	PublicChannels          []string `json:"public_channels,omitempty"`
 	UnapprovedHighRiskTools []string `json:"unapproved_high_risk_tools,omitempty"`
 	ExecGuardDisabled       bool     `json:"exec_guard_disabled,omitempty"`
+	YoloEnabled             bool     `json:"yolo_enabled,omitempty"`
 }
 
 // EvaluatePublicExposure derives the effective exposure posture from listener
@@ -54,11 +55,13 @@ func EvaluatePublicExposure(cfg *config.Config, input PublicExposureInput) Publi
 			}
 		}
 		status.ExecGuardDisabled = !cfg.Tools.Exec.EnableDenyPatterns
+		status.YoloEnabled = cfg.Tools.Approval.YOLO
 	}
 	status.Public = status.Launcher || status.PublicURL || len(status.PublicChannels) > 0
 	if !status.Public {
 		status.UnapprovedHighRiskTools = nil
 		status.ExecGuardDisabled = false
+		status.YoloEnabled = false
 	}
 	return status
 }

@@ -34,21 +34,25 @@ var (
 )
 
 type ProcessSession struct {
-	mu              sync.Mutex
-	Owner           string
-	ID              string
-	PID             int
-	Command         string
-	PTY             bool
-	Background      bool
-	StartTime       int64
-	ExitCode        int
-	Status          string
-	stdinWriter     io.Writer
-	stdoutPipe      io.Reader
-	outputBuffer    *bytes.Buffer
-	outputTruncated bool
-	ptyMaster       *os.File
+	mu                sync.Mutex
+	writeMu           sync.Mutex
+	closeOnce         sync.Once
+	finalizeOnce      sync.Once
+	Owner             string
+	ID                string
+	PID               int
+	Command           string
+	PTY               bool
+	Background        bool
+	StartTime         int64
+	ExitCode          int
+	Status            string
+	TerminationReason string
+	stdinWriter       io.WriteCloser
+	outputBuffer      *bytes.Buffer
+	outputTruncated   bool
+	ptyMaster         *os.File
+	timeoutTimer      *time.Timer
 
 	// ptyKeyMode tracks arrow key encoding mode (CSI vs SS3)
 	ptyKeyMode PtyKeyMode
@@ -90,6 +94,12 @@ func (s *ProcessSession) GetExitCode() int {
 	return s.ExitCode
 }
 
+func (s *ProcessSession) GetTerminationReason() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.TerminationReason
+}
+
 func (s *ProcessSession) SetExitCode(code int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -97,24 +107,33 @@ func (s *ProcessSession) SetExitCode(code int) {
 }
 
 func (s *ProcessSession) killProcess() error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	return s.KillReason("killed")
+}
 
+func (s *ProcessSession) KillReason(reason string) error {
+	s.mu.Lock()
 	if s.Status != "running" {
+		s.mu.Unlock()
 		return ErrSessionDone
 	}
 
 	pid := s.PID
 	if pid <= 0 {
+		s.mu.Unlock()
 		return ErrSessionNotFound
 	}
-
-	if err := killProcessGroup(pid); err != nil {
-		return err
+	if reason != "" {
+		s.TerminationReason = reason
 	}
-
 	s.Status = "done"
 	s.ExitCode = -1
+	s.mu.Unlock()
+
+	if err := killProcessGroup(pid); err != nil {
+		s.Close()
+		return err
+	}
+	s.Close()
 	return nil
 }
 
@@ -123,10 +142,12 @@ func (s *ProcessSession) Kill() error {
 }
 
 func (s *ProcessSession) Write(data string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
 
+	s.mu.Lock()
 	if s.Status != "running" {
+		s.mu.Unlock()
 		return ErrSessionDone
 	}
 
@@ -136,8 +157,10 @@ func (s *ProcessSession) Write(data string) error {
 	} else if s.stdinWriter != nil {
 		writer = s.stdinWriter
 	} else {
+		s.mu.Unlock()
 		return ErrNoStdin
 	}
+	s.mu.Unlock()
 
 	_, err := writer.Write([]byte(data))
 	return err
@@ -147,13 +170,104 @@ func (s *ProcessSession) Read() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if s.outputBuffer.Len() == 0 {
+	if s.outputBuffer == nil || s.outputBuffer.Len() == 0 {
 		return ""
 	}
 
 	data := s.outputBuffer.String()
 	s.outputBuffer.Reset()
+	s.outputTruncated = false
 	return data
+}
+
+func (s *ProcessSession) appendOutput(source string, data []byte) {
+	if len(data) == 0 {
+		return
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.outputBuffer == nil {
+		s.outputBuffer = &bytes.Buffer{}
+	}
+	if s.outputBuffer.Len() >= maxOutputBufferSize {
+		if !s.outputTruncated {
+			s.outputBuffer.WriteString(outputTruncateMarker)
+			s.outputTruncated = true
+		}
+		return
+	}
+
+	if source == "stderr" {
+		data = append([]byte("[stderr] "), data...)
+	}
+	remaining := maxOutputBufferSize - s.outputBuffer.Len()
+	if len(data) > remaining {
+		_, _ = s.outputBuffer.Write(data[:remaining])
+		if !s.outputTruncated {
+			s.outputBuffer.WriteString(outputTruncateMarker)
+			s.outputTruncated = true
+		}
+		return
+	}
+	_, _ = s.outputBuffer.Write(data)
+}
+
+// Close releases process I/O and timer resources. It does not terminate the
+// process; KillReason handles that before closing the same resources.
+func (s *ProcessSession) Close() {
+	s.closeOnce.Do(func() {
+		s.writeMu.Lock()
+		s.mu.Lock()
+		stdinWriter := s.stdinWriter
+		s.stdinWriter = nil
+		ptyMaster := s.ptyMaster
+		s.ptyMaster = nil
+		timer := s.timeoutTimer
+		s.timeoutTimer = nil
+		s.mu.Unlock()
+		s.writeMu.Unlock()
+
+		if timer != nil {
+			timer.Stop()
+		}
+		if stdinWriter != nil {
+			_ = stdinWriter.Close()
+		}
+		if ptyMaster != nil {
+			_ = ptyMaster.Close()
+		}
+	})
+}
+
+func (s *ProcessSession) setDone(exitCode int, reason string) {
+	s.finalizeOnce.Do(func() {
+		s.Close()
+
+		s.mu.Lock()
+		if reason != "" {
+			s.TerminationReason = reason
+		}
+		s.ExitCode = exitCode
+		s.Status = "done"
+		s.mu.Unlock()
+	})
+}
+
+func (s *ProcessSession) terminationReason() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.TerminationReason
+}
+
+func (s *ProcessSession) setTimer(timer *time.Timer) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.Status != "running" {
+		timer.Stop()
+		return
+	}
+	s.timeoutTimer = timer
 }
 
 func (s *ProcessSession) ToSessionInfo() SessionInfo {
@@ -161,11 +275,13 @@ func (s *ProcessSession) ToSessionInfo() SessionInfo {
 	defer s.mu.Unlock()
 
 	return SessionInfo{
-		ID:        s.ID,
-		Command:   s.Command,
-		Status:    s.Status,
-		PID:       s.PID,
-		StartedAt: s.StartTime,
+		ID:                s.ID,
+		Command:           s.Command,
+		Status:            s.Status,
+		PID:               s.PID,
+		StartedAt:         s.StartTime,
+		ExitCode:          s.ExitCode,
+		TerminationReason: s.TerminationReason,
 	}
 }
 
@@ -199,25 +315,48 @@ func NewSessionManager() *SessionManager {
 	return sm
 }
 
-// Stop shuts down the background cleanup goroutine. Safe to call multiple
-// times from concurrent goroutines. After Stop returns, the SessionManager
-// is still usable — only the cleanup goroutine is terminated.
+// Stop shuts down the cleanup goroutine and terminates all live sessions.
+// Safe to call multiple times from concurrent goroutines.
 func (sm *SessionManager) Stop() {
 	sm.stopOnce.Do(func() {
 		close(sm.stopCh)
+
+		sm.mu.Lock()
+		sessions := make([]*ProcessSession, 0, len(sm.sessions))
+		for _, session := range sm.sessions {
+			sessions = append(sessions, session)
+		}
+		clear(sm.sessions)
+		sm.mu.Unlock()
+
+		for _, session := range sessions {
+			if session == nil {
+				continue
+			}
+			if session.PID > 0 && !session.IsDone() {
+				_ = session.KillReason("shutdown")
+			} else {
+				session.Close()
+			}
+		}
 	})
 }
 
 // cleanupOldSessions removes sessions that are done and older than 30 minutes
 func (sm *SessionManager) cleanupOldSessions() {
 	sm.mu.Lock()
-	defer sm.mu.Unlock()
-
 	cutoff := time.Now().Add(-30 * time.Minute)
+	var stale []*ProcessSession
 	for id, session := range sm.sessions {
 		if session.IsDone() && session.StartTime < cutoff.Unix() {
 			delete(sm.sessions, id)
+			stale = append(stale, session)
 		}
+	}
+	sm.mu.Unlock()
+
+	for _, session := range stale {
+		session.Close()
 	}
 }
 
@@ -241,8 +380,12 @@ func (sm *SessionManager) Get(sessionID string) (*ProcessSession, error) {
 
 func (sm *SessionManager) Remove(sessionID string) {
 	sm.mu.Lock()
-	defer sm.mu.Unlock()
+	session := sm.sessions[sessionID]
 	delete(sm.sessions, sessionID)
+	sm.mu.Unlock()
+	if session != nil {
+		session.Close()
+	}
 }
 
 func (sm *SessionManager) List() []SessionInfo {

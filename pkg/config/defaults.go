@@ -191,11 +191,13 @@ func DefaultConfig() *Config {
 				MaxInlineTextChars: DefaultMCPMaxInlineTextChars,
 				Servers:            map[string]MCPServerConfig{},
 			},
-			AppendFile: ToolConfig{
-				Enabled: true,
+			AppendFile: AppendFileToolConfig{
+				Enabled:     true,
+				MaxFileSize: DefaultEditFileMaxSize,
 			},
-			EditFile: ToolConfig{
-				Enabled: true,
+			EditFile: EditFileToolConfig{
+				Enabled:     true,
+				MaxFileSize: DefaultEditFileMaxSize,
 			},
 			FindSkills: ToolConfig{
 				Enabled: true,

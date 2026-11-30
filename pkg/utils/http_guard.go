@@ -196,6 +196,10 @@ func NewSafeDialContext(
 	}
 }
 
+// AllowConfiguredProxyFirstHop permits the exact configured proxy host as the
+// first network hop. Proxy target resolution remains an operator-trusted
+// boundary outside the local SSRF guard; the proxy must enforce its own target
+// ACL when it serves untrusted users.
 func AllowConfiguredProxyFirstHop(req *http.Request, rt http.RoundTripper) {
 	if req == nil {
 		return

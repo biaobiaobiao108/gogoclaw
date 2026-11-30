@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strings"
 	"sync"
 	"time"
 
@@ -24,6 +25,10 @@ type CronSchedule struct {
 	Expr    string `json:"expr,omitempty"`
 	TZ      string `json:"tz,omitempty"`
 }
+
+const MaxScheduleIntervalSeconds int64 = 100 * 365 * 24 * 60 * 60
+const MaxScheduleIntervalMS int64 = MaxScheduleIntervalSeconds * 1000
+const schedulePastGraceMS int64 = 1000
 
 type CronPayload struct {
 	Kind    string `json:"kind"`
@@ -493,6 +498,68 @@ func (cs *CronService) computeNextRun(schedule *CronSchedule, nowMS int64) *int6
 	}
 }
 
+// ValidateSchedule rejects schedules that would be persisted as enabled but
+// could never produce a valid next run.
+func ValidateSchedule(schedule CronSchedule, nowMS int64) error {
+	if err := validateScheduleStructure(schedule, nowMS); err != nil {
+		return err
+	}
+	switch schedule.Kind {
+	case "at":
+		if *schedule.AtMS <= nowMS-schedulePastGraceMS {
+			return fmt.Errorf("at schedule must be in the future")
+		}
+		if *schedule.AtMS-nowMS > MaxScheduleIntervalMS {
+			return fmt.Errorf("at schedule exceeds the maximum interval")
+		}
+	case "every":
+		if *schedule.EveryMS > MaxScheduleIntervalMS {
+			return fmt.Errorf("every schedule exceeds the maximum interval")
+		}
+	case "cron":
+		next, err := gronx.NextTickAfter(schedule.Expr, time.UnixMilli(nowMS), false)
+		if err != nil || next.IsZero() {
+			return fmt.Errorf("cron expression has no valid next run")
+		}
+	}
+	return nil
+}
+
+func (cs *CronService) nextRunAfterValidation(schedule CronSchedule, nowMS int64) *int64 {
+	next := cs.computeNextRun(&schedule, nowMS)
+	if next == nil && schedule.Kind == "at" && schedule.AtMS != nil {
+		atMS := *schedule.AtMS
+		return &atMS
+	}
+	return next
+}
+
+func validateScheduleStructure(schedule CronSchedule, nowMS int64) error {
+	switch schedule.Kind {
+	case "at":
+		if schedule.AtMS == nil || *schedule.AtMS <= 0 {
+			return fmt.Errorf("at schedule requires a positive atMs")
+		}
+	case "every":
+		if schedule.EveryMS == nil || *schedule.EveryMS <= 0 {
+			return fmt.Errorf("every schedule requires a positive everyMs")
+		}
+	case "cron":
+		if strings.TrimSpace(schedule.Expr) == "" {
+			return fmt.Errorf("cron schedule requires an expression")
+		}
+		if !gronx.IsValid(schedule.Expr) {
+			return fmt.Errorf("invalid cron expression %q", schedule.Expr)
+		}
+		if _, err := gronx.NextTickAfter(schedule.Expr, time.UnixMilli(nowMS), false); err != nil {
+			return fmt.Errorf("invalid cron expression %q: %w", schedule.Expr, err)
+		}
+	default:
+		return fmt.Errorf("unsupported schedule kind %q", schedule.Kind)
+	}
+	return nil
+}
+
 // wake up the loop to re-evaluate next wake time immediately (e.g. after add/update/remove jobs)
 func (cs *CronService) notify() {
 	select {
@@ -515,11 +582,23 @@ func (cs *CronService) recomputeNextRuns() {
 			}
 		}
 		if job.Enabled {
+			if err := validateScheduleStructure(job.Schedule, now); err != nil {
+				job.Enabled = false
+				job.State.NextRunAtMS = nil
+				job.State.LastStatus = "invalid"
+				job.State.LastError = err.Error()
+				continue
+			}
 			// Enabled one-shot jobs are still pending, including those due during downtime.
 			if job.Schedule.Kind == "at" {
 				job.State.NextRunAtMS = job.Schedule.AtMS
 			} else if job.State.NextRunAtMS == nil {
 				job.State.NextRunAtMS = cs.computeNextRun(&job.Schedule, now)
+				if job.State.NextRunAtMS == nil {
+					job.Enabled = false
+					job.State.LastStatus = "invalid"
+					job.State.LastError = "schedule has no valid next run"
+				}
 			}
 		}
 	}
@@ -659,12 +738,15 @@ func (cs *CronService) AddJob(
 func (cs *CronService) AddJobWithCommand(name string, schedule CronSchedule, message, channel, to, command string) (*CronJob, error) {
 	cs.mu.Lock()
 	defer cs.mu.Unlock()
+
+	now := time.Now().UnixMilli()
+	if err := ValidateSchedule(schedule, now); err != nil {
+		return nil, err
+	}
 	if err := cs.beginUpdate(); err != nil {
 		return nil, err
 	}
 	defer cs.rollbackUpdate()
-
-	now := time.Now().UnixMilli()
 
 	// One-time tasks (at) should be deleted after execution
 	deleteAfterRun := (schedule.Kind == "at")
@@ -682,7 +764,7 @@ func (cs *CronService) AddJobWithCommand(name string, schedule CronSchedule, mes
 			To:      to,
 		},
 		State: CronJobState{
-			NextRunAtMS: cs.computeNextRun(&schedule, now),
+			NextRunAtMS: cs.nextRunAfterValidation(schedule, now),
 		},
 		CreatedAtMS:    now,
 		UpdatedAtMS:    now,
@@ -716,6 +798,9 @@ func (cs *CronService) GetJob(jobID string) (*CronJob, bool) {
 func (cs *CronService) UpdateJob(job *CronJob) error {
 	cs.mu.Lock()
 	defer cs.mu.Unlock()
+	if err := validateScheduleStructure(job.Schedule, time.Now().UnixMilli()); err != nil {
+		return err
+	}
 	if err := cs.beginUpdate(); err != nil {
 		return err
 	}
@@ -730,7 +815,13 @@ func (cs *CronService) UpdateJob(job *CronJob) error {
 			updated.UpdatedAtMS = now
 			if updated.Enabled {
 				if previous.Enabled != updated.Enabled || !sameSchedule(previous.Schedule, updated.Schedule) {
-					updated.State.NextRunAtMS = cs.computeNextRun(&updated.Schedule, now)
+					if err := ValidateSchedule(updated.Schedule, now); err != nil {
+						return err
+					}
+					updated.State.NextRunAtMS = cs.nextRunAfterValidation(updated.Schedule, now)
+					if updated.State.NextRunAtMS == nil {
+						return fmt.Errorf("schedule has no valid next run")
+					}
 				}
 			} else {
 				updated.State.NextRunAtMS = nil
@@ -825,7 +916,15 @@ func (cs *CronService) EnableJob(jobID string, enabled bool) (*CronJob, error) {
 			job.Enabled = enabled
 			job.UpdatedAtMS = time.Now().UnixMilli()
 			if enabled {
-				job.State.NextRunAtMS = cs.computeNextRun(&job.Schedule, time.Now().UnixMilli())
+				if err := ValidateSchedule(job.Schedule, job.UpdatedAtMS); err != nil {
+					*job = previous
+					return nil, err
+				}
+				job.State.NextRunAtMS = cs.nextRunAfterValidation(job.Schedule, job.UpdatedAtMS)
+				if job.State.NextRunAtMS == nil {
+					*job = previous
+					return nil, fmt.Errorf("schedule has no valid next run")
+				}
 			} else {
 				job.State.NextRunAtMS = nil
 			}

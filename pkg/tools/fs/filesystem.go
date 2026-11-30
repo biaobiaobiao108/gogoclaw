@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"io"
 	"io/fs"
 	"math"
@@ -17,6 +18,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -25,6 +27,30 @@ import (
 )
 
 const MaxReadFileSize = 64 * 1024 // 64KB limit to avoid context overflow
+
+const DefaultMaxEditFileSize int64 = 16 * 1024 * 1024
+
+var ErrFileChanged = errors.New("file changed since it was read; reread it before retrying")
+
+const fileMutationLockCount = 64
+
+var fileMutationLocks [fileMutationLockCount]sync.Mutex
+
+func lockFileMutation(sysFs fileSystem, path string) func() {
+	key, err := sysFs.lockKey(path)
+	if err != nil {
+		key = path
+	}
+	key = filepath.Clean(key)
+	if runtime.GOOS == "windows" {
+		key = strings.ToLower(key)
+	}
+	hash := fnv.New64a()
+	_, _ = hash.Write([]byte(key))
+	lock := &fileMutationLocks[hash.Sum64()%fileMutationLockCount]
+	lock.Lock()
+	return lock.Unlock
+}
 
 func ValidatePathWithAllowPaths(
 	path, workspace string,
@@ -964,10 +990,13 @@ func (t *WriteFileTool) Execute(ctx context.Context, args map[string]any) *ToolR
 	}
 
 	overwrite, _ := args["overwrite"].(bool)
+	unlock := lockFileMutation(t.fs, path)
+	defer unlock()
 
+	var err error
 	if !overwrite {
-		if f, err := t.fs.Open(path); err == nil {
-			_ = f.Close()
+		err = t.fs.WriteFileNew(path, []byte(content))
+		if errors.Is(err, fs.ErrExist) {
 			if phrase := t.altToolsPhrase(); phrase != "" {
 				return ErrorResult(
 					fmt.Sprintf(
@@ -984,9 +1013,11 @@ func (t *WriteFileTool) Execute(ctx context.Context, args map[string]any) *ToolR
 				),
 			)
 		}
+	} else {
+		err = t.fs.WriteFile(path, []byte(content))
 	}
 
-	if err := t.fs.WriteFile(path, []byte(content)); err != nil {
+	if err != nil {
 		return ErrorResult(err.Error())
 	}
 
@@ -1058,8 +1089,12 @@ func formatDirEntries(entries []os.DirEntry) *ToolResult {
 type fileSystem interface {
 	ReadFile(path string) ([]byte, error)
 	WriteFile(path string, data []byte) error
+	WriteFileIfUnchanged(path string, expected, data []byte) error
+	WriteFileNew(path string, data []byte) error
+	Stat(path string) (fs.FileInfo, error)
 	ReadDir(path string) ([]os.DirEntry, error)
 	Open(path string) (fs.File, error)
+	lockKey(path string) (string, error)
 }
 
 // hostFs is an unrestricted fileReadWriter that operates directly on the host filesystem.
@@ -1089,6 +1124,37 @@ func (h *hostFs) WriteFile(path string, data []byte) error {
 	return fileutil.WriteFileAtomic(path, data, 0o600)
 }
 
+func (h *hostFs) WriteFileIfUnchanged(path string, expected, data []byte) error {
+	return fileutil.WriteFileAtomicChecked(path, data, 0o600, func() error {
+		current, err := fileutil.ReadFileShared(path)
+		if err != nil {
+			return err
+		}
+		if !bytes.Equal(current, expected) {
+			return ErrFileChanged
+		}
+		return nil
+	})
+}
+
+func (h *hostFs) WriteFileNew(path string, data []byte) error {
+	return fileutil.WriteFileAtomicChecked(path, data, 0o600, func() error {
+		_, err := os.Stat(path)
+		switch {
+		case err == nil:
+			return fmt.Errorf("file already exists: %w", fs.ErrExist)
+		case errors.Is(err, fs.ErrNotExist):
+			return nil
+		default:
+			return err
+		}
+	})
+}
+
+func (h *hostFs) Stat(path string) (fs.FileInfo, error) {
+	return os.Stat(path)
+}
+
 func (h *hostFs) Open(path string) (fs.File, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -1101,6 +1167,17 @@ func (h *hostFs) Open(path string) (fs.File, error) {
 		return nil, fmt.Errorf("failed to open file: %w", err)
 	}
 	return f, nil
+}
+
+func (h *hostFs) lockKey(path string) (string, error) {
+	absPath, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	if resolved, err := resolvePathAgainstExistingAncestor(absPath); err == nil {
+		return resolved, nil
+	}
+	return filepath.Clean(absPath), nil
 }
 
 // sandboxFs is a sandboxed fileSystem that operates within a strictly defined workspace using os.Root.
@@ -1152,11 +1229,51 @@ func (r *sandboxFs) ReadFile(path string) ([]byte, error) {
 }
 
 func (r *sandboxFs) WriteFile(path string, data []byte) error {
+	return r.writeFile(path, data, nil)
+}
+
+func (r *sandboxFs) WriteFileIfUnchanged(path string, expected, data []byte) error {
+	return r.writeFile(path, data, func(root *os.Root, relPath string) error {
+		current, err := root.ReadFile(relPath)
+		if err != nil {
+			return err
+		}
+		if !bytes.Equal(current, expected) {
+			return ErrFileChanged
+		}
+		return nil
+	})
+}
+
+func (r *sandboxFs) WriteFileNew(path string, data []byte) error {
+	return r.writeFile(path, data, func(root *os.Root, relPath string) error {
+		_, err := root.Stat(relPath)
+		switch {
+		case err == nil:
+			return fmt.Errorf("file already exists: %w", fs.ErrExist)
+		case errors.Is(err, fs.ErrNotExist):
+			return nil
+		default:
+			return err
+		}
+	})
+}
+
+func (r *sandboxFs) writeFile(
+	path string,
+	data []byte,
+	check func(root *os.Root, relPath string) error,
+) error {
 	return r.execute(path, func(root *os.Root, relPath string) error {
 		dir := pathpkg.Dir(relPath)
 		if dir != "." && dir != "/" {
 			if err := root.MkdirAll(dir, 0o755); err != nil {
 				return fmt.Errorf("failed to create parent directories: %w", err)
+			}
+		}
+		if check != nil {
+			if err := check(root, relPath); err != nil {
+				return err
 			}
 		}
 
@@ -1193,6 +1310,12 @@ func (r *sandboxFs) WriteFile(path string, data []byte) error {
 			return fmt.Errorf("failed to close temp file: %w", err)
 		}
 
+		if check != nil {
+			if err := check(root, relPath); err != nil {
+				root.Remove(tmpRelPath)
+				return err
+			}
+		}
 		if err := root.Rename(tmpRelPath, relPath); err != nil {
 			root.Remove(tmpRelPath)
 			return fmt.Errorf("failed to rename temp file over target: %w", err)
@@ -1207,6 +1330,28 @@ func (r *sandboxFs) WriteFile(path string, data []byte) error {
 
 		return nil
 	})
+}
+
+func (r *sandboxFs) Stat(path string) (fs.FileInfo, error) {
+	var info fs.FileInfo
+	err := r.execute(path, func(root *os.Root, relPath string) error {
+		var statErr error
+		info, statErr = root.Stat(relPath)
+		return statErr
+	})
+	return info, err
+}
+
+func (r *sandboxFs) lockKey(path string) (string, error) {
+	relPath, err := getSafeRelPath(r.workspace, path)
+	if err != nil {
+		return "", err
+	}
+	fullPath := filepath.Join(r.workspace, filepath.FromSlash(relPath))
+	if resolved, err := resolvePathAgainstExistingAncestor(fullPath); err == nil {
+		return resolved, nil
+	}
+	return filepath.Clean(fullPath), nil
 }
 
 func syncDirectoryHierarchy(root *os.Root, dir string) error {
@@ -1298,6 +1443,27 @@ func (w *whitelistFs) WriteFile(path string, data []byte) error {
 	return w.sandbox.WriteFile(path, data)
 }
 
+func (w *whitelistFs) WriteFileIfUnchanged(path string, expected, data []byte) error {
+	if w.matches(path) {
+		return w.host.WriteFileIfUnchanged(path, expected, data)
+	}
+	return w.sandbox.WriteFileIfUnchanged(path, expected, data)
+}
+
+func (w *whitelistFs) WriteFileNew(path string, data []byte) error {
+	if w.matches(path) {
+		return w.host.WriteFileNew(path, data)
+	}
+	return w.sandbox.WriteFileNew(path, data)
+}
+
+func (w *whitelistFs) Stat(path string) (fs.FileInfo, error) {
+	if w.matches(path) {
+		return w.host.Stat(path)
+	}
+	return w.sandbox.Stat(path)
+}
+
 func (w *whitelistFs) ReadDir(path string) ([]os.DirEntry, error) {
 	if w.matches(path) {
 		return w.host.ReadDir(path)
@@ -1310,6 +1476,13 @@ func (w *whitelistFs) Open(path string) (fs.File, error) {
 		return w.host.Open(path)
 	}
 	return w.sandbox.Open(path)
+}
+
+func (w *whitelistFs) lockKey(path string) (string, error) {
+	if w.matches(path) {
+		return w.host.lockKey(path)
+	}
+	return w.sandbox.lockKey(path)
 }
 
 // buildFs returns the appropriate fileSystem implementation based on restriction

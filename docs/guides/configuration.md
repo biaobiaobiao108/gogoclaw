@@ -487,7 +487,28 @@ Use `mode = lines` when:
 }
 ```
 
+### Edit and Append File Limits
+
+`edit_file` and `append_file` read the complete target before writing the atomic replacement. Their independent size budgets prevent a large file from creating an unbounded memory spike:
+
+| Config Key | Type | Default | Description |
+|------------|------|---------|-------------|
+| `tools.edit_file.max_file_size` | int | `16777216` | Maximum file or resulting edit size in bytes |
+| `tools.append_file.max_file_size` | int | `16777216` | Maximum file or resulting append size in bytes |
+
+This is a single-instance workspace boundary. File mutations are serialized per normalized path inside the running GoGoClaw process; external programs that write the same file are detected through a content check before replacement and should be stopped or coordinated separately.
+
 ### Exec Security
+
+#### YOLO Permission Semantics
+
+`tools.approval.yolo` is broader than "skip the approval dialog":
+
+- It skips human approval on every channel, including public-exposure and hook approval requests.
+- It disables the exec channel restriction, workspace path restriction, and command deny-pattern matching.
+- It does not enable tools that are disabled, override explicit hook denials, modify operating-system permissions, or escape the configured container/isolation boundary.
+
+When public exposure and YOLO are enabled together, launcher and gateway startup logs mark the posture as high risk. Prefer explicit approval policy or `restrict_to_workspace` plus deny patterns whenever the instance is reachable by untrusted users.
 
 | Config Key | Type | Default | Description |
 |------------|------|---------|-------------|

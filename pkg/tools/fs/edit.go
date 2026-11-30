@@ -12,16 +12,32 @@ import (
 // EditFileTool edits a file by replacing old_text with new_text.
 // The old_text must exist exactly in the file.
 type EditFileTool struct {
-	fs fileSystem
+	fs          fileSystem
+	maxFileSize int64
 }
 
 // NewEditFileTool creates a new EditFileTool with optional directory restriction.
 func NewEditFileTool(workspace string, restrict bool, allowPaths ...[]*regexp.Regexp) *EditFileTool {
+	return NewEditFileToolWithLimit(workspace, restrict, DefaultMaxEditFileSize, allowPaths...)
+}
+
+func NewEditFileToolWithLimit(
+	workspace string,
+	restrict bool,
+	maxFileSize int64,
+	allowPaths ...[]*regexp.Regexp,
+) *EditFileTool {
 	var patterns []*regexp.Regexp
 	if len(allowPaths) > 0 {
 		patterns = allowPaths[0]
 	}
-	return &EditFileTool{fs: buildFs(workspace, restrict, patterns)}
+	if maxFileSize <= 0 {
+		maxFileSize = DefaultMaxEditFileSize
+	}
+	return &EditFileTool{
+		fs:          buildFs(workspace, restrict, patterns),
+		maxFileSize: maxFileSize,
+	}
 }
 
 func (t *EditFileTool) Name() string {
@@ -69,7 +85,7 @@ func (t *EditFileTool) Execute(ctx context.Context, args map[string]any) *ToolRe
 		return ErrorResult("new_text is required")
 	}
 
-	beforeContent, afterContent, err := editFile(t.fs, path, oldText, newText)
+	beforeContent, afterContent, err := editFile(t.fs, path, oldText, newText, t.maxFileSize)
 	if err != nil {
 		return ErrorResult(err.Error())
 	}
@@ -77,15 +93,31 @@ func (t *EditFileTool) Execute(ctx context.Context, args map[string]any) *ToolRe
 }
 
 type AppendFileTool struct {
-	fs fileSystem
+	fs          fileSystem
+	maxFileSize int64
 }
 
 func NewAppendFileTool(workspace string, restrict bool, allowPaths ...[]*regexp.Regexp) *AppendFileTool {
+	return NewAppendFileToolWithLimit(workspace, restrict, DefaultMaxEditFileSize, allowPaths...)
+}
+
+func NewAppendFileToolWithLimit(
+	workspace string,
+	restrict bool,
+	maxFileSize int64,
+	allowPaths ...[]*regexp.Regexp,
+) *AppendFileTool {
 	var patterns []*regexp.Regexp
 	if len(allowPaths) > 0 {
 		patterns = allowPaths[0]
 	}
-	return &AppendFileTool{fs: buildFs(workspace, restrict, patterns)}
+	if maxFileSize <= 0 {
+		maxFileSize = DefaultMaxEditFileSize
+	}
+	return &AppendFileTool{
+		fs:          buildFs(workspace, restrict, patterns),
+		maxFileSize: maxFileSize,
+	}
 }
 
 func (t *AppendFileTool) Name() string {
@@ -124,7 +156,7 @@ func (t *AppendFileTool) Execute(ctx context.Context, args map[string]any) *Tool
 		return ErrorResult("content is required")
 	}
 
-	if err := appendFile(t.fs, path, content); err != nil {
+	if err := appendFile(t.fs, path, content, t.maxFileSize); err != nil {
 		return ErrorResult(err.Error())
 	}
 	return SilentResult(fmt.Sprintf("Appended to %s", path))
@@ -132,18 +164,45 @@ func (t *AppendFileTool) Execute(ctx context.Context, args map[string]any) *Tool
 
 // editFile reads the file via sysFs, performs the replacement, and writes back.
 // It uses a fileSystem interface, allowing the same logic for both restricted and unrestricted modes.
-func editFile(sysFs fileSystem, path, oldText, newText string) ([]byte, []byte, error) {
+func editFile(
+	sysFs fileSystem,
+	path, oldText, newText string,
+	maxFileSize int64,
+) ([]byte, []byte, error) {
+	unlock := lockFileMutation(sysFs, path)
+	defer unlock()
+
+	info, err := sysFs.Stat(path)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, nil, fmt.Errorf("failed to read file: file not found: %w", err)
+		}
+		return nil, nil, err
+	}
+	if maxFileSize > 0 && info.Size() > maxFileSize {
+		return nil, nil, oversizedEditError(maxFileSize)
+	}
+
 	content, err := sysFs.ReadFile(path)
 	if err != nil {
 		return nil, nil, err
+	}
+	if maxFileSize > 0 && int64(len(content)) > maxFileSize {
+		return nil, nil, oversizedEditError(maxFileSize)
+	}
+	if maxFileSize > 0 && int64(len(newText)) > maxFileSize {
+		return nil, nil, oversizedEditError(maxFileSize)
 	}
 
 	newContent, err := replaceEditContent(content, oldText, newText)
 	if err != nil {
 		return nil, nil, err
 	}
+	if maxFileSize > 0 && int64(len(newContent)) > maxFileSize {
+		return nil, nil, oversizedEditError(maxFileSize)
+	}
 
-	if err := sysFs.WriteFile(path, newContent); err != nil {
+	if err := sysFs.WriteFileIfUnchanged(path, content, newContent); err != nil {
 		return nil, nil, err
 	}
 
@@ -151,14 +210,41 @@ func editFile(sysFs fileSystem, path, oldText, newText string) ([]byte, []byte, 
 }
 
 // appendFile reads the existing content (if any) via sysFs, appends new content, and writes back.
-func appendFile(sysFs fileSystem, path, appendContent string) error {
+func appendFile(sysFs fileSystem, path, appendContent string, maxFileSize int64) error {
+	unlock := lockFileMutation(sysFs, path)
+	defer unlock()
+
+	info, statErr := sysFs.Stat(path)
+	fileExists := statErr == nil
+	if statErr != nil && !errors.Is(statErr, fs.ErrNotExist) {
+		return statErr
+	}
+	if fileExists && maxFileSize > 0 && info.Size() > maxFileSize {
+		return oversizedEditError(maxFileSize)
+	}
+
 	content, err := sysFs.ReadFile(path)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
+	if maxFileSize > 0 && int64(len(content))+int64(len(appendContent)) > maxFileSize {
+		return oversizedEditError(maxFileSize)
+	}
 
-	newContent := append(content, []byte(appendContent)...)
-	return sysFs.WriteFile(path, newContent)
+	newContent := make([]byte, 0, len(content)+len(appendContent))
+	newContent = append(newContent, content...)
+	newContent = append(newContent, appendContent...)
+	if fileExists {
+		return sysFs.WriteFileIfUnchanged(path, content, newContent)
+	}
+	return sysFs.WriteFileNew(path, newContent)
+}
+
+func oversizedEditError(maxFileSize int64) error {
+	return fmt.Errorf(
+		"file exceeds the configured edit size limit of %d bytes; split the file or use a dedicated processing tool",
+		maxFileSize,
+	)
 }
 
 // replaceEditContent handles the core logic of finding and replacing a single occurrence of oldText.

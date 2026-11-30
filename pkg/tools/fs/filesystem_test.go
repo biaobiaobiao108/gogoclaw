@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -1320,5 +1321,51 @@ func TestReadFileLinesTool_ExactByteBudgetBoundaryIncludesPrefix(t *testing.T) {
 	}
 	if !strings.Contains(result.ForLLM, "start_line=2") {
 		t.Fatalf("expected continuation at line 2, got: %s", result.ForLLM)
+	}
+}
+
+func TestConcurrentWriteFileWithoutOverwriteCreatesOnlyOnce(t *testing.T) {
+	workspace := t.TempDir()
+	tool := NewWriteFileTool(workspace, true)
+
+	const writers = 16
+	var wg sync.WaitGroup
+	results := make(chan string, writers)
+	for i := 0; i < writers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			result := tool.Execute(context.Background(), map[string]any{
+				"path":    "created-once.txt",
+				"content": "winner",
+			})
+			if result.IsError {
+				results <- result.ForLLM
+			} else {
+				results <- ""
+			}
+		}()
+	}
+	wg.Wait()
+	close(results)
+
+	successes := 0
+	var firstError string
+	for errText := range results {
+		if errText == "" {
+			successes++
+		} else if firstError == "" {
+			firstError = errText
+		}
+	}
+	if successes != 1 {
+		t.Fatalf("successful no-clobber writes = %d, want 1; first error: %s", successes, firstError)
+	}
+	data, err := os.ReadFile(filepath.Join(workspace, "created-once.txt"))
+	if err != nil {
+		t.Fatalf("ReadFile() error = %v", err)
+	}
+	if string(data) != "winner" {
+		t.Fatalf("file content = %q, want winner", data)
 	}
 }

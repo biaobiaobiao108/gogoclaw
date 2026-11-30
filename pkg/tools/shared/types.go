@@ -73,15 +73,18 @@ type ExecResponse struct {
 	SessionID string        `json:"sessionId,omitempty"`
 	Status    string        `json:"status,omitempty"`
 	ExitCode  int           `json:"exitCode,omitempty"`
+	Reason    string        `json:"terminationReason,omitempty"`
 	Output    string        `json:"output,omitempty"`
 	Error     string        `json:"error,omitempty"`
 	Sessions  []SessionInfo `json:"sessions,omitempty"`
 }
 
 type SessionInfo struct {
-	ID        string `json:"id"`
-	Command   string `json:"command"`
-	Status    string `json:"status"`
-	PID       int    `json:"pid"`
-	StartedAt int64  `json:"startedAt"`
+	ID                string `json:"id"`
+	Command           string `json:"command"`
+	Status            string `json:"status"`
+	PID               int    `json:"pid"`
+	StartedAt         int64  `json:"startedAt"`
+	ExitCode          int    `json:"exitCode,omitempty"`
+	TerminationReason string `json:"terminationReason,omitempty"`
 }

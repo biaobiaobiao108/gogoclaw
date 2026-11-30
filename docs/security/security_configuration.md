@@ -400,6 +400,14 @@ The launcher logs the detected exposure posture and passes the public-mode flag 
 
 Expose channels and the launcher only when intended, keep `allow_from` narrow, retain exec deny patterns, and review the security logs before inviting untrusted users.
 
+## SSRF and HTTP Proxy Boundary
+
+Direct `web_fetch` and download connections resolve the destination locally and reject loopback, private, link-local, metadata, and other restricted addresses before connecting. They also revalidate redirects.
+
+When an HTTP or SOCKS proxy is configured, the local dial only establishes the first hop to the configured proxy. The proxy may resolve or connect to the final destination itself, so local DNS/IP checks cannot prove that destination is public. Treat an operator-configured proxy as a trusted security boundary and enforce destination ACLs on the proxy when it serves untrusted traffic. `socks5h`, HTTPS `CONNECT`, and normal HTTP proxy requests are in this proxy-resolved category.
+
+The configured proxy hostname is explicitly allowed only as that first hop; it does not authorize arbitrary private destinations through the same context. Enabling a proxy does not relax direct-connection checks.
+
 ## Security Best Practices
 
 1. **Never commit `.security.yml`** to version control

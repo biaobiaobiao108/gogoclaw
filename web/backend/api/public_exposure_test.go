@@ -37,7 +37,7 @@ func TestEvaluatePublicExposure(t *testing.T) {
 
 	cfg.Tools.Approval.YOLO = true
 	status = EvaluatePublicExposure(cfg, PublicExposureInput{})
-	if len(status.UnapprovedHighRiskTools) == 0 {
+	if len(status.UnapprovedHighRiskTools) == 0 || !status.YoloEnabled {
 		t.Fatal("YOLO mode should report high-risk tools as approvals skipped")
 	}
 

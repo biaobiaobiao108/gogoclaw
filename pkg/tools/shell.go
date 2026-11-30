@@ -303,7 +303,7 @@ func (t *ExecTool) executeRun(ctx context.Context, args map[string]any) *ToolRes
 	}
 
 	if isBackground {
-		return t.runBackground(ctx, command, cwd, isPty)
+		return t.runBackground(ctx, command, cwd, isPty, runTimeout)
 	}
 
 	return t.runSync(ctx, command, cwd, runTimeout)
@@ -503,11 +503,30 @@ func (t *ExecTool) runSync(ctx context.Context, command, cwd string, timeout tim
 	}
 }
 
-func (t *ExecTool) runBackground(ctx context.Context, command, cwd string, ptyEnabled bool) *ToolResult {
+type processOutputWriter struct {
+	session *ProcessSession
+	source  string
+}
+
+func (w processOutputWriter) Write(p []byte) (int, error) {
+	w.session.appendOutput(w.source, p)
+	return len(p), nil
+}
+
+func (t *ExecTool) runBackground(
+	ctx context.Context,
+	command, cwd string,
+	ptyEnabled bool,
+	timeout time.Duration,
+) *ToolResult {
+	sessionCtx := context.Background()
+	if ctx != nil {
+		sessionCtx = ctx
+	}
 	sessionID := generateSessionID()
 	session := &ProcessSession{
 		ID:           sessionID,
-		Owner:        execOwner(ctx),
+		Owner:        execOwner(sessionCtx),
 		Command:      command,
 		PTY:          ptyEnabled,
 		Background:   true,
@@ -529,9 +548,8 @@ func (t *ExecTool) runBackground(ctx context.Context, command, cwd string, ptyEn
 
 	prepareCommandForTermination(cmd)
 
-	var stdoutReader io.ReadCloser
-	var stderrReader io.ReadCloser
 	var stdinWriter io.WriteCloser
+	var ptyMaster *os.File
 
 	if ptyEnabled {
 		ptmx, tty, err := pty.Open()
@@ -547,41 +565,44 @@ func (t *ExecTool) runBackground(ctx context.Context, command, cwd string, ptyEn
 		// Note: Setsid and Setpgid conflict, so we must replace SysProcAttr entirely.
 		setSysProcAttrForPty(cmd)
 
+		if err := isolation.Start(cmd); err != nil {
+			_ = tty.Close()
+			_ = ptmx.Close()
+			return ErrorResult(fmt.Sprintf("failed to start command: %v", err))
+		}
+		// The child owns its slave descriptor after Start. Keeping the parent
+		// copy open prevents the PTY reader from observing EOF.
+		_ = tty.Close()
 		session.ptyMaster = ptmx
+		ptyMaster = ptmx
 	} else {
 		var err error
-		stdoutReader, err = cmd.StdoutPipe()
-		if err != nil {
-			return ErrorResult(fmt.Sprintf("failed to create stdout pipe: %v", err))
-		}
-		stderrReader, err = cmd.StderrPipe()
-		if err != nil {
-			return ErrorResult(fmt.Sprintf("failed to create stderr pipe: %v", err))
-		}
 		stdinWriter, err = cmd.StdinPipe()
 		if err != nil {
 			return ErrorResult(fmt.Sprintf("failed to create stdin pipe: %v", err))
 		}
-		session.stdoutPipe = io.MultiReader(stdoutReader, stderrReader)
+		cmd.Stdout = processOutputWriter{session: session, source: "stdout"}
+		cmd.Stderr = processOutputWriter{session: session, source: "stderr"}
 		session.stdinWriter = stdinWriter
-	}
-
-	// Background sessions use the same startup path so isolation stays consistent
-	// with synchronous exec runs.
-	if err := isolation.Start(cmd); err != nil {
-		if session.ptyMaster != nil {
-			_ = session.ptyMaster.Close()
+		if err := isolation.Start(cmd); err != nil {
+			_ = stdinWriter.Close()
+			return ErrorResult(fmt.Sprintf("failed to start command: %v", err))
 		}
-		return ErrorResult(fmt.Sprintf("failed to start command: %v", err))
 	}
 
 	session.PID = cmd.Process.Pid
 	t.sessionManager.Add(session)
+	if timeout > 0 {
+		timer := time.AfterFunc(timeout, func() {
+			_ = session.KillReason("timeout")
+		})
+		session.setTimer(timer)
+	}
 
-	// PTY mode: read from ptyMaster and wait for process
-	// Note: On Linux, closing ptyMaster doesn't interrupt blocking Read() calls,
-	// so we need cmd.Wait() in a separate goroutine to detect process exit.
-	if session.PTY && session.ptyMaster != nil {
+	if ptyEnabled && ptyMaster != nil {
+		master := ptyMaster
+		var readers sync.WaitGroup
+		readers.Add(1)
 		go func() {
 			defer func() {
 				if r := recover(); r != nil {
@@ -590,21 +611,29 @@ func (t *ExecTool) runBackground(ctx context.Context, command, cwd string, ptyEn
 							"panic": fmt.Sprintf("%v", r),
 							"stack": string(debug.Stack()),
 						})
-					session.mu.Lock()
-					session.Status = "error"
-					session.mu.Unlock()
+					session.setDone(-1, "failed")
 				}
 			}()
-			cmd.Wait() // Wait for process to exit
-			session.mu.Lock()
+			err := cmd.Wait()
+			exitCode := -1
 			if cmd.ProcessState != nil {
-				session.ExitCode = cmd.ProcessState.ExitCode()
+				exitCode = cmd.ProcessState.ExitCode()
 			}
-			session.Status = "done"
-			session.mu.Unlock()
+			reason := session.terminationReason()
+			if reason == "" {
+				if err == nil {
+					reason = "exited"
+				} else {
+					reason = "failed"
+				}
+			}
+			session.Close()
+			readers.Wait()
+			session.setDone(exitCode, reason)
 		}()
 
 		go func() {
+			defer readers.Done()
 			defer func() {
 				if r := recover(); r != nil {
 					logger.ErrorCF("shell", "PTY read goroutine panic recovered",
@@ -616,23 +645,13 @@ func (t *ExecTool) runBackground(ctx context.Context, command, cwd string, ptyEn
 			}()
 			buf := make([]byte, 4096)
 			for {
-				n, err := session.ptyMaster.Read(buf)
+				n, err := master.Read(buf)
 				if n > 0 {
 					raw := string(buf[:n])
 					if mode := detectPtyKeyMode(raw); mode != PtyKeyModeNotFound && mode != session.GetPtyKeyMode() {
 						session.SetPtyKeyMode(mode)
 					}
-
-					session.mu.Lock()
-					if session.outputBuffer.Len() >= maxOutputBufferSize {
-						if !session.outputTruncated {
-							session.outputBuffer.WriteString(outputTruncateMarker)
-							session.outputTruncated = true
-						}
-					} else {
-						session.outputBuffer.Write(buf[:n])
-					}
-					session.mu.Unlock()
+					session.appendOutput("pty", buf[:n])
 				}
 				if err != nil {
 					break
@@ -640,9 +659,6 @@ func (t *ExecTool) runBackground(ctx context.Context, command, cwd string, ptyEn
 			}
 		}()
 	} else {
-		// Non-PTY mode: single goroutine reads pipes.
-		// When Read() returns EOF (pipe closed), we break.
-		// When process exits, OS closes pipe write end → Read() returns EOF → we exit.
 		go func() {
 			defer func() {
 				if r := recover(); r != nil {
@@ -653,60 +669,20 @@ func (t *ExecTool) runBackground(ctx context.Context, command, cwd string, ptyEn
 						})
 				}
 			}()
-			buf := make([]byte, 4096)
-
-			// Read stdout
-			for {
-				n, err := stdoutReader.Read(buf)
-				if n > 0 {
-					session.mu.Lock()
-					if session.outputBuffer.Len() >= maxOutputBufferSize {
-						if !session.outputTruncated {
-							session.outputBuffer.WriteString(outputTruncateMarker)
-							session.outputTruncated = true
-						}
-					} else {
-						session.outputBuffer.Write(buf[:n])
-					}
-					session.mu.Unlock()
-				}
-				if err != nil {
-					break
-				}
-			}
-
-			// Read stderr
-			for {
-				n, err := stderrReader.Read(buf)
-				if n > 0 {
-					session.mu.Lock()
-					if session.outputBuffer.Len() >= maxOutputBufferSize {
-						if !session.outputTruncated {
-							session.outputBuffer.WriteString(outputTruncateMarker)
-							session.outputTruncated = true
-						}
-					} else {
-						session.outputBuffer.Write(buf[:n])
-					}
-					session.mu.Unlock()
-				}
-				if err != nil {
-					break
-				}
-			}
-
-			// All pipes closed, get exit status
-			if stdinWriter != nil {
-				_ = stdinWriter.Close()
-			}
-			cmd.Wait()
-
-			session.mu.Lock()
+			err := cmd.Wait()
+			exitCode := -1
 			if cmd.ProcessState != nil {
-				session.ExitCode = cmd.ProcessState.ExitCode()
+				exitCode = cmd.ProcessState.ExitCode()
 			}
-			session.Status = "done"
-			session.mu.Unlock()
+			reason := session.terminationReason()
+			if reason == "" {
+				if err == nil {
+					reason = "exited"
+				} else {
+					reason = "failed"
+				}
+			}
+			session.setDone(exitCode, reason)
 		}()
 	}
 
@@ -763,6 +739,7 @@ func (t *ExecTool) executePoll(args map[string]any) *ToolResult {
 		SessionID: sessionID,
 		Status:    session.GetStatus(),
 		ExitCode:  session.GetExitCode(),
+		Reason:    session.GetTerminationReason(),
 	}
 	data, err := json.Marshal(resp)
 	if err != nil {
@@ -794,6 +771,7 @@ func (t *ExecTool) executeRead(args map[string]any) *ToolResult {
 		SessionID: sessionID,
 		Output:    output,
 		Status:    session.GetStatus(),
+		Reason:    session.GetTerminationReason(),
 	}
 	data, err := json.Marshal(resp)
 	if err != nil {
@@ -876,6 +854,7 @@ func (t *ExecTool) executeKill(args map[string]any) *ToolResult {
 	resp := ExecResponse{
 		SessionID: sessionID,
 		Status:    "done",
+		Reason:    session.GetTerminationReason(),
 	}
 	data, err := json.Marshal(resp)
 	if err != nil {

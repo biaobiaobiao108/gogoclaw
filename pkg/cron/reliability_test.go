@@ -177,10 +177,7 @@ func TestNoHandlerDoesNotConsumeJobs(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "jobs.json")
 	cs := NewCronService(path, nil)
 	at := time.Now().Add(-time.Second).UnixMilli()
-	job, err := cs.AddJob("job", CronSchedule{Kind: "at", AtMS: &at}, "", "", "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	job := addPersistedCronJob(t, cs, CronSchedule{Kind: "at", AtMS: &at})
 	if err := cs.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -250,10 +247,7 @@ func TestRestartMarksInterruptedOneShotUnknown(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "jobs.json")
 	cs := NewCronService(path, nil)
 	at := time.Now().Add(-time.Minute).UnixMilli()
-	job, err := cs.AddJob("job", CronSchedule{Kind: "at", AtMS: &at}, "", "", "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	job := addPersistedCronJob(t, cs, CronSchedule{Kind: "at", AtMS: &at})
 	cs.mu.Lock()
 	if err := cs.beginUpdate(); err != nil {
 		t.Fatal(err)

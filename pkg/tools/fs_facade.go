@@ -18,7 +18,10 @@ type (
 	SendFileTool      = fstools.SendFileTool
 )
 
-const MaxReadFileSize = fstools.MaxReadFileSize
+const (
+	MaxReadFileSize        = fstools.MaxReadFileSize
+	DefaultMaxEditFileSize = fstools.DefaultMaxEditFileSize
+)
 
 func NewReadFileTool(
 	workspace string,
@@ -71,12 +74,30 @@ func NewEditFileTool(
 	return fstools.NewEditFileTool(workspace, restrict, allowPaths...)
 }
 
+func NewEditFileToolWithLimit(
+	workspace string,
+	restrict bool,
+	maxFileSize int64,
+	allowPaths ...[]*regexp.Regexp,
+) *EditFileTool {
+	return fstools.NewEditFileToolWithLimit(workspace, restrict, maxFileSize, allowPaths...)
+}
+
 func NewAppendFileTool(
 	workspace string,
 	restrict bool,
 	allowPaths ...[]*regexp.Regexp,
 ) *AppendFileTool {
 	return fstools.NewAppendFileTool(workspace, restrict, allowPaths...)
+}
+
+func NewAppendFileToolWithLimit(
+	workspace string,
+	restrict bool,
+	maxFileSize int64,
+	allowPaths ...[]*regexp.Regexp,
+) *AppendFileTool {
+	return fstools.NewAppendFileToolWithLimit(workspace, restrict, maxFileSize, allowPaths...)
 }
 
 func NewLoadImageTool(

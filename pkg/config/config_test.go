@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/caarlos0/env/v11"
 	"github.com/stretchr/testify/assert"
 	"gopkg.in/yaml.v3"
 
@@ -1508,6 +1509,26 @@ func TestDefaultConfig_ExecAllowRemoteDisabled(t *testing.T) {
 	cfg := DefaultConfig()
 	if cfg.Tools.Exec.AllowRemote {
 		t.Fatal("DefaultConfig().Tools.Exec.AllowRemote should be false")
+	}
+}
+
+func TestEditAndAppendFileConfig_EnvOverrides(t *testing.T) {
+	cfg := DefaultConfig()
+	t.Setenv("GOGOCLAW_TOOLS_EDIT_FILE_MAX_FILE_SIZE", "12345")
+	t.Setenv("GOGOCLAW_TOOLS_APPEND_FILE_ENABLED", "false")
+	t.Setenv("GOGOCLAW_TOOLS_APPEND_FILE_MAX_FILE_SIZE", "67890")
+
+	if err := env.Parse(cfg); err != nil {
+		t.Fatalf("env.Parse() error = %v", err)
+	}
+	if cfg.Tools.EditFile.MaxFileSize != 12345 {
+		t.Fatalf("edit_file.max_file_size = %d, want 12345", cfg.Tools.EditFile.MaxFileSize)
+	}
+	if cfg.Tools.AppendFile.Enabled {
+		t.Fatal("append_file.enabled should be overridden to false")
+	}
+	if cfg.Tools.AppendFile.MaxFileSize != 67890 {
+		t.Fatalf("append_file.max_file_size = %d, want 67890", cfg.Tools.AppendFile.MaxFileSize)
 	}
 }
 

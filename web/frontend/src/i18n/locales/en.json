@@ -1005,6 +1005,7 @@
       "exec_enabled": "Allow Commands",
       "approval_yolo": "YOLO mode",
       "approval_yolo_hint": "Skip human approval across all channels and bypass channel, workspace path, and command pattern checks for exec. Disabled tools, explicit hook denials, and configured subprocess isolation still apply. Changes take effect after gateway reload.",
+      "approval_yolo_high_risk": "High risk: YOLO removes human approval and the exec channel, workspace path, and command pattern safeguards.",
       "approval_enabled": "Tool approval",
       "approval_enabled_hint": "Require approval for configured tools. By default this includes commands, file changes, agents, skill installation and messages. YOLO mode bypasses this setting. Changes take effect after gateway reload.",
       "exec_enabled_hint": "Enable or disable command execution for the app. When disabled, no command requests will run.",

@@ -937,6 +937,18 @@ type ReadFileToolConfig struct {
 	MaxReadFileSize int    `json:"max_read_file_size"`
 }
 
+const DefaultEditFileMaxSize = 16 * 1024 * 1024
+
+type EditFileToolConfig struct {
+	ToolConfig  `envPrefix:"GOGOCLAW_TOOLS_EDIT_FILE_"`
+	MaxFileSize int `json:"max_file_size" env:"GOGOCLAW_TOOLS_EDIT_FILE_MAX_FILE_SIZE"`
+}
+
+type AppendFileToolConfig struct {
+	ToolConfig  `envPrefix:"GOGOCLAW_TOOLS_APPEND_FILE_"`
+	MaxFileSize int `json:"max_file_size" env:"GOGOCLAW_TOOLS_APPEND_FILE_MAX_FILE_SIZE"`
+}
+
 const (
 	ReadFileModeBytes = "bytes"
 	ReadFileModeLines = "lines"
@@ -963,32 +975,32 @@ type ToolsConfig struct {
 	// FilterMinLength is the minimum content length required for filtering.
 	// Content shorter than this will be returned unchanged for performance.
 	// Default: 8
-	FilterMinLength int                `json:"filter_min_length" yaml:"-"                env:"GOGOCLAW_TOOLS_FILTER_MIN_LENGTH"`
-	Web             WebToolsConfig     `json:"web"               yaml:"web,omitempty"`
-	Approval        ApprovalConfig     `json:"approval"           yaml:"approval,omitempty"`
-	Cron            CronToolsConfig    `json:"cron"              yaml:"-"`
-	Exec            ExecConfig         `json:"exec"              yaml:"-"`
-	Skills          SkillsToolsConfig  `json:"skills"            yaml:"skills,omitempty"`
-	MediaCleanup    MediaCleanupConfig `json:"media_cleanup"     yaml:"-"`
-	MCP             MCPConfig          `json:"mcp"               yaml:"-"`
-	AppendFile      ToolConfig         `json:"append_file"       yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_APPEND_FILE_"`
-	EditFile        ToolConfig         `json:"edit_file"         yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_EDIT_FILE_"`
-	FindSkills      ToolConfig         `json:"find_skills"       yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_FIND_SKILLS_"`
-	I2C             ToolConfig         `json:"i2c"               yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_I2C_"`
-	InstallSkill    ToolConfig         `json:"install_skill"     yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_INSTALL_SKILL_"`
-	ListDir         ToolConfig         `json:"list_dir"          yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_LIST_DIR_"`
-	LoadImage       ToolConfig         `json:"load_image"        yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_LOAD_IMAGE_"`
-	Message         MessageToolsConfig `json:"message"           yaml:"-"`
-	ReadFile        ReadFileToolConfig `json:"read_file"         yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_READ_FILE_"`
-	Serial          ToolConfig         `json:"serial"            yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_SERIAL_"`
-	SendFile        ToolConfig         `json:"send_file"         yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_SEND_FILE_"`
-	SendTTS         ToolConfig         `json:"send_tts"          yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_SEND_TTS_"`
-	Spawn           ToolConfig         `json:"spawn"             yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_SPAWN_"`
-	SpawnStatus     ToolConfig         `json:"spawn_status"      yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_SPAWN_STATUS_"`
-	SPI             ToolConfig         `json:"spi"               yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_SPI_"`
-	Subagent        ToolConfig         `json:"subagent"          yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_SUBAGENT_"`
-	WebFetch        ToolConfig         `json:"web_fetch"         yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_WEB_FETCH_"`
-	WriteFile       ToolConfig         `json:"write_file"        yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_WRITE_FILE_"`
+	FilterMinLength int                  `json:"filter_min_length" yaml:"-"                env:"GOGOCLAW_TOOLS_FILTER_MIN_LENGTH"`
+	Web             WebToolsConfig       `json:"web"               yaml:"web,omitempty"`
+	Approval        ApprovalConfig       `json:"approval"           yaml:"approval,omitempty"`
+	Cron            CronToolsConfig      `json:"cron"              yaml:"-"`
+	Exec            ExecConfig           `json:"exec"              yaml:"-"`
+	Skills          SkillsToolsConfig    `json:"skills"            yaml:"skills,omitempty"`
+	MediaCleanup    MediaCleanupConfig   `json:"media_cleanup"     yaml:"-"`
+	MCP             MCPConfig            `json:"mcp"               yaml:"-"`
+	AppendFile      AppendFileToolConfig `json:"append_file"     yaml:"-"`
+	EditFile        EditFileToolConfig   `json:"edit_file"       yaml:"-"`
+	FindSkills      ToolConfig           `json:"find_skills"       yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_FIND_SKILLS_"`
+	I2C             ToolConfig           `json:"i2c"               yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_I2C_"`
+	InstallSkill    ToolConfig           `json:"install_skill"     yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_INSTALL_SKILL_"`
+	ListDir         ToolConfig           `json:"list_dir"          yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_LIST_DIR_"`
+	LoadImage       ToolConfig           `json:"load_image"        yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_LOAD_IMAGE_"`
+	Message         MessageToolsConfig   `json:"message"           yaml:"-"`
+	ReadFile        ReadFileToolConfig   `json:"read_file"         yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_READ_FILE_"`
+	Serial          ToolConfig           `json:"serial"            yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_SERIAL_"`
+	SendFile        ToolConfig           `json:"send_file"         yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_SEND_FILE_"`
+	SendTTS         ToolConfig           `json:"send_tts"          yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_SEND_TTS_"`
+	Spawn           ToolConfig           `json:"spawn"             yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_SPAWN_"`
+	SpawnStatus     ToolConfig           `json:"spawn_status"      yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_SPAWN_STATUS_"`
+	SPI             ToolConfig           `json:"spi"               yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_SPI_"`
+	Subagent        ToolConfig           `json:"subagent"          yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_SUBAGENT_"`
+	WebFetch        ToolConfig           `json:"web_fetch"         yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_WEB_FETCH_"`
+	WriteFile       ToolConfig           `json:"write_file"        yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_WRITE_FILE_"`
 }
 
 // ApprovalConfig controls which tools pause for a human decision.

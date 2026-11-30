@@ -708,6 +708,7 @@ func main() {
 				"public_channels":            exposure.PublicChannels,
 				"unapproved_high_risk_tools": exposure.UnapprovedHighRiskTools,
 				"exec_guard_disabled":        exposure.ExecGuardDisabled,
+				"yolo_enabled":               exposure.YoloEnabled,
 			})
 		}
 	} else {

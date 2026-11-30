@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -181,38 +182,11 @@ func (t *CronTool) addJob(ctx context.Context, args map[string]any) *ToolResult 
 		return ErrorResult("message is required for add")
 	}
 
-	var schedule cron.CronSchedule
-
-	// Check for at_seconds (one-time), every_seconds (recurring), or cron_expr
-	atSeconds, hasAt := args["at_seconds"].(float64)
-	everySeconds, hasEvery := args["every_seconds"].(float64)
-	cronExpr, hasCron := args["cron_expr"].(string)
-
-	// Fix: type assertions return true for zero values, need additional validity checks
-	// This prevents LLMs that fill unused optional parameters with defaults (0) from triggering wrong type
-	hasAt = hasAt && atSeconds > 0
-	hasEvery = hasEvery && everySeconds > 0
-	hasCron = hasCron && cronExpr != ""
-
-	// Priority: at_seconds > every_seconds > cron_expr
-	if hasAt {
-		atMS := time.Now().UnixMilli() + int64(atSeconds)*1000
-		schedule = cron.CronSchedule{
-			Kind: "at",
-			AtMS: &atMS,
-		}
-	} else if hasEvery {
-		everyMS := int64(everySeconds) * 1000
-		schedule = cron.CronSchedule{
-			Kind:    "every",
-			EveryMS: &everyMS,
-		}
-	} else if hasCron {
-		schedule = cron.CronSchedule{
-			Kind: "cron",
-			Expr: cronExpr,
-		}
-	} else {
+	schedule, hasSchedule, errResult := schedulePatch(args)
+	if errResult != nil {
+		return errResult
+	}
+	if !hasSchedule {
 		return ErrorResult("one of at_seconds, every_seconds, or cron_expr is required")
 	}
 
@@ -478,7 +452,13 @@ func positiveSeconds(args map[string]any, key string) (int64, *ToolResult) {
 	var seconds int64
 	switch v := value.(type) {
 	case float64:
-		if v != float64(int64(v)) {
+		if math.IsNaN(v) || math.IsInf(v, 0) || v != math.Trunc(v) {
+			return 0, ErrorResult(fmt.Sprintf("%s must be a positive integer", key))
+		}
+		if v > float64(cron.MaxScheduleIntervalSeconds) {
+			return 0, ErrorResult(fmt.Sprintf("%s exceeds the maximum interval", key))
+		}
+		if v < 0 {
 			return 0, ErrorResult(fmt.Sprintf("%s must be a positive integer", key))
 		}
 		seconds = int64(v)
@@ -491,6 +471,9 @@ func positiveSeconds(args map[string]any, key string) (int64, *ToolResult) {
 	}
 	if seconds <= 0 {
 		return 0, ErrorResult(fmt.Sprintf("%s must be a positive integer", key))
+	}
+	if seconds > cron.MaxScheduleIntervalSeconds {
+		return 0, ErrorResult(fmt.Sprintf("%s exceeds the maximum interval", key))
 	}
 	return seconds, nil
 }

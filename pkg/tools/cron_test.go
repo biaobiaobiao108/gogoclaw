@@ -412,6 +412,62 @@ func TestCronTool_NonCommandJobAllowedFromRemoteChannel(t *testing.T) {
 	}
 }
 
+func TestCronTool_AddRejectsInvalidAndAmbiguousSchedules(t *testing.T) {
+	tool := newTestCronTool(t)
+	ctx := WithToolContext(context.Background(), "cli", "test")
+
+	tests := []struct {
+		name string
+		args map[string]any
+	}{
+		{
+			name: "fractional interval",
+			args: map[string]any{
+				"action":        "add",
+				"message":       "invalid",
+				"every_seconds": 0.5,
+			},
+		},
+		{
+			name: "invalid cron expression",
+			args: map[string]any{
+				"action":    "add",
+				"message":   "invalid",
+				"cron_expr": "not a cron",
+			},
+		},
+		{
+			name: "multiple schedule kinds",
+			args: map[string]any{
+				"action":        "add",
+				"message":       "invalid",
+				"at_seconds":    float64(60),
+				"every_seconds": float64(60),
+			},
+		},
+		{
+			name: "interval exceeds maximum",
+			args: map[string]any{
+				"action":        "add",
+				"message":       "invalid",
+				"every_seconds": float64(cron.MaxScheduleIntervalSeconds + 1),
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result := tool.Execute(ctx, tt.args)
+			if !result.IsError {
+				t.Fatalf("expected invalid schedule to be rejected, got %s", result.ForLLM)
+			}
+		})
+	}
+	if jobs := tool.cronService.ListJobs(true); len(jobs) != 0 {
+		t.Fatalf("invalid schedules were persisted: %+v", jobs)
+	}
+}
+
 func TestCronTool_GetReturnsFullJobPayload(t *testing.T) {
 	tool := newTestCronTool(t)
 	ctx := WithToolContext(context.Background(), "telegram", "chat-1")

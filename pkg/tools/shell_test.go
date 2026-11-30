@@ -2074,6 +2074,134 @@ func TestShellTool_CustomAllowDoesNotBecomeStrictAllowlist(t *testing.T) {
 	}
 }
 
+func TestShellTool_BackgroundDrainsStdoutAndStderrConcurrently(t *testing.T) {
+	skipUnlessPOSIXShell(t)
+	tool, err := NewExecTool("", false)
+	require.NoError(t, err)
+
+	sm := NewSessionManager()
+	t.Cleanup(sm.Stop)
+	tool.sessionManager = sm
+
+	ctx := WithToolContext(context.Background(), "cli", "test")
+	result := tool.Execute(ctx, map[string]any{
+		"action":     "run",
+		"command":    "yes stdout | head -c 262144; yes stderr | head -c 262144 >&2",
+		"background": true,
+	})
+	require.False(t, result.IsError, result.ForLLM)
+
+	var started ExecResponse
+	require.NoError(t, json.Unmarshal([]byte(result.ForLLM), &started))
+
+	var status ExecResponse
+	require.Eventually(t, func() bool {
+		poll := tool.Execute(ctx, map[string]any{"action": "poll", "sessionId": started.SessionID})
+		if poll.IsError || json.Unmarshal([]byte(poll.ForLLM), &status) != nil {
+			return false
+		}
+		return status.Status == "done"
+	}, 5*time.Second, 25*time.Millisecond)
+
+	read := tool.Execute(ctx, map[string]any{"action": "read", "sessionId": started.SessionID})
+	require.False(t, read.IsError, read.ForLLM)
+	var output ExecResponse
+	require.NoError(t, json.Unmarshal([]byte(read.ForLLM), &output))
+	require.Contains(t, output.Output, "[stderr]")
+	require.Greater(t, len(output.Output), 500_000)
+}
+
+func TestShellTool_BackgroundTimeoutTerminatesAndReportsReason(t *testing.T) {
+	tool, err := NewExecTool("", false)
+	require.NoError(t, err)
+
+	sm := NewSessionManager()
+	t.Cleanup(sm.Stop)
+	tool.sessionManager = sm
+
+	ctx := WithToolContext(context.Background(), "cli", "test")
+	command := "sleep 5"
+	if runtime.GOOS == "windows" {
+		command = "Start-Sleep -Seconds 5"
+	}
+	result := tool.Execute(ctx, map[string]any{
+		"action":     "run",
+		"command":    command,
+		"background": true,
+		"timeout":    0.2,
+	})
+	require.False(t, result.IsError, result.ForLLM)
+
+	var started ExecResponse
+	require.NoError(t, json.Unmarshal([]byte(result.ForLLM), &started))
+
+	var status ExecResponse
+	require.Eventually(t, func() bool {
+		poll := tool.Execute(ctx, map[string]any{"action": "poll", "sessionId": started.SessionID})
+		if poll.IsError || json.Unmarshal([]byte(poll.ForLLM), &status) != nil {
+			return false
+		}
+		return status.Status == "done"
+	}, 3*time.Second, 25*time.Millisecond)
+	require.Equal(t, "timeout", status.Reason)
+	require.Equal(t, -1, status.ExitCode)
+}
+
+func TestShellTool_KillDoesNotWaitForBlockedStdinWrite(t *testing.T) {
+	tool, err := NewExecTool("", false)
+	require.NoError(t, err)
+
+	sm := NewSessionManager()
+	t.Cleanup(sm.Stop)
+	tool.sessionManager = sm
+
+	ctx := WithToolContext(context.Background(), "cli", "test")
+	command := "sleep 10"
+	if runtime.GOOS == "windows" {
+		command = "Start-Sleep -Seconds 10"
+	}
+	result := tool.Execute(ctx, map[string]any{
+		"action":     "run",
+		"command":    command,
+		"background": true,
+	})
+	require.False(t, result.IsError, result.ForLLM)
+
+	var started ExecResponse
+	require.NoError(t, json.Unmarshal([]byte(result.ForLLM), &started))
+
+	writeDone := make(chan *ToolResult, 1)
+	go func() {
+		writeDone <- tool.Execute(ctx, map[string]any{
+			"action":    "write",
+			"sessionId": started.SessionID,
+			"data":      strings.Repeat("x", 2*1024*1024),
+		})
+	}()
+	time.Sleep(100 * time.Millisecond)
+
+	killDone := make(chan *ToolResult, 1)
+	go func() {
+		killDone <- tool.Execute(ctx, map[string]any{
+			"action":    "kill",
+			"sessionId": started.SessionID,
+		})
+	}()
+
+	select {
+	case killResult := <-killDone:
+		require.False(t, killResult.IsError, killResult.ForLLM)
+	case <-time.After(2 * time.Second):
+		t.Fatal("kill blocked behind stdin write")
+	}
+
+	select {
+	case <-writeDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("blocked stdin write did not return after kill")
+	}
+}
+
 func TestExecSessionOwnershipAndRemotePolicy(t *testing.T) {
 	cfg := config.DefaultConfig()
 	tool, err := NewExecToolWithConfig(t.TempDir(), true, cfg)

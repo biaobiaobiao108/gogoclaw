@@ -977,8 +977,8 @@ func TestNewAgentInstance_WriteFileCopyReflectsAvailableAltTools(t *testing.T) {
 			},
 			Tools: config.ToolsConfig{
 				WriteFile:  config.ToolConfig{Enabled: true},
-				EditFile:   config.ToolConfig{Enabled: editEnabled},
-				AppendFile: config.ToolConfig{Enabled: appendEnabled},
+				EditFile:   config.EditFileToolConfig{Enabled: editEnabled},
+				AppendFile: config.AppendFileToolConfig{Enabled: appendEnabled},
 			},
 		}
 	}
@@ -1034,8 +1034,8 @@ func TestNewAgentInstance_WriteFileCopyExcludesAllowlistHiddenAltTools(t *testin
 		},
 		Tools: config.ToolsConfig{
 			WriteFile:  config.ToolConfig{Enabled: true},
-			EditFile:   config.ToolConfig{Enabled: true},
-			AppendFile: config.ToolConfig{Enabled: true},
+			EditFile:   config.EditFileToolConfig{Enabled: true},
+			AppendFile: config.AppendFileToolConfig{Enabled: true},
 		},
 	}
 

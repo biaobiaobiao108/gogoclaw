@@ -168,10 +168,20 @@ func newAgentInstance(
 		}
 	}
 	if cfg.Tools.IsToolEnabled("edit_file") {
-		toolsRegistry.Register(tools.NewEditFileTool(workspace, restrict, allowWritePaths))
+		toolsRegistry.Register(tools.NewEditFileToolWithLimit(
+			workspace,
+			restrict,
+			int64(cfg.Tools.EditFile.MaxFileSize),
+			allowWritePaths,
+		))
 	}
 	if cfg.Tools.IsToolEnabled("append_file") {
-		toolsRegistry.Register(tools.NewAppendFileTool(workspace, restrict, allowWritePaths))
+		toolsRegistry.Register(tools.NewAppendFileToolWithLimit(
+			workspace,
+			restrict,
+			int64(cfg.Tools.AppendFile.MaxFileSize),
+			allowWritePaths,
+		))
 	}
 	// Build write_file's copy from the registered editors so it steers the agent
 	// to edit_file/append_file only when those tools are actually available.
