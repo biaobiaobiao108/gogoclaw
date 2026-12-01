@@ -601,8 +601,7 @@ func (t *ExecTool) runBackground(
 
 	if ptyEnabled && ptyMaster != nil {
 		master := ptyMaster
-		var readers sync.WaitGroup
-		readers.Add(1)
+		readerDone := make(chan struct{})
 		go func() {
 			defer func() {
 				if r := recover(); r != nil {
@@ -627,13 +626,19 @@ func (t *ExecTool) runBackground(
 					reason = "failed"
 				}
 			}
-			session.Close()
-			readers.Wait()
+			// Drain output before closing the master. A descendant may keep the slave
+			// open, so bound the wait after the command itself exits.
+			select {
+			case <-readerDone:
+			case <-time.After(time.Second):
+				session.Close()
+				<-readerDone
+			}
 			session.setDone(exitCode, reason)
 		}()
 
 		go func() {
-			defer readers.Done()
+			defer close(readerDone)
 			defer func() {
 				if r := recover(); r != nil {
 					logger.ErrorCF("shell", "PTY read goroutine panic recovered",

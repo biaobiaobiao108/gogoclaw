@@ -1660,8 +1660,12 @@ func TestShellTool_PTY_Background_Read(t *testing.T) {
 	require.NotEmpty(t, runResp.SessionID)
 	require.Equal(t, "running", runResp.Status)
 
-	// Wait for command to complete
-	time.Sleep(500 * time.Millisecond)
+	// Wait until the reader has drained the PTY and the session is complete.
+	require.Eventually(t, func() bool {
+		result := tool.Execute(ctx, map[string]any{"action": "poll", "sessionId": runResp.SessionID})
+		var status ExecResponse
+		return !result.IsError && json.Unmarshal([]byte(result.ForLLM), &status) == nil && status.Status == "done"
+	}, 5*time.Second, 10*time.Millisecond)
 
 	// Read output - this is the key test: PTY + background mode should preserve output
 	readResult := tool.Execute(ctx, map[string]any{
