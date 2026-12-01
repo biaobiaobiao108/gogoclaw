@@ -1,7 +1,11 @@
 package utils
 
 import (
+	"bufio"
 	"context"
+	"crypto/tls"
+	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -282,5 +286,119 @@ func TestDownloadFile_BlockPrivateTargetsBlocksRedirectToLoopback(t *testing.T) 
 	})
 	if path != "" {
 		t.Fatalf("expected safe DownloadFile to block redirect to loopback, got %q", path)
+	}
+}
+
+func TestSafeClientProxyTunnels(t *testing.T) {
+	for _, scheme := range []string{"http", "socks5", "socks5h"} {
+		t.Run(scheme, func(t *testing.T) {
+			target := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("through tunnel")) }))
+			defer target.Close()
+			listener, err := net.Listen("tcp", "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer listener.Close()
+			done := make(chan error, 1)
+			go func() {
+				conn, err := listener.Accept()
+				if err != nil {
+					done <- err
+					return
+				}
+				defer conn.Close()
+				if scheme == "http" {
+					req, err := http.ReadRequest(bufio.NewReader(conn))
+					if err != nil {
+						done <- err
+						return
+					}
+					if req.Method != http.MethodConnect || req.Host != "example.com:443" {
+						done <- fmt.Errorf("unexpected CONNECT %s %s", req.Method, req.Host)
+						return
+					}
+					_, err = io.WriteString(conn, "HTTP/1.1 200 Connection Established\r\n\r\n")
+					if err != nil {
+						done <- err
+						return
+					}
+				} else {
+					hdr := make([]byte, 2)
+					if _, err = io.ReadFull(conn, hdr); err != nil {
+						done <- err
+						return
+					}
+					methods := make([]byte, int(hdr[1]))
+					if _, err = io.ReadFull(conn, methods); err != nil {
+						done <- err
+						return
+					}
+					if _, err = conn.Write([]byte{5, 0}); err != nil {
+						done <- err
+						return
+					}
+					head := make([]byte, 4)
+					if _, err = io.ReadFull(conn, head); err != nil {
+						done <- err
+						return
+					}
+					if head[0] != 5 || head[1] != 1 || head[3] != 3 {
+						done <- fmt.Errorf("unexpected SOCKS header %v", head)
+						return
+					}
+					size := make([]byte, 1)
+					if _, err = io.ReadFull(conn, size); err != nil {
+						done <- err
+						return
+					}
+					addr := make([]byte, int(size[0])+2)
+					if _, err = io.ReadFull(conn, addr); err != nil {
+						done <- err
+						return
+					}
+					if string(addr[:len(addr)-2]) != "example.com" {
+						done <- fmt.Errorf("unexpected SOCKS destination %q", addr)
+						return
+					}
+					if _, err = conn.Write([]byte{5, 0, 0, 1, 127, 0, 0, 1, 0, 0}); err != nil {
+						done <- err
+						return
+					}
+				}
+				upstream, err := net.Dial("tcp", target.Listener.Addr().String())
+				if err != nil {
+					done <- err
+					return
+				}
+				defer upstream.Close()
+				go func() { _, _ = io.Copy(upstream, conn); _ = upstream.(*net.TCPConn).CloseWrite() }()
+				_, err = io.Copy(conn, upstream)
+				done <- err
+			}()
+			client, err := CreateSafeHTTPClient(SafeHTTPClientOptions{ProxyURL: scheme + "://" + listener.Addr().String(), Timeout: 5 * time.Second})
+			if err != nil {
+				t.Fatal(err)
+			}
+			tr := client.Transport.(*http.Transport)
+			tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} // Test server certificate is local.
+			req, err := http.NewRequest(http.MethodGet, "https://example.com/", nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			AllowConfiguredProxyFirstHop(req, client.Transport)
+			resp, err := client.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			body, err := io.ReadAll(resp.Body)
+			_ = resp.Body.Close()
+			if err != nil || string(body) != "through tunnel" {
+				t.Fatalf("body = %q, error = %v", body, err)
+			}
+			tr.CloseIdleConnections()
+			if err := <-done; err != nil {
+				t.Fatal(err)
+			}
+		})
 	}
 }

@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"errors"
 	"io"
 	"testing"
 	"time"
@@ -154,4 +155,58 @@ func TestProcessSession_BlockingWriteDoesNotBlockStatus(t *testing.T) {
 
 	close(writer.release)
 	require.NoError(t, <-writeDone)
+}
+
+func TestProcessSessionSetDoneExitCodes(t *testing.T) {
+	for _, tc := range []struct {
+		reason     string
+		code, want int
+	}{{"exited", 0, 0}, {"failed", 42, 42}, {"timeout", 42, -1}} {
+		t.Run(tc.reason, func(t *testing.T) {
+			s := &ProcessSession{Status: "running"}
+			s.setDone(tc.code, tc.reason)
+			if got := s.GetExitCode(); got != tc.want {
+				t.Fatalf("exit code = %d, want %d", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestProcessSessionKillDoesNotBlockStatusAndSerializesCompletion(t *testing.T) {
+	s := &ProcessSession{Status: "running", PID: 123}
+	entered, release, killed, finalized := make(chan struct{}), make(chan struct{}), make(chan error, 1), make(chan struct{})
+	go func() { killed <- s.killReason("timeout", func(int) error { close(entered); <-release; return nil }) }()
+	<-entered
+	status := make(chan string, 1)
+	go func() { status <- s.GetStatus() }()
+	select {
+	case got := <-status:
+		if got != "running" {
+			t.Fatal(got)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("status blocked by kill")
+	}
+	go func() { s.setDone(0, "exited"); close(finalized) }()
+	select {
+	case <-finalized:
+		t.Fatal("completion raced with termination")
+	case <-time.After(20 * time.Millisecond):
+	}
+	close(release)
+	if err := <-killed; err != nil {
+		t.Fatal(err)
+	}
+	<-finalized
+	if s.GetExitCode() != -1 || s.GetTerminationReason() != "timeout" {
+		t.Fatalf("unexpected completion: %d %s", s.GetExitCode(), s.GetTerminationReason())
+	}
+}
+
+func TestProcessSessionKillFailurePreservesRunningState(t *testing.T) {
+	s := &ProcessSession{Status: "running", PID: 123}
+	err := s.killReason("killed", func(int) error { return errors.New("kill failed") })
+	if err == nil || s.GetStatus() != "running" || s.GetTerminationReason() != "" {
+		t.Fatalf("failure not preserved: %v, %+v", err, s)
+	}
 }

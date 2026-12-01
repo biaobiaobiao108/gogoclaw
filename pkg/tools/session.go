@@ -36,6 +36,7 @@ var (
 type ProcessSession struct {
 	mu                sync.Mutex
 	writeMu           sync.Mutex
+	killMu            sync.Mutex
 	closeOnce         sync.Once
 	finalizeOnce      sync.Once
 	Owner             string
@@ -111,6 +112,12 @@ func (s *ProcessSession) killProcess() error {
 }
 
 func (s *ProcessSession) KillReason(reason string) error {
+	return s.killReason(reason, killProcessGroup)
+}
+
+func (s *ProcessSession) killReason(reason string, kill func(int) error) error {
+	s.killMu.Lock()
+	defer s.killMu.Unlock()
 	s.mu.Lock()
 	if s.Status != "running" {
 		s.mu.Unlock()
@@ -122,10 +129,11 @@ func (s *ProcessSession) KillReason(reason string) error {
 		s.mu.Unlock()
 		return ErrSessionNotFound
 	}
-	if err := killProcessGroup(pid); err != nil {
-		s.mu.Unlock()
+	s.mu.Unlock()
+	if err := kill(pid); err != nil {
 		return err
 	}
+	s.mu.Lock()
 	if reason != "" {
 		s.TerminationReason = reason
 	}
@@ -237,14 +245,17 @@ func (s *ProcessSession) Close() {
 }
 
 func (s *ProcessSession) setDone(exitCode int, reason string) {
+	s.killMu.Lock()
+	defer s.killMu.Unlock()
 	s.finalizeOnce.Do(func() {
 		s.Close()
 
 		s.mu.Lock()
-		if reason != "" {
+		if reason != "" && s.TerminationReason == "" {
 			s.TerminationReason = reason
 		}
-		if s.TerminationReason != "" {
+		switch s.TerminationReason {
+		case "killed", "timeout", "shutdown":
 			exitCode = -1
 		}
 		s.ExitCode = exitCode
