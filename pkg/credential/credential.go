@@ -8,14 +8,16 @@
 //
 //   - Plaintext:   "sk-abc123"          → returned as-is
 //   - File ref:    "file://filename.key" → content read from configDir/filename.key
-//   - Encrypted:   "enc://<base64>"     → AES-256-GCM decrypt via GOGOCLAW_KEY_PASSPHRASE
+//   - Encrypted:   "enc://v2:<base64>"  → Argon2id + AES-256-GCM via GOGOCLAW_KEY_PASSPHRASE
+//   - Legacy:      "enc://<base64>"     → HKDF-SHA256 format, decrypt-only compatibility
 //   - Empty:       ""                   → returned as-is
 //
-// Encryption uses AES-256-GCM with HKDF-SHA256 key derivation (< 1ms, safe for embedded Linux).
-// An SSH private key is required for both encryption and decryption.
-// Key derivation:
+// New values use AES-256-GCM with Argon2id key derivation. An SSH private key
+// is required for both encryption and decryption. Legacy values using
+// HKDF-SHA256 remain decryptable and are upgraded when configuration is saved.
+// Current key derivation:
 //
-//	HKDF-SHA256(ikm=HMAC-SHA256(SHA256(sshKeyBytes), passphrase), salt, info)
+//	Argon2id(HMAC-SHA256(SHA256(sshKeyBytes), passphrase), salt, time=3, memory=64MiB)
 //
 // SSH key path resolution priority:
 //
@@ -38,6 +40,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"golang.org/x/crypto/argon2"
 )
 
 // PassphraseEnvVar is the environment variable that holds the encryption passphrase.
@@ -75,13 +79,19 @@ const SSHKeyPathEnvVar = "GOGOCLAW_SSH_KEY_PATH"
 const gogoclawHome = "GOGOCLAW_HOME"
 
 const (
-	FileScheme = "file://"
-	EncScheme  = "enc://"
+	FileScheme  = "file://"
+	EncScheme   = "enc://"
+	EncSchemeV2 = EncScheme + "v2:"
 
-	hkdfInfo = "gogoclaw-credential-v1"
-	saltLen  = 16
-	nonceLen = 12
-	keyLen   = 32
+	legacyHKDFInfo = "gogoclaw-credential-v1"
+	v2SaltInfo     = "gogoclaw-credential-v2-salt"
+	saltLen        = 16
+	nonceLen       = 12
+	keyLen         = 32
+
+	argon2Time    uint32 = 3
+	argon2Memory  uint32 = 64 * 1024
+	argon2Threads uint8  = 2
 )
 
 // Resolver resolves raw credential strings for model_list api_key fields.
@@ -163,6 +173,11 @@ func resolveEncrypted(raw string) (string, error) {
 	sshKeyPath := pickSSHKeyPath("") // override="": consult env then auto-detect
 
 	b64 := strings.TrimPrefix(raw, EncScheme)
+	derive := deriveLegacyKey
+	if strings.HasPrefix(b64, "v2:") {
+		b64 = strings.TrimPrefix(b64, "v2:")
+		derive = deriveKey
+	}
 	blob, err := base64.StdEncoding.DecodeString(b64)
 	if err != nil {
 		return "", fmt.Errorf("credential: enc:// invalid base64: %w", err)
@@ -175,7 +190,7 @@ func resolveEncrypted(raw string) (string, error) {
 	nonce := blob[saltLen : saltLen+nonceLen]
 	ciphertext := blob[saltLen+nonceLen:]
 
-	key, err := deriveKey(passphrase, sshKeyPath, salt)
+	key, err := derive(passphrase, sshKeyPath, salt)
 	if err != nil {
 		return "", err
 	}
@@ -235,7 +250,12 @@ func Encrypt(passphrase, sshKeyPath, plaintext string) (string, error) {
 	blob = append(blob, salt...)
 	blob = append(blob, nonce...)
 	blob = append(blob, ciphertext...)
-	return EncScheme + base64.StdEncoding.EncodeToString(blob), nil
+	return EncSchemeV2 + base64.StdEncoding.EncodeToString(blob), nil
+}
+
+// IsCurrentEncryption reports whether raw uses the current versioned format.
+func IsCurrentEncryption(raw string) bool {
+	return strings.HasPrefix(raw, EncSchemeV2)
 }
 
 // isWithinDir reports whether path is contained within (or equal to) dir.
@@ -279,35 +299,67 @@ func allowedSSHKeyPath(path string) bool {
 	return false
 }
 
-// deriveKey derives a 32-byte AES-256 key from passphrase and SSH private key.
-//
-// ikm = HMAC-SHA256(key=SHA256(sshKeyBytes), msg=passphrase)
-// Final key: HKDF-SHA256(ikm, salt, info="gogoclaw-credential-v1", 32 bytes)
-// sshKeyPath must be non-empty; returns an error otherwise.
-func deriveKey(passphrase, sshKeyPath string, salt []byte) ([]byte, error) {
+func loadSSHKeyHash(sshKeyPath string) ([sha256.Size]byte, error) {
+	var sshHash [sha256.Size]byte
 	if sshKeyPath == "" {
-		return nil, fmt.Errorf(
+		return sshHash, fmt.Errorf(
 			"credential: SSH private key is required but not found" +
 				" (set GOGOCLAW_SSH_KEY_PATH or place key at ~/.ssh/gogoclaw_ed25519.key)")
 	}
 	if !allowedSSHKeyPath(sshKeyPath) {
-		return nil, fmt.Errorf(
+		return sshHash, fmt.Errorf(
 			"credential: SSH key path %q is not in an allowed location (GOGOCLAW_SSH_KEY_PATH, GOGOCLAW_HOME, or ~/.ssh/)",
 			sshKeyPath,
 		)
 	}
 	sshBytes, err := os.ReadFile(sshKeyPath)
 	if err != nil {
-		return nil, fmt.Errorf("credential: cannot read SSH key %q: %w", sshKeyPath, err)
+		return sshHash, fmt.Errorf("credential: cannot read SSH key %q: %w", sshKeyPath, err)
 	}
-	sshHash := sha256.Sum256(sshBytes)
+	sshHash = sha256.Sum256(sshBytes)
+	return sshHash, nil
+}
+
+func derivePasswordSecret(passphrase string, sshHash [sha256.Size]byte) []byte {
 	mac := hmac.New(sha256.New, sshHash[:])
 	mac.Write([]byte(passphrase))
-	ikm := mac.Sum(nil)
+	return mac.Sum(nil)
+}
 
-	key, err := hkdf.Key(sha256.New, ikm, salt, hkdfInfo, keyLen)
+// deriveKey derives a 32-byte AES-256 key using Argon2id.
+func deriveKey(passphrase, sshKeyPath string, randomSalt []byte) ([]byte, error) {
+	sshHash, err := loadSSHKeyHash(sshKeyPath)
 	if err != nil {
-		return nil, fmt.Errorf("credential: HKDF expand failed: %w", err)
+		return nil, err
+	}
+
+	saltHash := sha256.New()
+	saltHash.Write([]byte(v2SaltInfo))
+	saltHash.Write(randomSalt)
+	saltHash.Write(sshHash[:])
+	argonSalt := saltHash.Sum(nil)
+
+	return argon2.IDKey(
+		derivePasswordSecret(passphrase, sshHash),
+		argonSalt,
+		argon2Time,
+		argon2Memory,
+		argon2Threads,
+		keyLen,
+	), nil
+}
+
+// deriveLegacyKey keeps existing HKDF-based enc:// values readable for migration.
+func deriveLegacyKey(passphrase, sshKeyPath string, salt []byte) ([]byte, error) {
+	sshHash, err := loadSSHKeyHash(sshKeyPath)
+	if err != nil {
+		return nil, err
+	}
+	ikm := derivePasswordSecret(passphrase, sshHash)
+
+	key, err := hkdf.Key(sha256.New, ikm, salt, legacyHKDFInfo, keyLen)
+	if err != nil {
+		return nil, fmt.Errorf("credential: legacy HKDF expand failed: %w", err)
 	}
 	return key, nil
 }

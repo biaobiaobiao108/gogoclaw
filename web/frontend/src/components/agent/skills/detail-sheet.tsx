@@ -116,7 +116,7 @@ export function DetailSheet({
           ) : selectedSkillDetail ? (
             <div className="space-y-6">
               {activeSkillOrigin === "third_party" ? (
-                <div className="border-border/40 bg-card/40 space-y-4 rounded-xl border p-4 shadow-sm">
+                <div className="border-border/40 bg-card/40 space-y-4 rounded-lg border p-4">
                   <div className="flex flex-wrap items-center gap-2 px-1">
                     <OriginBadge
                       origin={activeSkillOrigin}
@@ -157,7 +157,7 @@ export function DetailSheet({
                 </div>
               ) : null}
 
-              <div className="border-border/70 bg-muted/20 inline-flex rounded-lg border p-1 shadow-sm">
+              <div className="border-border/70 bg-muted/20 inline-flex rounded-lg border p-1">
                 {DETAIL_VIEWS.map((view) => (
                   <button
                     key={view}
@@ -165,7 +165,7 @@ export function DetailSheet({
                     className={cn(
                       "rounded-md px-4 py-1.5 text-xs font-medium transition-[color,background-color,border-color,box-shadow] duration-[var(--motion-state)]",
                       detailView === view
-                        ? "bg-background text-foreground ring-border/30 shadow-[0_1px_3px_rgba(0,0,0,0.1)] ring-1"
+                        ? "bg-background text-foreground ring-border/30 shadow-xs ring-1"
                         : "text-muted-foreground hover:text-foreground hover:bg-muted/50",
                     )}
                     onClick={() => onDetailViewChange(view)}
@@ -176,7 +176,7 @@ export function DetailSheet({
               </div>
 
               {detailView === "preview" ? (
-                <div className="prose prose-sm sm:prose-base prose-pre:bg-code-surface prose-pre:text-code-foreground prose-pre:border-border prose-pre:rounded-md prose-pre:border prose-pre:p-0 prose-headings:tracking-tight prose-a:text-primary prose-a:no-underline hover:prose-a:underline max-w-none">
+                <div className="prose dark:prose-invert prose-sm sm:prose-base prose-pre:bg-code-surface prose-pre:text-code-foreground prose-pre:border-border prose-pre:rounded-md prose-pre:border prose-pre:p-0 prose-headings:tracking-tight prose-a:text-primary prose-a:no-underline hover:prose-a:underline max-w-none">
                   <ReactMarkdown
                     remarkPlugins={[remarkGfm]}
                     rehypePlugins={[rehypeRaw, rehypeSanitize, rehypeHighlight]}

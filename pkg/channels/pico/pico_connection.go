@@ -2,6 +2,7 @@ package pico
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -310,7 +311,7 @@ func (c *PicoChannel) authenticate(r *http.Request) bool {
 	// Check Authorization header
 	auth := r.Header.Get("Authorization")
 	if after, ok := strings.CutPrefix(auth, "Bearer "); ok {
-		if after == token {
+		if secureTokenEqual(after, token) {
 			return true
 		}
 	}
@@ -322,7 +323,7 @@ func (c *PicoChannel) authenticate(r *http.Request) bool {
 
 	// Check query parameter only when explicitly allowed
 	if c.config.AllowTokenQuery {
-		if r.URL.Query().Get("token") == token {
+		if secureTokenEqual(r.URL.Query().Get("token"), token) {
 			return true
 		}
 	}
@@ -335,11 +336,18 @@ func (c *PicoChannel) authenticate(r *http.Request) bool {
 func (c *PicoChannel) matchedSubprotocol(r *http.Request) string {
 	token := c.config.Token.String()
 	for _, proto := range websocket.Subprotocols(r) {
-		if after, ok := strings.CutPrefix(proto, "token."); ok && after == token {
+		if after, ok := strings.CutPrefix(proto, "token."); ok && secureTokenEqual(after, token) {
 			return proto
 		}
 	}
 	return ""
+}
+
+func secureTokenEqual(candidate, expected string) bool {
+	if len(candidate) != len(expected) || expected == "" {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(candidate), []byte(expected)) == 1
 }
 
 // readLoop reads messages from a WebSocket connection.

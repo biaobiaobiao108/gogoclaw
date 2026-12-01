@@ -215,7 +215,7 @@ export const AssistantMessage = memo(function AssistantMessage({
                 <span className="text-foreground truncate font-medium">
                   {attachment.filename || "Download file"}
                 </span>
-                <span className="text-muted-foreground font-mono text-[10px]">
+                <span className="text-muted-foreground font-mono text-xs">
                   {attachment.filename?.split(".").pop()?.toUpperCase() ||
                     "FILE"}
                 </span>

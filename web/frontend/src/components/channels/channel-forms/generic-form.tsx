@@ -264,7 +264,7 @@ export function GenericForm({
   return (
     <div className="space-y-6">
       {basicFields.length > 0 && (
-        <Card className="shadow-sm">
+        <Card>
           <CardContent className="space-y-6 px-4 py-0 sm:px-6">
             {basicFields.map(renderField)}
           </CardContent>
@@ -272,7 +272,7 @@ export function GenericForm({
       )}
 
       {hasAdvancedContent && (
-        <Card className="shadow-sm">
+        <Card>
           <CardContent className="space-y-6 px-4 py-0 sm:px-6">
             {advancedFields.map(renderField)}
 

@@ -25,7 +25,7 @@ export function Stats({ stats }: { stats: SkillStatItem[] }) {
             </div>
             <div
               className={cn(
-                "rounded-xl p-2.5 shadow-sm ring-1 ring-white/10 ring-inset",
+                "rounded-lg p-2.5 ring-1 ring-white/10 ring-inset",
                 getOriginAccentClasses(stat.origin),
               )}
             >

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -193,10 +194,14 @@ func NewPicoChannel(
 
 	allowOrigins := cfg.AllowOrigins
 	checkOrigin := func(r *http.Request) bool {
-		if len(allowOrigins) == 0 {
-			return true // allow all if not configured
-		}
 		origin := r.Header.Get("Origin")
+		if origin == "" {
+			return true // non-browser clients authenticate with the token
+		}
+		parsed, err := url.Parse(origin)
+		if err == nil && strings.EqualFold(parsed.Host, r.Host) {
+			return true
+		}
 		for _, allowed := range allowOrigins {
 			if allowed == "*" || allowed == origin {
 				return true

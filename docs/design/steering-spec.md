@@ -21,7 +21,7 @@ graph TD
     subgraph External Callers
         TG[Telegram]
         DC[Discord]
-        SL[Slack]
+        FS[Feishu]
     end
 
     subgraph AgentLoop

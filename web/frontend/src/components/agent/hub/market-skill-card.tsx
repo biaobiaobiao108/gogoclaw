@@ -106,7 +106,7 @@ export function MarketSkillCard({
               <Button
                 size="sm"
                 variant={result.installed ? "secondary" : "default"}
-                className="shadow-sm transition-[color,background-color,border-color,opacity,box-shadow,transform]"
+                className="transition-[color,background-color,border-color,opacity,box-shadow,transform]"
                 disabled={installDisabled}
                 onClick={onInstall}
               >
@@ -135,7 +135,7 @@ export function MarketSkillCard({
                 variant="outline"
                 size="xs"
                 onClick={onViewInstalled}
-                className="hover:bg-muted w-full shadow-sm"
+                className="hover:bg-muted w-full"
               >
                 <IconFileInfo className="mr-1 size-3.5" />
                 {t("pages.agent.skills.marketplace_view_installed")}

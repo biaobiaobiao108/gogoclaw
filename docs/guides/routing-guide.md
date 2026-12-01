@@ -60,7 +60,7 @@ All agents share `agents.defaults.workspace`, including workspace files and `ses
 }
 ```
 
-### Route only Slack mentions in one workspace
+### Route only Discord mentions in one guild
 
 ```json
 {
@@ -72,11 +72,11 @@ All agents share `agents.defaults.workspace`, including workspace files and `ses
     "dispatch": {
       "rules": [
         {
-          "name": "slack mentions",
+          "name": "discord mentions",
           "agent": "support",
           "when": {
-            "channel": "slack",
-            "space": "workspace:t001",
+            "channel": "discord",
+            "space": "guild:123456789",
             "mentioned": true
           }
         }
@@ -133,7 +133,7 @@ If no rule matches, GoGoClaw falls back to the default agent.
 
 | Field | Meaning | Example |
 | --- | --- | --- |
-| `channel` | Channel name | `telegram`, `slack`, `discord` |
+| `channel` | Channel name | `telegram`, `discord`, `feishu` |
 | `account` | Normalized account ID | `default`, `bot2` |
 | `space` | Workspace, guild, or similar container | `workspace:t001`, `guild:123456` |
 | `chat` | Direct chat, group, or channel | `direct:user123`, `group:-100123`, `channel:c123` |
@@ -226,7 +226,7 @@ Example:
 {
   "session": {
     "identity_links": {
-      "john": ["slack:u123", "legacy-user-42"]
+      "john": ["discord:u123", "legacy-user-42"]
     }
   },
   "agents": {

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/biaobiaobiao108/gogoclaw/pkg/limitedio"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/providers/common"
 )
 
@@ -100,8 +101,12 @@ func (p *GeminiProvider) Chat(
 		return nil, common.HandleErrorResponse(resp, p.apiBase)
 	}
 
+	body, err := limitedio.ReadAllLimited(resp.Body, 64<<20)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read response: %w", err)
+	}
 	var apiResp geminiGenerateContentResponse
-	if err := json.NewDecoder(resp.Body).Decode(&apiResp); err != nil {
+	if err := json.Unmarshal(body, &apiResp); err != nil {
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 

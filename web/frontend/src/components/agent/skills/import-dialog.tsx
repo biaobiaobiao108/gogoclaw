@@ -142,8 +142,8 @@ function SkillImportPanel({
           className={cn(
             "mb-2 rounded-md p-3 transition-colors duration-[var(--motion-state)]",
             isDragActive
-              ? "bg-primary text-primary-foreground shadow-sm"
-              : "bg-background text-muted-foreground ring-border/50 shadow-sm ring-1",
+              ? "bg-primary text-primary-foreground"
+              : "bg-background text-muted-foreground ring-border/50 ring-1",
           )}
         >
           <IconUpload className="size-6" />
@@ -166,7 +166,7 @@ function SkillImportPanel({
               : t("pages.agent.skills.import_constraints")}
           </p>
         </div>
-        <span className="bg-secondary text-secondary-foreground mt-2 inline-flex h-8 items-center rounded-md px-2.5 text-sm font-medium shadow-sm">
+        <span className="bg-secondary text-secondary-foreground mt-2 inline-flex h-8 items-center rounded-md px-2.5 text-sm font-medium">
           {isImportPending ? (
             <IconLoader2 className="mr-1.5 size-3.5 animate-spin" />
           ) : null}

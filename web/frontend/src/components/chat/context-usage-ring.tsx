@@ -164,7 +164,7 @@ export function ContextUsageRing({
           <div className="mt-2 space-y-0.5">
             {(usage.task_input_tokens != null ||
               usage.task_output_tokens != null) && (
-              <div className="flex items-center justify-between text-[10px]">
+              <div className="flex items-center justify-between text-xs">
                 <span className="text-muted-foreground">
                   {t("chat.taskTokens")}
                 </span>
@@ -175,7 +175,7 @@ export function ContextUsageRing({
               </div>
             )}
             {!!(usage.summary_input_tokens || usage.summary_output_tokens) && (
-              <div className="flex items-center justify-between text-[10px]">
+              <div className="flex items-center justify-between text-xs">
                 <span className="text-muted-foreground">
                   {t("chat.summaryTokens")}
                 </span>
@@ -187,14 +187,14 @@ export function ContextUsageRing({
             )}
 
             {usage.history_tokens != null && usage.history_tokens > 0 && (
-              <div className="flex items-center justify-between text-[10px]">
+              <div className="flex items-center justify-between text-xs">
                 <span className="text-muted-foreground">History</span>
                 <span className="tabular-nums">
                   {formatTokens(usage.history_tokens)}
                 </span>
               </div>
             )}
-            <div className="flex items-center justify-between text-[10px]">
+            <div className="flex items-center justify-between text-xs">
               <span className="text-muted-foreground">
                 {t("chat.contextCompressAt")}
               </span>
@@ -204,7 +204,7 @@ export function ContextUsageRing({
             </div>
             {usage.summarize_at_tokens != null &&
               usage.summarize_at_tokens > 0 && (
-                <div className="flex items-center justify-between text-[10px]">
+                <div className="flex items-center justify-between text-xs">
                   <span className="text-muted-foreground">
                     {t("chat.contextSummarizeAt")}
                   </span>

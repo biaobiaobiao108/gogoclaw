@@ -601,3 +601,31 @@ func TestSessionTitleNotification(t *testing.T) {
 		t.Fatalf("notification = %+v", msg)
 	}
 }
+
+func TestPicoCheckOriginDefaultsToSameOrigin(t *testing.T) {
+	ch, err := NewPicoChannel(
+		&config.Channel{Type: config.ChannelPico, Enabled: true},
+		&config.PicoSettings{Token: *config.NewSecureString("origin-token")},
+		bus.NewMessageBus(),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	request := func(origin string) *http.Request {
+		req := httptest.NewRequest(http.MethodGet, "http://launcher.local/pico/ws", nil)
+		if origin != "" {
+			req.Header.Set("Origin", origin)
+		}
+		return req
+	}
+	if !ch.upgrader.CheckOrigin(request("")) {
+		t.Fatal("non-browser request without Origin should be allowed")
+	}
+	if !ch.upgrader.CheckOrigin(request("http://launcher.local")) {
+		t.Fatal("same-origin request should be allowed")
+	}
+	if ch.upgrader.CheckOrigin(request("http://evil.example")) {
+		t.Fatal("cross-origin request should be rejected by default")
+	}
+}

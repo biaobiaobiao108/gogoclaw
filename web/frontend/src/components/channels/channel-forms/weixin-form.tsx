@@ -308,7 +308,7 @@ export function WeixinForm({
 
   return (
     <div className="space-y-6">
-      <Card className="shadow-sm">
+      <Card>
         <CardHeader className="border-border/60 border-b px-6">
           <CardTitle className="text-foreground text-sm font-medium">
             {t("channels.weixin.bindTitle")}
@@ -318,7 +318,7 @@ export function WeixinForm({
         <CardContent className="p-0">{renderBindSection()}</CardContent>
       </Card>
 
-      <Card className="shadow-sm">
+      <Card>
         <CardContent className="space-y-6 px-4 py-0 sm:px-6">
           <ChannelArrayListField
             label={t("channels.field.allowFrom")}

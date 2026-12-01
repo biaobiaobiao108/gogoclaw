@@ -179,7 +179,7 @@ export function ChatComposer({
                     <span className="block truncate text-xs">
                       {attachment.filename || t("chat.attachmentFallback")}
                     </span>
-                    <span className="text-muted-foreground flex items-center gap-1 text-[10px]">
+                    <span className="text-muted-foreground flex items-center gap-1 text-xs">
                       {attachment.status === "uploading" && (
                         <>
                           <IconLoader2 className="size-3 animate-spin" />
@@ -268,7 +268,7 @@ export function ChatComposer({
                     onThinkingLevelChange(event.target.value)
                   }
                   disabled={!canInput}
-                  className="bg-transparent text-xs outline-none disabled:opacity-50"
+                  className="text-foreground bg-transparent text-xs outline-none disabled:opacity-50"
                   aria-label={t("chat.thinkingLevel")}
                 >
                   <option value="">{t("chat.thinkingLevels.default")}</option>

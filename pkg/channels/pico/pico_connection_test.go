@@ -306,3 +306,15 @@ func TestBroadcastToSession_TargetsOnlyRequestedSession(t *testing.T) {
 		t.Fatalf("expected ErrSendFailed, got %v", err)
 	}
 }
+
+func TestSecureTokenEqual(t *testing.T) {
+	if !secureTokenEqual("token-value", "token-value") {
+		t.Fatal("matching tokens should compare equal")
+	}
+	if secureTokenEqual("token-value", "token-valuE") {
+		t.Fatal("different tokens should not compare equal")
+	}
+	if secureTokenEqual("", "") {
+		t.Fatal("empty token should not authenticate")
+	}
+}

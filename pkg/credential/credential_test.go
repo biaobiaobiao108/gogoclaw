@@ -3,6 +3,7 @@ package credential_test
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/biaobiaobiao108/gogoclaw/pkg/credential"
@@ -74,6 +75,9 @@ func TestResolve_EncKey_RoundTrip(t *testing.T) {
 	enc, err := credential.Encrypt(passphrase, "", plaintext)
 	if err != nil {
 		t.Fatalf("Encrypt: %v", err)
+	}
+	if !strings.HasPrefix(enc, credential.EncSchemeV2) {
+		t.Fatalf("encrypted value = %q, want %q prefix", enc, credential.EncSchemeV2)
 	}
 
 	t.Setenv("GOGOCLAW_KEY_PASSPHRASE", passphrase)

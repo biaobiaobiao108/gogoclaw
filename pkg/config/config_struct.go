@@ -246,8 +246,21 @@ func (s *SecureString) UnmarshalJSON(value []byte) error {
 }
 
 func (s SecureString) MarshalYAML() (any, error) {
-	// Preserve raw value if it is already a reference (enc:// or file://)
-	if strings.HasPrefix(s.raw, credential.EncScheme) || strings.HasPrefix(s.raw, credential.FileScheme) {
+	// Preserve file references and current encrypted values.
+	if strings.HasPrefix(s.raw, credential.FileScheme) || credential.IsCurrentEncryption(s.raw) {
+		return s.raw, nil
+	}
+	// Upgrade legacy enc:// values when the configuration is next saved.
+	if strings.HasPrefix(s.raw, credential.EncScheme) {
+		passphrase := credential.PassphraseProvider()
+		if passphrase == "" {
+			return nil, credential.ErrPassphraseRequired
+		}
+		encrypted, err := credential.Encrypt(passphrase, "", s.resolved)
+		if err != nil {
+			return nil, err
+		}
+		s.raw = encrypted
 		return s.raw, nil
 	}
 	// If resolved is a reference format (e.g. set via Set), copy back to raw

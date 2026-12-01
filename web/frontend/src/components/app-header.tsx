@@ -127,7 +127,7 @@ export function AppHeader() {
   }
 
   return (
-    <header className="bg-background/80 supports-backdrop-filter:bg-background/60 border-border/40 sticky top-0 z-50 grid h-11 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b px-3 backdrop-blur-md lg:grid-cols-[minmax(max-content,1fr)_minmax(0,1fr)_minmax(max-content,1fr)]">
+    <header className="bg-background/80 supports-backdrop-filter:bg-background/60 border-border/40 sticky top-0 z-50 grid h-12 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b px-3 backdrop-blur-md lg:grid-cols-[minmax(max-content,1fr)_minmax(0,1fr)_minmax(max-content,1fr)]">
       <div className="flex items-center gap-3">
         <SidebarTrigger
           className="text-muted-foreground hover:bg-muted hover:text-foreground flex h-8 w-8 items-center justify-center rounded-md sm:hidden [&>svg]:size-4"

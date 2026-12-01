@@ -2,7 +2,6 @@ package utils
 
 import (
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -12,11 +11,14 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/biaobiaobiao108/gogoclaw/pkg/limitedio"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/logger"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/media"
 )
 
 var audioExtensions = []string{".mp3", ".wav", ".ogg", ".m4a", ".flac", ".aac", ".wma"}
+
+const defaultDownloadMaxBytes = 64 << 20
 
 func AudioFormat(path string) (string, error) {
 	ext := strings.ToLower(filepath.Ext(path))
@@ -69,6 +71,7 @@ type DownloadOptions struct {
 	LoggerPrefix        string
 	ProxyURL            string
 	BlockPrivateTargets bool
+	MaxBytes            int64
 }
 
 // DownloadFile downloads a file from URL to a local temp directory.
@@ -80,6 +83,9 @@ func DownloadFile(urlStr, filename string, opts DownloadOptions) string {
 	}
 	if opts.LoggerPrefix == "" {
 		opts.LoggerPrefix = "utils"
+	}
+	if opts.MaxBytes <= 0 {
+		opts.MaxBytes = defaultDownloadMaxBytes
 	}
 
 	mediaDir := media.TempDir()
@@ -175,7 +181,7 @@ func DownloadFile(urlStr, filename string, opts DownloadOptions) string {
 		return ""
 	}
 
-	if _, err := io.Copy(out, resp.Body); err != nil {
+	if _, err := limitedio.CopyLimited(out, resp.Body, opts.MaxBytes); err != nil {
 		_ = out.Close()
 		os.Remove(localPath)
 		logger.ErrorCF(opts.LoggerPrefix, "Failed to write file", map[string]any{

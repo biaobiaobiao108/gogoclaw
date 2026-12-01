@@ -102,3 +102,25 @@ func TestAcquireDataDirLockResolvesDirectoryAlias(t *testing.T) {
 		t.Fatalf("alias acquisition error = %v, want lock-held error", err)
 	}
 }
+
+func TestLauncherLockIsExclusiveAndIndependentFromRuntimeLock(t *testing.T) {
+	dir := t.TempDir()
+	launcherLock, err := AcquireLauncherLock(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer launcherLock.Release()
+
+	runtimeLock, err := AcquireDataDirLock(dir)
+	if err != nil {
+		t.Fatalf("runtime lock should coexist with launcher lock: %v", err)
+	}
+	defer runtimeLock.Release()
+
+	if second, err := AcquireLauncherLock(dir); !errors.Is(err, fileutil.ErrFileLockHeld) {
+		if second != nil {
+			_ = second.Release()
+		}
+		t.Fatalf("second launcher acquisition = (%v, %v), want lock-held error", second, err)
+	}
+}

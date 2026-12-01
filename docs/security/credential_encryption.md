@@ -1,7 +1,7 @@
 # Credential Encryption
 
 GoGoClaw supports encrypting `api_key`/`api_keys` values in `model_list` configuration entries.
-Encrypted keys are stored as `enc://<base64>` strings and decrypted automatically at startup.
+New encrypted values use `enc://v2:<base64>` and are decrypted automatically when loaded.
 
 ---
 
@@ -17,10 +17,10 @@ export GOGOCLAW_KEY_PASSPHRASE="your-passphrase"
 
 Run `gogoclaw onboard` — it prompts for your passphrase and generates the SSH key,
 then automatically re-encrypts any plaintext `api_key` entries in your config on
-the next `SaveConfig` call. The resulting `enc://` value will look like:
+the next `SaveConfig` call. The resulting value will look like:
 
 ```
-enc://AAAA...base64...
+enc://v2:AAAA...base64...
 ```
 
 **3. Paste the output into your config**
@@ -31,7 +31,7 @@ enc://AAAA...base64...
     {
       "model_name": "gpt-4o",
       "model": "openai/gpt-4o",
-      // "api_keys": ["enc://AAAA...base64..."] move to .security.yml
+      "api_keys": ["enc://v2:AAAA...base64..."],
       "api_base": "https://api.openai.com/v1"
     }
   ]
@@ -48,7 +48,8 @@ The same formats apply to both `api_key` (singular) and individual elements in t
 |--------|---------|-----------|
 | Plaintext | `sk-abc123` | Used as-is |
 | File reference | `file://openai.key` | Content read from the same directory as the config file |
-| Encrypted | `enc://<base64>` | Decrypted at startup using `GOGOCLAW_KEY_PASSPHRASE` |
+| Encrypted | `enc://v2:<base64>` | Current Argon2id format, decrypted using `GOGOCLAW_KEY_PASSPHRASE` and the SSH key |
+| Legacy encrypted | `enc://<base64>` | Read-only HKDF compatibility; rewritten as v2 on the next save when the passphrase is available |
 | Empty | `""` | Passed through unchanged |
 
 ---
@@ -57,13 +58,18 @@ The same formats apply to both `api_key` (singular) and individual elements in t
 
 ### Key Derivation
 
-Encryption uses **HKDF-SHA256** with an SSH private key as a second factor.
+New values use **Argon2id**, with both the passphrase and an SSH private key as required inputs.
 
 ```
 sshHash = SHA256(ssh_private_key_file_bytes)
-ikm     = HMAC-SHA256(key=sshHash, message=passphrase)
-aes_key = HKDF-SHA256(ikm, salt, info="gogoclaw-credential-v1", 32 bytes)
+passwordSecret = HMAC-SHA256(key=sshHash, message=passphrase)
+argonSalt      = SHA256("gogoclaw-credential-v2-salt" || salt || sshHash)
+aes_key        = Argon2id(passwordSecret, argonSalt, time=3, memory=64 MiB, threads=2, 32 bytes)
 ```
+
+`time=3` means three passes over the configured 64 MiB memory block.
+
+Legacy values use `HKDF-SHA256(HMAC-SHA256(sshHash, passphrase), salt, info="gogoclaw-credential-v1")`. That path is kept only for decryption compatibility.
 
 ### Encryption
 
@@ -74,12 +80,12 @@ AES-256-GCM(key=aes_key, nonce=random[12], plaintext=api_key)
 ### Wire Format
 
 ```
-enc://<base64( salt[16] + nonce[12] + ciphertext )>
+enc://v2:<base64( salt[16] + nonce[12] + ciphertext )>
 ```
 
 | Field | Size | Description |
 |-------|------|-------------|
-| `salt` | 16 bytes | Random per encryption; fed into HKDF |
+| `salt` | 16 bytes | Random per encryption; expanded into the Argon2id salt with the SSH key hash |
 | `nonce` | 12 bytes | Random per encryption; AES-GCM IV |
 | `ciphertext` | variable | AES-256-GCM ciphertext + 16-byte authentication tag |
 
@@ -87,22 +93,18 @@ The GCM authentication tag is appended to the ciphertext automatically. Any tamp
 
 ### Performance
 
-| Operation | Time (ARM Cortex-A) |
-|-----------|---------------------|
-| Key derivation (HKDF) | < 1 ms |
-| AES-256-GCM decrypt | < 1 ms |
-| **Total startup overhead** | **< 2 ms per key** |
+Argon2id intentionally uses 64 MiB of memory per derivation with three passes and two lanes. The actual cost depends on the CPU and memory bandwidth of the deployment device and should be measured there. Each encrypted value resolved at startup incurs this work; GoGoClaw does not claim a fixed millisecond result.
 
 ---
 
-## Two-Factor Security with SSH Key
+## SSH Key and Passphrase
 
 When a SSH private key is provided, breaking the encryption requires **both**:
 
 1. The **passphrase** (`GOGOCLAW_KEY_PASSPHRASE`)
 2. The **SSH private key file**
 
-This means a leaked config file alone is not sufficient to recover the API key, even if the passphrase is weak. The SSH key contributes 256 bits of entropy (Ed25519) regardless of passphrase strength.
+This means a leaked config file alone is not sufficient to recover the API key. It does **not** make a weak passphrase safe: if both the configuration and SSH private key are exposed, an attacker can perform an offline passphrase-guessing attack against Argon2id. Use a long, unique passphrase that is independent of the SSH key.
 
 ### Threat Model
 
@@ -111,6 +113,7 @@ This means a leaked config file alone is not sufficient to recover the API key, 
 | Config file only | No — needs passphrase + SSH key |
 | SSH key only | No — needs passphrase |
 | Passphrase only | No — needs SSH key |
+| Config file + SSH key, without passphrase | Not directly, but the passphrase can be guessed offline; its strength is the remaining boundary |
 | Config file + SSH key + passphrase | Yes — full compromise |
 
 ---
@@ -141,19 +144,20 @@ Run `gogoclaw onboard` to generate it automatically.
 
 ## Migration
 
-Because the only secret material is `GOGOCLAW_KEY_PASSPHRASE` and the SSH private key file, migration is straightforward:
+Because the required secret material is `GOGOCLAW_KEY_PASSPHRASE` and the SSH private key file, migration is straightforward:
 
 1. Copy the config file to the new machine.
 2. Set `GOGOCLAW_KEY_PASSPHRASE` to the same value.
 3. Copy the SSH private key file to the same path (or set `GOGOCLAW_SSH_KEY_PATH` to its new location).
 
-No re-encryption is needed.
+Legacy `enc://` values remain readable after migration. The next configuration save with the passphrase available rewrites them in the current `enc://v2:` format; no manual re-encryption step is required.
 
 ---
 
 ## Security Considerations
 
-- **Both passphrase and SSH key are required.** The SSH key acts as a second factor — without it, encryption/decryption will fail. Run `gogoclaw onboard` to generate the key if it doesn't exist.
+- **Both passphrase and SSH key are required.** Losing either input prevents decryption. Run `gogoclaw onboard` to generate the SSH key if it does not exist.
+- **The passphrase remains a security boundary.** If the config and SSH key leak together, use of a high-entropy, independent passphrase is what makes offline guessing impractical.
 - **The SSH key is read-only at runtime.** GoGoClaw never writes to or modifies the SSH key file.
 - **Plaintext keys remain supported.** Existing configs without `enc://` are unaffected.
-- **The `enc://` format is versioned** via the HKDF `info` field (`gogoclaw-credential-v1`), allowing future algorithm upgrades without breaking existing encrypted values.
+- **The wire format is explicitly versioned.** Current values carry the `enc://v2:` prefix; unversioned `enc://` values are the legacy read-compatible format.

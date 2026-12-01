@@ -14,7 +14,14 @@ import (
 	"time"
 
 	"github.com/biaobiaobiao108/gogoclaw/pkg/fileutil"
+	"github.com/biaobiaobiao108/gogoclaw/pkg/limitedio"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/utils"
+)
+
+const (
+	maxSkillAPIBytes   = 2 << 20
+	maxSkillFileBytes  = 5 << 20
+	maxSkillTotalBytes = 50 << 20
 )
 
 // GitHubContent represents a file or directory in GitHub API response
@@ -47,6 +54,28 @@ type SkillInstaller struct {
 	githubRawBaseURL string
 	githubToken      string
 	proxy            string
+}
+
+type skillDownloadBudget struct {
+	remaining int64
+}
+
+func (b *skillDownloadBudget) nextLimit() (int64, error) {
+	if b == nil || b.remaining <= 0 {
+		return 0, fmt.Errorf("skill download budget exhausted")
+	}
+	if b.remaining < maxSkillFileBytes {
+		return b.remaining, nil
+	}
+	return maxSkillFileBytes, nil
+}
+
+func (b *skillDownloadBudget) consume(size int64) error {
+	if b == nil || size < 0 || size > b.remaining {
+		return fmt.Errorf("skill download exceeds %d-byte limit", maxSkillTotalBytes)
+	}
+	b.remaining -= size
+	return nil
 }
 
 // NewSkillInstaller creates a new skill installer.
@@ -444,7 +473,8 @@ func (si *SkillInstaller) InstallFromGitHubToDir(
 	}
 	apiURL := fmt.Sprintf("%s/repos/%s?ref=%s", target.Endpoints.APIBaseURL, apiPath, url.QueryEscape(ref.Ref))
 
-	if err := si.getGithubDirAllFiles(ctx, apiURL, skillDirectory, true); err != nil {
+	budget := &skillDownloadBudget{remaining: maxSkillTotalBytes}
+	if err := si.getGithubDirAllFiles(ctx, apiURL, skillDirectory, true, budget); err != nil {
 		// Fallback to raw download
 		if downloadErr := si.downloadRaw(
 			ctx,
@@ -454,6 +484,7 @@ func (si *SkillInstaller) InstallFromGitHubToDir(
 			ref.Ref,
 			ref.SubPath,
 			skillDirectory,
+			budget,
 		); downloadErr != nil {
 			return nil, downloadErr
 		}
@@ -466,7 +497,12 @@ func (si *SkillInstaller) InstallFromGitHubToDir(
 
 // downloadDir recursively downloads a directory from GitHub API
 // isRoot: true if this is the skill root directory (only download SKILL.md at root)
-func (si *SkillInstaller) getGithubDirAllFiles(ctx context.Context, apiURL, localDir string, isRoot bool) error {
+func (si *SkillInstaller) getGithubDirAllFiles(
+	ctx context.Context,
+	apiURL, localDir string,
+	isRoot bool,
+	budget *skillDownloadBudget,
+) error {
 	req, err := http.NewRequestWithContext(ctx, "GET", apiURL, nil)
 	if err != nil {
 		return err
@@ -485,12 +521,19 @@ func (si *SkillInstaller) getGithubDirAllFiles(ctx context.Context, apiURL, loca
 		return fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
 
+	body, err := limitedio.ReadAllLimited(resp.Body, maxSkillAPIBytes)
+	if err != nil {
+		return err
+	}
 	var items []GitHubContent
-	if err := json.NewDecoder(resp.Body).Decode(&items); err != nil {
+	if err := json.Unmarshal(body, &items); err != nil {
 		return err
 	}
 
 	for _, item := range items {
+		if !validSkillItemName(item.Name) {
+			return fmt.Errorf("unsafe GitHub item name %q", item.Name)
+		}
 		localPath := filepath.Join(localDir, item.Name)
 
 		switch item.Type {
@@ -498,14 +541,14 @@ func (si *SkillInstaller) getGithubDirAllFiles(ctx context.Context, apiURL, loca
 			if !shouldDownload(item.Name, isRoot) {
 				continue
 			}
-			if err := si.downloadFile(ctx, item.DownloadURL, localPath); err != nil {
+			if err := si.downloadFile(ctx, item.DownloadURL, localPath, budget); err != nil {
 				return fmt.Errorf("download %s: %w", item.Name, err)
 			}
 		case "dir":
 			if !isSkillDirectory(item.Name) {
 				continue
 			}
-			if err := si.getGithubDirAllFiles(ctx, item.URL, localPath, false); err != nil {
+			if err := si.getGithubDirAllFiles(ctx, item.URL, localPath, false, budget); err != nil {
 				return err
 			}
 		}
@@ -517,6 +560,7 @@ func (si *SkillInstaller) getGithubDirAllFiles(ctx context.Context, apiURL, loca
 func (si *SkillInstaller) downloadRaw(
 	ctx context.Context,
 	rawBaseURL, owner, repo, ref, subPath, localDir string,
+	budget *skillDownloadBudget,
 ) error {
 	urlPath := path.Join(owner, repo, ref)
 	if subPath != "" {
@@ -528,42 +572,40 @@ func (si *SkillInstaller) downloadRaw(
 	}
 	url := fmt.Sprintf("%s/%s/SKILL.md", strings.TrimRight(rawBaseURL, "/"), urlPath)
 
-	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
-	if err != nil {
-		return fmt.Errorf("failed to create request: %w", err)
-	}
-
-	// Use chunked download to temporary file.
-	tmpPath, err := utils.DownloadToFile(ctx, si.client, req, 0)
-	if err != nil {
-		return fmt.Errorf("failed to fetch skill: %w", err)
-	}
-	defer os.Remove(tmpPath)
-
-	if err := os.MkdirAll(localDir, 0o755); err != nil {
-		return fmt.Errorf("failed to create skill directory: %w", err)
-	}
-
 	localPath := filepath.Join(localDir, "SKILL.md")
-
-	if err := fileutil.CopyFile(tmpPath, localPath, 0o600); err != nil {
-		return fmt.Errorf("failed to write skill file: %w", err)
+	if err := si.downloadFile(ctx, url, localPath, budget); err != nil {
+		return fmt.Errorf("failed to fetch skill: %w", err)
 	}
 	return nil
 }
 
-func (si *SkillInstaller) downloadFile(ctx context.Context, url, localPath string) error {
+func (si *SkillInstaller) downloadFile(
+	ctx context.Context,
+	url, localPath string,
+	budget *skillDownloadBudget,
+) error {
+	limit, err := budget.nextLimit()
+	if err != nil {
+		return err
+	}
 	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
 	if err != nil {
 		return err
 	}
 
 	// Use chunked download to temporary file, then move atomically to target.
-	tmpPath, err := utils.DownloadToFile(ctx, si.client, req, 0)
+	tmpPath, err := utils.DownloadToFile(ctx, si.client, req, limit)
 	if err != nil {
 		return err
 	}
 	defer os.Remove(tmpPath)
+	info, err := os.Stat(tmpPath)
+	if err != nil {
+		return err
+	}
+	if err := budget.consume(info.Size()); err != nil {
+		return err
+	}
 
 	if err := os.MkdirAll(filepath.Dir(localPath), 0o755); err != nil {
 		return err
@@ -584,6 +626,13 @@ func shouldDownload(name string, root bool) bool {
 	return true
 }
 
+func validSkillItemName(name string) bool {
+	if strings.TrimSpace(name) == "" || name == "." || name == ".." {
+		return false
+	}
+	return filepath.Base(name) == name && filepath.IsLocal(name) && !strings.ContainsAny(name, `/\\`)
+}
+
 // isSkillDir checks if a directory is a standard skill resource directory
 func isSkillDirectory(name string) bool {
 	switch name {
@@ -594,19 +643,28 @@ func isSkillDirectory(name string) bool {
 }
 
 func (si *SkillInstaller) Uninstall(skillName string) error {
-	parts := strings.Split(skillName, "/")
+	parts := strings.Split(strings.ReplaceAll(skillName, `\`, "/"), "/")
 	var finalSkillName string
-	for i := len(parts) - 1; i >= 0; i-- {
-		if parts[i] != "" {
-			finalSkillName = parts[i]
-			break
+	for _, rawPart := range parts {
+		part := strings.TrimSpace(rawPart)
+		if part == "" {
+			continue
 		}
+		if part == "." || part == ".." || !validSkillItemName(part) {
+			return fmt.Errorf("invalid skill name %q", skillName)
+		}
+		finalSkillName = part
 	}
 	if finalSkillName == "" {
-		finalSkillName = skillName
+		return fmt.Errorf("invalid skill name %q", skillName)
 	}
 
-	skillDir := filepath.Join(si.workspace, "skills", finalSkillName)
+	skillsRoot := filepath.Join(si.workspace, "skills")
+	skillDir := filepath.Join(skillsRoot, finalSkillName)
+	rel, err := filepath.Rel(skillsRoot, skillDir)
+	if err != nil || !filepath.IsLocal(rel) {
+		return fmt.Errorf("skill path escapes skills directory: %q", skillName)
+	}
 
 	if _, err := os.Stat(skillDir); os.IsNotExist(err) {
 		return fmt.Errorf("skill '%s' not found (processed as '%s')", skillName, finalSkillName)

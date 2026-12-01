@@ -18,9 +18,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/biaobiaobiao108/gogoclaw/pkg/limitedio"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/providers/common"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/providers/protocoltypes"
 )
+
+const maxProviderJSONResponseBytes = 64 << 20
 
 type (
 	ToolCall               = protocoltypes.ToolCall
@@ -127,7 +130,7 @@ func (p *Provider) Chat(
 	defer resp.Body.Close()
 
 	// Read response body
-	body, err := io.ReadAll(resp.Body)
+	body, err := limitedio.ReadAllLimited(resp.Body, maxProviderJSONResponseBytes)
 	if err != nil {
 		return nil, fmt.Errorf("reading response body: %w", err)
 	}

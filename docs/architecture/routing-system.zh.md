@@ -89,11 +89,11 @@ type ResolvedRoute struct {
           }
         },
         {
-          "name": "slack-mentions",
+          "name": "discord-mentions",
           "agent": "support",
           "when": {
-            "channel": "slack",
-            "space": "workspace:t001",
+            "channel": "discord",
+            "space": "guild:123456789",
             "mentioned": true
           }
         }

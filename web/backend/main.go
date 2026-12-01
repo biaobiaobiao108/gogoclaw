@@ -29,6 +29,8 @@ import (
 	"time"
 
 	"github.com/biaobiaobiao108/gogoclaw/pkg/config"
+	"github.com/biaobiaobiao108/gogoclaw/pkg/fileutil"
+	"github.com/biaobiaobiao108/gogoclaw/pkg/instance"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/logger"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/netbind"
 	"github.com/biaobiaobiao108/gogoclaw/web/backend/api"
@@ -504,6 +506,18 @@ func main() {
 	if err := setLauncherConfigPath(absPath); err != nil {
 		logger.Fatalf("Failed to set config path: %v", err)
 	}
+	launcherLock, err := instance.AcquireLauncherLock(picoHome)
+	if errors.Is(err, fileutil.ErrFileLockHeld) {
+		logger.Fatalf("Another %s launcher is already using %s", appName, picoHome)
+	}
+	if err != nil {
+		logger.Fatalf("Failed to acquire launcher lock for %s: %v", picoHome, err)
+	}
+	defer func() {
+		if err := launcherLock.Release(); err != nil {
+			logger.WarnC("web", fmt.Sprintf("Failed to release launcher lock: %v", err))
+		}
+	}()
 	err = utils.EnsureOnboarded(absPath)
 	if err != nil {
 		logger.Errorf("Warning: Failed to initialize %s config automatically: %v", appName, err)

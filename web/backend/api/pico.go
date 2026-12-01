@@ -34,6 +34,7 @@ func (h *Handler) createWsProxy(origProtocol string, upstreamProtocol string) *h
 		Rewrite: func(r *httputil.ProxyRequest) {
 			target := h.gatewayProxyURL()
 			r.SetURL(target)
+			r.Out.Header.Set("Origin", target.Scheme+"://"+target.Host)
 			r.Out.Header.Del(protocolKey)
 			if upstreamProtocol != "" {
 				r.Out.Header.Set(protocolKey, upstreamProtocol)

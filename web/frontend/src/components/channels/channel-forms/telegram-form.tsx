@@ -58,7 +58,7 @@ export function TelegramForm({
 
   return (
     <div className="space-y-6">
-      <Card className="shadow-sm">
+      <Card>
         <CardContent className="space-y-6 px-4 py-0 sm:px-6">
           <Field
             label={t("channels.field.token")}
@@ -91,7 +91,7 @@ export function TelegramForm({
         </CardContent>
       </Card>
 
-      <Card className="shadow-sm">
+      <Card>
         <CardContent className="space-y-6 px-4 py-0 sm:px-6">
           <Field
             label={t("channels.field.proxy")}

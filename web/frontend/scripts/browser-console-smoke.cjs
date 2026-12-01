@@ -457,6 +457,22 @@ async function main() {
       throw new Error("Approval response was not sent")
     await scan(page, "chat", Boolean(process.env.AXE_MODULE))
     await assertNoRawKeys(page, "chat")
+    const headerHeight = await page
+      .locator("header")
+      .first()
+      .evaluate((element) => element.getBoundingClientRect().height)
+    if (Math.round(headerHeight) !== 48)
+      throw new Error(`Header height was ${headerHeight}px, want 48px`)
+    await page.getByRole("button", { name: "切换到深色主题" }).click()
+    await page.waitForFunction(() =>
+      document.documentElement.classList.contains("dark"),
+    )
+    await page.getByRole("combobox", { name: "思考强度" }).waitFor()
+    await scan(page, "chat-dark", Boolean(process.env.AXE_MODULE))
+    await page.getByRole("button", { name: "切换到浅色主题" }).click()
+    await page.waitForFunction(
+      () => !document.documentElement.classList.contains("dark"),
+    )
 
     await navigate(`${base}/config`)
     const approvalSwitch = page.getByRole("switch", { name: "工具调用审批" })
@@ -645,9 +661,24 @@ async function main() {
         path: process.env.GOGOCLAW_PROJECT_INDEX_SCREENSHOT,
       })
 
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await navigate(`${base}/agent/skills`)
+    await page.getByRole("button", { name: "切换到深色主题" }).click()
+    await page.waitForFunction(() =>
+      document.documentElement.classList.contains("dark"),
+    )
+    await page.getByRole("button", { name: "查看" }).first().click()
+    await page.getByRole("heading", { name: "Skill detail" }).waitFor()
+    await scan(page, "skills-dark", Boolean(process.env.AXE_MODULE))
+    await page.keyboard.press("Escape")
+    await page.getByRole("button", { name: "切换到浅色主题" }).click()
+    await page.waitForFunction(
+      () => !document.documentElement.classList.contains("dark"),
+    )
+
     if (errors.length) throw new Error(`Browser errors: ${errors.join(", ")}`)
     console.log(
-      `${browserName} console smoke passed: upload, approval, config, channel, skills, session switching, logs, focus, axe, text scaling and mobile reflow`,
+      `${browserName} console smoke passed: upload, approval, config, channel, skills, session switching, logs, focus, light and dark axe, text scaling and mobile reflow`,
     )
   } finally {
     await browser.close()

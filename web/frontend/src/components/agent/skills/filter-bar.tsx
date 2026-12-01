@@ -40,7 +40,7 @@ export function FilterBar({
   const { t } = useTranslation()
 
   return (
-    <div className="border-border/40 bg-muted/20 flex flex-wrap items-center gap-3 rounded-xl border p-2 shadow-sm">
+    <div className="border-border/40 bg-muted/20 flex flex-wrap items-center gap-3 rounded-lg border p-2">
       <div className="relative min-w-[200px] flex-1">
         <IconSearch className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
         <Input
@@ -102,7 +102,7 @@ export function FilterBar({
 
       <div className="bg-border/60 hidden h-6 w-px sm:block" />
 
-      <div className="bg-background/50 ring-border/20 inline-flex items-center rounded-lg p-0.5 shadow-sm ring-1">
+      <div className="bg-background/50 ring-border/20 inline-flex items-center rounded-lg p-0.5 ring-1">
         <button
           type="button"
           aria-label={t("pages.agent.skills.layout.grouped")}
@@ -110,7 +110,7 @@ export function FilterBar({
           className={cn(
             "rounded-md px-2.5 py-1.5 text-xs font-medium transition-[color,background-color,border-color,box-shadow]",
             layoutMode === "grouped"
-              ? "bg-background text-foreground ring-border/30 hover:bg-muted/60 shadow-sm ring-1"
+              ? "bg-background text-foreground ring-border/30 hover:bg-muted/60 shadow-xs ring-1"
               : "text-muted-foreground hover:text-foreground",
           )}
           onClick={() => onLayoutModeChange("grouped")}
@@ -124,7 +124,7 @@ export function FilterBar({
           className={cn(
             "rounded-md px-2.5 py-1.5 text-xs font-medium transition-[color,background-color,border-color,box-shadow]",
             layoutMode === "grid"
-              ? "bg-background text-foreground ring-border/30 hover:bg-muted/60 shadow-sm ring-1"
+              ? "bg-background text-foreground ring-border/30 hover:bg-muted/60 shadow-xs ring-1"
               : "text-muted-foreground hover:text-foreground",
           )}
           onClick={() => onLayoutModeChange("grid")}

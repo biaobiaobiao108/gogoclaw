@@ -17,6 +17,7 @@ import (
 
 	"github.com/biaobiaobiao108/gogoclaw/pkg/config"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/health"
+	"github.com/biaobiaobiao108/gogoclaw/pkg/limitedio"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/logger"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/netbind"
 	ppid "github.com/biaobiaobiao108/gogoclaw/pkg/pid"
@@ -143,8 +144,12 @@ func getGatewayHealthByURL(url string, timeout time.Duration) (*health.StatusRes
 	}
 	defer resp.Body.Close()
 
+	body, readErr := limitedio.ReadAllLimited(resp.Body, 64<<10)
+	if readErr != nil {
+		return nil, resp.StatusCode, readErr
+	}
 	var healthResponse health.StatusResponse
-	if decErr := json.NewDecoder(resp.Body).Decode(&healthResponse); decErr != nil {
+	if decErr := json.Unmarshal(body, &healthResponse); decErr != nil {
 		return nil, resp.StatusCode, decErr
 	}
 

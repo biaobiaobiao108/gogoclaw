@@ -31,7 +31,7 @@ export function SkillsList({
 
   if (!sortedSkills.length) {
     return (
-      <div className="border-border/40 bg-muted/5 flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed py-16 text-center shadow-sm">
+      <div className="border-border/40 bg-muted/5 flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed py-16 text-center">
         <div className="bg-muted mb-2 rounded-full p-4">
           <IconSearch className="text-muted-foreground size-6" />
         </div>

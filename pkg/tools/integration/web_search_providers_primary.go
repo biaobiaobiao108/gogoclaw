@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -16,8 +15,11 @@ import (
 	kagiopenapi "github.com/kagisearch/kagi-openapi-golang"
 
 	"github.com/biaobiaobiao108/gogoclaw/pkg/config"
+	"github.com/biaobiaobiao108/gogoclaw/pkg/limitedio"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/logger"
 )
+
+const maxSearchResponseBytes = 2 << 20
 
 type BraveSearchProvider struct {
 	keyPool *APIKeyPool
@@ -64,7 +66,7 @@ func (p *BraveSearchProvider) Search(
 			continue
 		}
 
-		body, err := io.ReadAll(resp.Body)
+		body, err := limitedio.ReadAllLimited(resp.Body, maxSearchResponseBytes)
 		_ = resp.Body.Close()
 
 		if err != nil {
@@ -197,7 +199,7 @@ func (p *TavilySearchProvider) Search(
 			continue
 		}
 
-		body, err := io.ReadAll(resp.Body)
+		body, err := limitedio.ReadAllLimited(resp.Body, maxSearchResponseBytes)
 		_ = resp.Body.Close()
 
 		if err != nil {
@@ -409,7 +411,7 @@ func fallbackKagiSearchResults(resp *http.Response, count int) ([]SearchResultIt
 	if resp == nil || resp.Body == nil {
 		return nil, fmt.Errorf("failed to parse response: empty response body")
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+	body, err := limitedio.ReadAllLimited(resp.Body, maxSearchResponseBytes)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read response: %w", err)
 	}

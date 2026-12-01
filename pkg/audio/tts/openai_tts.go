@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/biaobiaobiao108/gogoclaw/pkg/limitedio"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/logger"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/providers/common"
 )
@@ -196,7 +197,7 @@ func (t *OpenAITTSProvider) doSpeechRequest(
 
 	if resp.StatusCode != http.StatusOK {
 		defer resp.Body.Close()
-		body, readErr := io.ReadAll(resp.Body)
+		body, readErr := limitedio.ReadAllLimited(resp.Body, maxTTSErrorBodyBytes)
 		if readErr != nil {
 			body = []byte(fmt.Sprintf("(failed to read error body: %v)", readErr))
 		}

@@ -8,18 +8,20 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"path"
 	"strconv"
+
+	"github.com/biaobiaobiao108/gogoclaw/pkg/limitedio"
 )
 
 const (
 	weixinChannelVersion = "2.1.1"
 	weixinIlinkAppID     = "bot"
 	// 2.1.1 encoded as 0x00MMNNPP => 0x00020101 => 131329
-	weixinClientVersion = 131329
+	weixinClientVersion       = 131329
+	maxWeixinAPIResponseBytes = 2 << 20
 )
 
 type ApiClient struct {
@@ -104,7 +106,7 @@ func (c *ApiClient) post(ctx context.Context, endpoint string, body any, respons
 	}
 	defer resp.Body.Close()
 
-	respBody, err := io.ReadAll(resp.Body)
+	respBody, err := limitedio.ReadAllLimited(resp.Body, maxWeixinAPIResponseBytes)
 	if err != nil {
 		return fmt.Errorf("failed to read response body: %w", err)
 	}
@@ -194,7 +196,7 @@ func (c *ApiClient) getQR(ctx context.Context, endpoint string, query map[string
 	}
 	defer resp.Body.Close()
 
-	respBody, err := io.ReadAll(resp.Body)
+	respBody, err := limitedio.ReadAllLimited(resp.Body, maxWeixinAPIResponseBytes)
 	if err != nil {
 		return err
 	}

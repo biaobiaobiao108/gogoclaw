@@ -278,12 +278,12 @@ textarea {
 }
 
 [data-slot="sidebar-container"] {
-  top: 2.75rem !important;
-  height: calc(100svh - 2.75rem) !important;
+  top: 3rem !important;
+  height: calc(100svh - 3rem) !important;
 }
 
 [data-slot="sidebar-gap"] {
-  height: calc(100svh - 2.75rem);
+  height: calc(100svh - 3rem);
 }
 
 @keyframes shimmer {

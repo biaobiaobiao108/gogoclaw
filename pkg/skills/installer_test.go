@@ -562,7 +562,7 @@ func TestSkillInstaller_DownloadFile(t *testing.T) {
 
 	t.Run("successful download", func(t *testing.T) {
 		localPath := filepath.Join(tmpDir, "test-skill", "SKILL.md")
-		err := installer.downloadFile(context.Background(), server.URL, localPath)
+		err := installer.downloadFile(context.Background(), server.URL, localPath, &skillDownloadBudget{remaining: maxSkillTotalBytes})
 		if err != nil {
 			t.Errorf("downloadFile() error = %v", err)
 			return
@@ -599,7 +599,7 @@ func TestSkillInstaller_DownloadFile(t *testing.T) {
 		defer errorServer.Close()
 
 		localPath := filepath.Join(tmpDir, "error-test", "SKILL.md")
-		err := installer.downloadFile(context.Background(), errorServer.URL, localPath)
+		err := installer.downloadFile(context.Background(), errorServer.URL, localPath, &skillDownloadBudget{remaining: maxSkillTotalBytes})
 		if err == nil {
 			t.Error("downloadFile() expected error for 404, got nil")
 		}
@@ -629,7 +629,7 @@ func TestSkillInstaller_DownloadRaw(t *testing.T) {
 	// Create a simple test by calling downloadFile directly since downloadRaw
 	// constructs its own URL
 	testFile := filepath.Join(localDir, "SKILL.md")
-	err = installer.downloadFile(ctx, server.URL, testFile)
+	err = installer.downloadFile(ctx, server.URL, testFile, &skillDownloadBudget{remaining: maxSkillTotalBytes})
 	if err != nil {
 		t.Errorf("downloadFile() error = %v", err)
 	}
@@ -713,6 +713,24 @@ func TestSkillInstaller_Uninstall(t *testing.T) {
 
 		if _, err := os.Stat(skillDir); !os.IsNotExist(err) {
 			t.Error("skill directory still exists after uninstall")
+		}
+	})
+
+	t.Run("reject Windows path traversal", func(t *testing.T) {
+		availableSkillDir := filepath.Join(skillsDir, "outside")
+		if err := os.MkdirAll(availableSkillDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		sentinel := filepath.Join(availableSkillDir, "keep.txt")
+		if err := os.WriteFile(sentinel, []byte("keep"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := installer.Uninstall(`..\..\outside`); err == nil {
+			t.Fatal("expected path traversal to be rejected")
+		}
+		if _, err := os.Stat(sentinel); err != nil {
+			t.Fatalf("traversal input removed a skill directory: %v", err)
 		}
 	})
 }
@@ -835,7 +853,7 @@ func TestSkillInstaller_GetGithubDirAllFiles(t *testing.T) {
 	localDir := filepath.Join(tmpDir, "test-skill")
 
 	t.Run("download from GitHub API", func(t *testing.T) {
-		err := installer.getGithubDirAllFiles(context.Background(), server.URL+"/contents", localDir, true)
+		err := installer.getGithubDirAllFiles(context.Background(), server.URL+"/contents", localDir, true, &skillDownloadBudget{remaining: maxSkillTotalBytes})
 		if err != nil {
 			t.Errorf("getGithubDirAllFiles() error = %v", err)
 			return
@@ -875,6 +893,7 @@ func TestSkillInstaller_GetGithubDirAllFiles(t *testing.T) {
 			errorServer.URL,
 			filepath.Join(tmpDir, "error-test"),
 			true,
+			&skillDownloadBudget{remaining: maxSkillTotalBytes},
 		)
 		if err == nil {
 			t.Error("getGithubDirAllFiles() expected error for 403, got nil")
@@ -954,7 +973,7 @@ func TestSkillInstaller_ContextCancellation(t *testing.T) {
 	cancel() // Cancel immediately
 
 	localPath := filepath.Join(tmpDir, "cancel-test", "file.txt")
-	err = installer.downloadFile(ctx, server.URL, localPath)
+	err = installer.downloadFile(ctx, server.URL, localPath, &skillDownloadBudget{remaining: maxSkillTotalBytes})
 
 	if err == nil {
 		t.Error("downloadFile() expected error for canceled context, got nil")

@@ -10,8 +10,15 @@ import (
 	"time"
 
 	"github.com/biaobiaobiao108/gogoclaw/pkg/config"
+	"github.com/biaobiaobiao108/gogoclaw/pkg/limitedio"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/media"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/providers"
+)
+
+const (
+	maxTTSAudioBytes     = 32 << 20
+	maxTTSResponseBytes  = 44 << 20
+	maxTTSErrorBodyBytes = 1 << 20
 )
 
 type TTSProvider interface {
@@ -144,7 +151,7 @@ func SynthesizeAndStore(
 		}
 	}()
 
-	_, err = io.Copy(file, stream)
+	_, err = limitedio.CopyLimited(file, stream, maxTTSAudioBytes)
 	if err != nil {
 		_ = file.Close()
 		return "", fmt.Errorf("failed to write tts audio: %w", err)

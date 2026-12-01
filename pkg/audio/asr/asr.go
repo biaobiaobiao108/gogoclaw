@@ -8,7 +8,10 @@ import (
 	"github.com/biaobiaobiao108/gogoclaw/pkg/providers"
 )
 
-const elevenLabsSupportedModelID = "scribe_v1"
+const (
+	elevenLabsSupportedModelID = "scribe_v1"
+	maxASRResponseBytes        = 2 << 20
+)
 
 func ElevenLabsSupportedModelID() string {
 	return elevenLabsSupportedModelID

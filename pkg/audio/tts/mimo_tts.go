@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/biaobiaobiao108/gogoclaw/pkg/limitedio"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/logger"
 )
 
@@ -125,7 +126,7 @@ func (t *MimoTTSProvider) Synthesize(ctx context.Context, text string) (io.ReadC
 	}
 	defer resp.Body.Close()
 
-	body, err := io.ReadAll(resp.Body)
+	body, err := limitedio.ReadAllLimited(resp.Body, maxTTSResponseBytes)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read response: %w", err)
 	}

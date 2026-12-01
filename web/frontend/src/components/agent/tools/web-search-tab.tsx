@@ -70,7 +70,7 @@ export function WebSearchTab({
             <Button
               onClick={onSave}
               disabled={!isDirty || isSaving}
-              className="h-10 shrink-0 rounded-md px-6 shadow-sm transition-[color,background-color,border-color,opacity,box-shadow,transform]"
+              className="h-10 shrink-0 rounded-md px-6 transition-[color,background-color,border-color,opacity,box-shadow,transform]"
             >
               {t("pages.agent.tools.web_search.save", "Save Changes")}
             </Button>
