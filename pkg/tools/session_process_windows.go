@@ -8,6 +8,5 @@ import (
 )
 
 func killProcessGroup(pid int) error {
-	_ = exec.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(pid)).Run()
-	return nil
+	return exec.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(pid)).Run()
 }

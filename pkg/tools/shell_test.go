@@ -2086,7 +2086,7 @@ func TestShellTool_BackgroundDrainsStdoutAndStderrConcurrently(t *testing.T) {
 	ctx := WithToolContext(context.Background(), "cli", "test")
 	result := tool.Execute(ctx, map[string]any{
 		"action":     "run",
-		"command":    "yes stdout | head -c 262144; yes stderr | head -c 262144 >&2",
+		"command":    "(yes stderr | head -c 262144 >&2) & sleep 0.2; printf 'stdout remains open\n'; wait",
 		"background": true,
 	})
 	require.False(t, result.IsError, result.ForLLM)
@@ -2108,7 +2108,7 @@ func TestShellTool_BackgroundDrainsStdoutAndStderrConcurrently(t *testing.T) {
 	var output ExecResponse
 	require.NoError(t, json.Unmarshal([]byte(read.ForLLM), &output))
 	require.Contains(t, output.Output, "[stderr]")
-	require.Greater(t, len(output.Output), 500_000)
+	require.Greater(t, len(output.Output), 200_000)
 }
 
 func TestShellTool_BackgroundTimeoutTerminatesAndReportsReason(t *testing.T) {

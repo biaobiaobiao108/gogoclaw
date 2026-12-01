@@ -185,6 +185,9 @@ func (cs *CronService) runLoop(stopChan chan struct{}) {
 			if diff <= 0 {
 				delay = 100 * time.Millisecond
 			} else {
+				if diff > MaxScheduleIntervalMS {
+					diff = MaxScheduleIntervalMS
+				}
 				delay = time.Duration(diff) * time.Millisecond
 			}
 		}
@@ -509,13 +512,6 @@ func ValidateSchedule(schedule CronSchedule, nowMS int64) error {
 		if *schedule.AtMS <= nowMS-schedulePastGraceMS {
 			return fmt.Errorf("at schedule must be in the future")
 		}
-		if *schedule.AtMS-nowMS > MaxScheduleIntervalMS {
-			return fmt.Errorf("at schedule exceeds the maximum interval")
-		}
-	case "every":
-		if *schedule.EveryMS > MaxScheduleIntervalMS {
-			return fmt.Errorf("every schedule exceeds the maximum interval")
-		}
 	case "cron":
 		next, err := gronx.NextTickAfter(schedule.Expr, time.UnixMilli(nowMS), false)
 		if err != nil || next.IsZero() {
@@ -540,9 +536,15 @@ func validateScheduleStructure(schedule CronSchedule, nowMS int64) error {
 		if schedule.AtMS == nil || *schedule.AtMS <= 0 {
 			return fmt.Errorf("at schedule requires a positive atMs")
 		}
+		if *schedule.AtMS > nowMS && *schedule.AtMS-nowMS > MaxScheduleIntervalMS {
+			return fmt.Errorf("at schedule exceeds the maximum interval")
+		}
 	case "every":
 		if schedule.EveryMS == nil || *schedule.EveryMS <= 0 {
 			return fmt.Errorf("every schedule requires a positive everyMs")
+		}
+		if *schedule.EveryMS > MaxScheduleIntervalMS {
+			return fmt.Errorf("every schedule exceeds the maximum interval")
 		}
 	case "cron":
 		if strings.TrimSpace(schedule.Expr) == "" {

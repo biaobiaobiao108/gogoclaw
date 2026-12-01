@@ -122,18 +122,14 @@ func (s *ProcessSession) KillReason(reason string) error {
 		s.mu.Unlock()
 		return ErrSessionNotFound
 	}
+	if err := killProcessGroup(pid); err != nil {
+		s.mu.Unlock()
+		return err
+	}
 	if reason != "" {
 		s.TerminationReason = reason
 	}
-	s.Status = "done"
-	s.ExitCode = -1
 	s.mu.Unlock()
-
-	if err := killProcessGroup(pid); err != nil {
-		s.Close()
-		return err
-	}
-	s.Close()
 	return nil
 }
 
@@ -247,6 +243,9 @@ func (s *ProcessSession) setDone(exitCode int, reason string) {
 		s.mu.Lock()
 		if reason != "" {
 			s.TerminationReason = reason
+		}
+		if s.TerminationReason != "" {
+			exitCode = -1
 		}
 		s.ExitCode = exitCode
 		s.Status = "done"

@@ -542,3 +542,18 @@ func TestCronService_PersistsExecutionFailure(t *testing.T) {
 		t.Fatalf("persisted job = %+v, want error state", got)
 	}
 }
+
+func TestRecomputeRejectsOversizedSchedules(t *testing.T) {
+	every := MaxScheduleIntervalMS + 1
+	at := time.Now().UnixMilli() + MaxScheduleIntervalMS + 10000
+	service := &CronService{store: &CronStore{Jobs: []CronJob{
+		{Enabled: true, Schedule: CronSchedule{Kind: "every", EveryMS: &every}},
+		{Enabled: true, Schedule: CronSchedule{Kind: "at", AtMS: &at}},
+	}}}
+	service.recomputeNextRuns()
+	for _, job := range service.store.Jobs {
+		if job.Enabled || job.State.LastStatus != "invalid" || job.State.NextRunAtMS != nil {
+			t.Fatalf("oversized %s schedule was not disabled: %+v", job.Schedule.Kind, job)
+		}
+	}
+}

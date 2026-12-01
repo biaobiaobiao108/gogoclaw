@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"regexp"
 	"strings"
@@ -183,7 +184,7 @@ func editFile(
 		return nil, nil, oversizedEditError(maxFileSize)
 	}
 
-	content, err := sysFs.ReadFile(path)
+	content, err := readEditFile(sysFs, path, maxFileSize)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -223,7 +224,7 @@ func appendFile(sysFs fileSystem, path, appendContent string, maxFileSize int64)
 		return oversizedEditError(maxFileSize)
 	}
 
-	content, err := sysFs.ReadFile(path)
+	content, err := readEditFile(sysFs, path, maxFileSize)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -262,4 +263,17 @@ func replaceEditContent(content []byte, oldText, newText string) ([]byte, error)
 
 	newContent := strings.Replace(contentStr, oldText, newText, 1)
 	return []byte(newContent), nil
+}
+
+func readEditFile(sysFs fileSystem, path string, limit int64) ([]byte, error) {
+	f, err := sysFs.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	var reader io.Reader = f
+	if limit > 0 && limit < int64(^uint64(0)>>1) {
+		reader = io.LimitReader(f, limit+1)
+	}
+	return io.ReadAll(reader)
 }
