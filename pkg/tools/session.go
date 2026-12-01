@@ -29,6 +29,7 @@ const PtyKeyModeNotFound PtyKeyMode = 255
 var (
 	ErrSessionNotFound = errors.New("session not found")
 	ErrSessionDone     = errors.New("session already completed")
+	ErrProcessExited   = errors.New("process already exited")
 	ErrPTYNotSupported = errors.New("PTY is not supported on this platform")
 	ErrNoStdin         = errors.New("no stdin available")
 )
@@ -134,7 +135,7 @@ func (s *ProcessSession) killReason(reason string, kill func(int) error) error {
 		return err
 	}
 	s.mu.Lock()
-	if reason != "" {
+	if reason != "" && s.TerminationReason == "" {
 		s.TerminationReason = reason
 	}
 	s.mu.Unlock()

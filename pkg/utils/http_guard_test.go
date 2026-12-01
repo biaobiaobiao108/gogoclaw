@@ -290,7 +290,7 @@ func TestDownloadFile_BlockPrivateTargetsBlocksRedirectToLoopback(t *testing.T) 
 }
 
 func TestSafeClientProxyTunnels(t *testing.T) {
-	for _, scheme := range []string{"http", "socks5", "socks5h"} {
+	for _, scheme := range []string{"http", "https", "socks5", "socks5h"} {
 		t.Run(scheme, func(t *testing.T) {
 			target := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("through tunnel")) }))
 			defer target.Close()
@@ -299,6 +299,9 @@ func TestSafeClientProxyTunnels(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer listener.Close()
+			if scheme == "https" {
+				listener = tls.NewListener(listener, &tls.Config{Certificates: target.TLS.Certificates})
+			}
 			done := make(chan error, 1)
 			go func() {
 				conn, err := listener.Accept()
@@ -307,7 +310,7 @@ func TestSafeClientProxyTunnels(t *testing.T) {
 					return
 				}
 				defer conn.Close()
-				if scheme == "http" {
+				if scheme == "http" || scheme == "https" {
 					req, err := http.ReadRequest(bufio.NewReader(conn))
 					if err != nil {
 						done <- err

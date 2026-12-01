@@ -210,3 +210,29 @@ func TestProcessSessionKillFailurePreservesRunningState(t *testing.T) {
 		t.Fatalf("failure not preserved: %v, %+v", err, s)
 	}
 }
+
+func TestProcessSessionExitedBeforeTimeout(t *testing.T) {
+	s := &ProcessSession{Status: "running", PID: 123}
+	if err := s.killReason("timeout", func(int) error { return ErrProcessExited }); !errors.Is(err, ErrProcessExited) {
+		t.Fatalf("error = %v", err)
+	}
+	s.setDone(0, "exited")
+	if s.GetExitCode() != 0 || s.GetTerminationReason() != "exited" {
+		t.Fatalf("unexpected result: %d %s", s.GetExitCode(), s.GetTerminationReason())
+	}
+}
+
+func TestProcessSessionFirstTerminationReasonWins(t *testing.T) {
+	s := &ProcessSession{Status: "running", PID: 123}
+	kill := func(int) error { return nil }
+	if err := s.killReason("timeout", kill); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.killReason("shutdown", kill); err != nil {
+		t.Fatal(err)
+	}
+	s.setDone(0, "exited")
+	if s.GetTerminationReason() != "timeout" || s.GetExitCode() != -1 {
+		t.Fatalf("unexpected result: %d %s", s.GetExitCode(), s.GetTerminationReason())
+	}
+}
