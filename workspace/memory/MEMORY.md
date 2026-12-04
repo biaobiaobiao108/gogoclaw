@@ -1,21 +1,9 @@
 # Long-term Memory
 
-This file stores important information that should persist across sessions.
+Keep durable preferences, decisions, and stable context here. Use session history for transient task state and never store credentials.
 
-## User Information
+## Durable Preferences
 
-(Important facts about user)
+## Decisions
 
-## Preferences
-
-(User preferences learned over time)
-
-## Important Notes
-
-(Things to remember)
-
-## Configuration
-
-- Model preferences
-- Channel settings
-- Skills enabled
+## Stable Context

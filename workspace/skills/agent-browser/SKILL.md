@@ -6,9 +6,9 @@ metadata: {"nanobot":{"emoji":"🌐","requires":{"bins":["agent-browser"]},"inst
 
 # Agent Browser
 
-CLI browser automation via Chrome/Chromium CDP. Install: `bun add -g agent-browser && agent-browser install`.
+CLI browser automation via Chrome/Chromium CDP.
 
-**Before using this skill**, verify the tool is available by running `which agent-browser`. If the command is not found, tell the user that browser automation requires the `agent-browser` CLI and Chromium, which are only available in the heavy container image. Do not attempt to install it at runtime.
+Before using this skill, run `agent-browser --version`. If it is missing, report that browser automation requires the `agent-browser` CLI and Chromium. Do not install it during a task unless the user explicitly requests that environment change.
 
 ## Core Workflow
 

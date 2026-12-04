@@ -2,7 +2,7 @@
 
 GoGoClaw runtime events are the read-only observation surface for agent, channel, gateway, message bus, and MCP activity. Publishing events and printing logs are separate responsibilities:
 
-- Event publishing: components publish `pkg/events.Event` values to the runtime event bus for hooks, tests, diagnostics, and future UI consumers.
+- Event publishing: components publish `pkg/events.Event` values to the runtime event bus for hooks, tests, diagnostics, and UI consumers.
 - Event logging: the built-in runtime event logger subscribes to the same bus and prints only the events selected by configuration.
 
 This keeps runtime code focused on publishing events while log policy stays centralized.
@@ -91,7 +91,7 @@ The table below lists the current runtime event kinds, when they are emitted, an
 | `agent.llm.request` | Before each LLM provider request. | `model`, `messages`, `tools`, `max_tokens` |
 | `agent.llm.delta` | Reserved for streaming LLM deltas; the kind is defined, but the current implementation has no natural emit site. | `content_delta_len`, `reasoning_delta_len` |
 | `agent.llm.response` | After the LLM provider returns a complete response. | `content_len`, `tool_calls`, `has_reasoning` |
-| `agent.llm.retry` | Before retrying an LLM request after context, rate-limit, transient provider, or fallback handling. | `attempt`, `max_retries`, `reason`, `error`, `backoff_ms` |
+| `agent.llm.retry` | Before retrying a transient provider error, context overflow, or a side-question request after vision rejection. | `attempt`, `max_retries`, `reason`, `error`, `backoff_ms` |
 | `agent.context.compress` | Agent context history is compressed, for example during proactive budget checks or LLM retry handling. | `reason`, `dropped_messages`, `remaining_messages` |
 | `agent.session.summarize` | Async session history summarization completes. | `summarized_messages`, `kept_messages`, `summary_len`, `omitted_oversized` |
 | `agent.tool.exec_start` | Before the agent executes a tool call. | `call_id`, `tool`, `args_count`; full arguments are not logged by default |
@@ -183,29 +183,9 @@ Runtime event logs include stable envelope fields when available:
 - `request_id`
 - `reply_to_id`
 
-Agent events add safe payload summaries:
-
-| Event | Summary fields |
-| ----- | -------------- |
-| `agent.turn.start` | `user_len`, `media_count` |
-| `agent.turn.end` | `status`, `iterations_total`, `duration_ms`, `final_len` |
-| `agent.llm.request` | `model`, `messages`, `tools`, `max_tokens` |
-| `agent.llm.delta` | `content_delta_len`, `reasoning_delta_len` |
-| `agent.llm.response` | `content_len`, `tool_calls`, `has_reasoning`, `item_count`, `stop_reason`, `provider_stop_reason` |
-| `agent.llm.retry` | `attempt`, `max_retries`, `reason`, `error`, `backoff_ms` |
-| `agent.context.compress` | `reason`, `dropped_messages`, `remaining_messages` |
-| `agent.session.summarize` | `summarized_messages`, `kept_messages`, `summary_len`, `omitted_oversized` |
-| `agent.tool.exec_start` | `call_id`, `tool`, `args_count` |
-| `agent.tool.exec_end` | `call_id`, `tool`, `duration_ms`, `for_llm_len`, `for_user_len`, `is_error`, `async`, `error` |
-| `agent.tool.exec_skipped` | `call_id`, `tool`, `reason` |
-| `agent.steering.injected` | `count`, `total_content_len` |
-| `agent.follow_up.queued` | `source_tool`, `content_len` |
-| `agent.interrupt.received` | `interrupt_kind`, `role`, `content_len`, `queue_depth`, `hint_len` |
-| `agent.subturn.spawn` | `child_agent_id`, `label` |
-| `agent.subturn.end` | `child_agent_id`, `status` |
-| `agent.subturn.result_delivered` | `target_channel`, `target_chat_id`, `content_len` |
-| `agent.subturn.orphan` | `parent_turn_id`, `child_turn_id`, `reason` |
-| `agent.error` | `stage`, `error` |
+The event tables above list the safe detail fields emitted for each kind. With
+`include_payload=false`, raw messages, tool arguments, and fetched content are
+not written to logs.
 
 ## Event Domains
 

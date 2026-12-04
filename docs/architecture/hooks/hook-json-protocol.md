@@ -482,12 +482,14 @@ Legacy observe configuration names such as `turn_end` and `tool_exec_start` are 
 
 | action | Applicable hooks | Effect |
 |--------|-----------------|--------|
-| `continue` | All interceptor types | Pass through without modification |
+| `continue` | `before_llm`, `after_llm`, `before_tool`, `after_tool` | Pass through without modification |
 | `modify` | `before_llm`, `before_tool`, `after_llm`, `after_tool` | Modify request/response and pass through |
 | `respond` | `before_tool` | Return tool result directly, skip actual execution. **Note: AfterTool is NOT called (design decision - respond provides final answer).** |
 | `deny_tool` | `before_tool` | Deny tool execution |
-| `abort_turn` | All interceptor types | Abort current turn, return error |
-| `hard_abort` | All interceptor types | Force stop entire agent loop |
+| `abort_turn` | `before_llm`, `after_llm`, `before_tool`, `after_tool` | End the current turn with an error |
+| `hard_abort` | `before_llm`, `after_llm`, `before_tool`, `after_tool` | Cancel the current turn tree, including child sub-turns |
+
+`approve_tool` returns `{"approved": ...}` and does not accept an action field.
 
 ---
 

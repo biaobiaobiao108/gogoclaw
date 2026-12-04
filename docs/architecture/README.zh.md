@@ -1,16 +1,24 @@
 # 架构
 
-主要运行时机制与子系统设计的内部架构说明。
+GoGoClaw 运行时当前实现契约。英文文档是基准文本；相邻 `.zh.md` 是同步维护的中文翻译。
 
-- [Steering](steering.md)：在工具调用之间向运行中的 agent loop 注入消息。
-- [Turn 生命周期](turn-lifecycle.md)：显式阶段转换与统一的异步结果投递。
-- [评测 Harness](harness.md)：轨迹断言、故障注入、trace 回放、产品场景和模型行为评测。
-- [SubTurn 机制](subturn.md)：子代理协调、并发控制和生命周期处理。
-- [Session 系统](session-system.md)：会话作用域分配、canonical SQLite 持久化、alias 兼容与旧数据读取。（[中文](session-system.zh.md)）
-- [路由系统](routing-system.md)：agent 分发、会话策略选择和轻量/重量模型路由。（[中文](routing-system.zh.md)）
-- [运行时事件](runtime-events.md)：运行时事件 envelope、集中式事件日志、过滤器和示例。（[中文](runtime-events.zh.md)）
-- [Agent 自我演化](agent-self-evolution.md)：学习记录、草稿生成、应用模式与状态布局。
-- [Hook 系统指南](hooks/README.md)：当前 hook 架构与协议细节。
-- [Agent 重构](agent-refactor/README.md)：agent 重构工作的说明与检查点。
+## 从这里开始
 
-提案式或探索性文档另见 [`../design/`](../design/)。
+1. [Agent 运行时](agent-refactor/README.md)：职责边界与不变式。
+2. [Turn 生命周期](turn-lifecycle.md)：阶段状态机与异步投递。
+3. [上下文管理](agent-refactor/context.md)：装配、预算和压缩。
+4. [Session 系统](session-system.md)：路由到会话的分配与 SQLite 持久化。
+5. [SubTurn](subturn.md)：子 Agent 隔离、限制和结果投递。
+
+## 子系统
+
+- [Steering](steering.md)：在工具调用之间向同一会话注入消息。
+- [路由系统](routing-system.md)：Agent 分发、会话策略和轻量/重量模型选择。
+- [运行时事件](runtime-events.md)：事件 envelope、日志过滤和事件目录。
+- [Agent 自我演化](agent-self-evolution.md)：证据、草稿、审批、发布和回滚。
+- [评测 Harness](harness.md)：确定性场景、故障、trace 和产品路径测试。
+- [Hooks](hooks/README.md)：同步 hook 架构；协议和插件示例从该页进入。
+
+## 文档范围
+
+`docs/architecture/` 只描述当前代码行为。历史方案、迁移计划和调查记录位于 `docs/design/` 或 Git 历史中；未经代码确认，不得把它们视为当前行为。

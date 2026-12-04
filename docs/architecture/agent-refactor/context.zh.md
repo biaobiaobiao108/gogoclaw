@@ -1,164 +1,107 @@
-# 上下文
+# 上下文管理
 
-## 本文涵盖的内容
+上下文管理保证模型请求不超过上下文窗口，同时不删除持久化 transcript。它由两个协作层组成：
 
-本文明确 agent loop 中上下文管理的边界：
+- `ContextManager` 存储并装配会话上下文，在策略要求时执行压缩。
+- `ContextBuilder` 将装配后的历史与各种 prompt 来源转换为最终 Provider 消息。
 
-- 什么填充上下文窗口，以及空间如何划分
-- 什么存储在会话历史中，什么在请求时构建
-- 上下文压缩何时发生以及如何发生
-- token 预算如何估算
+默认 manager 是 `legacy`。设置 `agents.defaults.context_manager: "seahorse"` 可启用分层 Seahorse 存储与检索工具。未知 manager 或工厂失败会回退到 legacy。
 
-这些都是现有概念。本文澄清它们的边界，而不是引入新概念。
+## 请求预算
 
----
+上下文窗口由以下部分组成：
 
-## 上下文窗口区域
+| 区域 | 来源 | 是否作为会话消息存储 |
+| --- | --- | --- |
+| 静态 system prompt | 身份、工作区指令、技能目录、记忆 | 否 |
+| 动态上下文 | 时间、运行时、频道、发送者、摘要、turn overlay | 否 |
+| 会话历史 | User、assistant 和 tool 消息 | 是 |
+| 工具定义 | 当前 turn 过滤后的工具 schema | 否 |
+| 输出预留 | `MaxTokens` | 否 |
 
-上下文窗口是模型的总输入容量。四个区域填充它：
+请求必须为输出预留空间：
 
-| 区域 | 由谁组装 | 是否存储在会话中？ |
-|---|---|---|
-| System prompt | `BuildMessages()` — static + dynamic parts | 否 |
-| 摘要 | `SetSummary()` 存储它；`BuildMessages()` 注入它 | 与历史分开 |
-| 会话历史 | User / assistant / tool 消息 | 是 |
-| 工具定义 | Provider 适配器在调用时注入 | 否 |
-
-`MaxTokens`（输出生成限制）也必须从总预算中预留。
-
-因此历史可用空间为：
-
-```
-history_budget = ContextWindow - system_prompt - summary - tool_definitions - MaxTokens
+```text
+input_budget = context_window - max_tokens
 ```
 
----
+未设置时，`ContextWindow` 默认为 `MaxTokens` 的四倍。
 
-## ContextWindow 与 MaxTokens
+## 装配流程
 
-二者用途不同：
+```text
+ContextManager.Assemble
+  -> history + summary
+  -> ContextBuilder.BuildMessagesFromPrompt
+  -> prompt parts / contributors / active skills / memory / dynamic context
+  -> media resolution
+  -> proactive budget check
+  -> provider call
+```
 
-- **MaxTokens** — LLM 在一次响应中最多可生成的 token 数。作为 `max_tokens` 请求参数发送。
-- **ContextWindow** — 模型的总输入上下文容量。
+`BuildMessagesFromPrompt` 是最终消息的唯一装配者。它把有序 prompt parts 合成一个 system message，再追加清理后的历史与当前用户消息。没有按请求改变技能或工具限制时，静态 prompt parts 会被缓存。
 
-它们以前被设置为相同的值，这导致摘要阈值要么触发得过早（默认 32K 时），要么完全不触发（当用户提高 `max_tokens` 时）。
+会话历史只包含 `user`、`assistant` 和 `tool` 角色。摘要与 system 指令在请求时注入。任何裁剪、估算或压缩历史的代码都不能假定历史中存在 system message。
 
-当前未显式配置时的默认值：`ContextWindow = MaxTokens * 4`。
+## Turn 边界
 
----
+一个 turn 是一次用户请求及其后续模型/工具迭代，直到最终 assistant 回复。在历史中，user 消息标识 turn 起点。
 
-## 会话历史
-
-会话历史只存储对话消息：
-
-- `user` — 用户输入
-- `assistant` — LLM 响应（可能包含 `ToolCalls`）
-- `tool` — 工具执行结果
-
-会话历史**不**包含：
-
-- System prompt — 由 `BuildMessages` 在请求时组装
-- 摘要内容 — 通过 `SetSummary` 单独存储，由 `BuildMessages` 注入
-
-这一区别很重要：任何操作会话历史的代码——压缩、边界检测、token 估算——都不能假设存在 system 消息。
-
----
-
-## Turn
-
-一个 **Turn** 是一个完整周期：
-
-> user message -> LLM iterations (possibly including tool calls) -> final assistant response
-
-这个定义来自 agent loop 设计（#1316）。在会话历史中，Turn 边界通过 `user` 角色的消息识别。
-
-Turn 是压缩的原子单位。在 Turn 内部切分会遗弃工具调用序列——一条带有 `ToolCalls` 的 assistant 消息与其对应的 `tool` 结果被分开。在 Turn 边界压缩可以从构造上避免这一点。
-
-`parseTurnBoundaries(history)` 返回每个 Turn 的起始索引。
-`findSafeBoundary(history, targetIndex)` 将目标切点吸附到最近的 Turn 边界。
-
----
+Turn 边界是常规压缩切点，因为切开 assistant tool call 与其 tool result 会产生非法 transcript。没有安全边界时，请求时压缩会摘要当前活动 turn，而不是任意切片。
 
 ## 压缩路径
 
-存在三条压缩路径，按优先级排序：
+### Turn 结束后摘要
 
-### 1. 异步摘要
+Turn 完成后，`ContextManager.Compact` 收到 `summarize`。Legacy manager 异步压缩较旧 turn；Seahorse 更新摘要树和检索索引。失败只记录日志，源历史仍可使用。
 
-`maybeSummarize` 在每个 Turn 完成后运行。
+### 主动预算检查
 
-当消息数量超过阈值，或估算的历史 token 超过 `ContextWindow` 的某个百分比时触发。如果触发，后台 goroutine 会调用 LLM，为最旧的消息生成摘要。摘要通过 `SetSummary` 存储；`BuildMessages` 在下次调用时将其注入 system prompt。
+首次 Provider 调用前，`SetupTurn` 使用实际消息、过滤后的工具定义和输出预留检查窗口。超限时以 `proactive_budget` 调用 `Compact`，重新装配并重建 prompt。
 
-切点使用 `findSafeBoundary`，因此不会拆分 Turn。
+### 请求时活动 turn 适配
 
-### 2. 主动预算检查
+如果重建后的请求仍然过大，`fitContextForRequest` 会先丢弃旧的完整 turn，再摘要活动 turn 中已经完成的工作。被摘要消息中的媒体和附件会单独保留，模型仍可对其推理。摘要失败时保留源上下文并让 turn 明确失败，不能伪装成已成功压缩。
 
-`isOverContextBudget` 在每次 LLM 调用前运行。
+### Provider 重试
 
-使用完整预算公式：`message_tokens + tool_def_tokens + MaxTokens > ContextWindow`。如果超出预算，就触发 `forceCompression`，并在调用 LLM 前重建消息。
+Provider 报上下文溢出时，turn pipeline 以 `llm_retry` 调用 `Compact`。Legacy 在安全边界上进行激进压缩；Seahorse 在预算可用时使用 `CompactUntilUnder`。
 
-这可以防止原本会因上下文窗口错误而失败的无用（且会计费）LLM 调用。
+## Manager 差异
 
-### 3. 紧急压缩（响应式）
+`legacyContextManager`
 
-`forceCompression` 在 LLM 尽管经过主动检查仍返回上下文窗口错误时运行。
+- 直接从 `SessionStore` 读取历史和摘要。
+- 在安全边界执行压缩与 LLM 摘要。
+- 完整 transcript 保留在 SQLite，通过摘要提交推进逻辑跳过前缀。
 
-丢弃最旧的约 50% Turn。如果历史只有一个 Turn 且没有安全切分点（例如一条用户消息后跟着一个巨大的工具响应），则回退为只保留最近的用户消息——作为最后手段破坏 Turn 原子性，以避免上下文超限循环。
+`seahorseContextManager`
 
-将压缩说明存储在会话摘要中（而不是历史消息中），以便 `BuildMessages` 能将其包含在下一个 system prompt 中。
-
-这是 token 估算低于现实时的回退方案。
-
----
+- 在同一 `sessions.db` 中保存派生消息、摘要和检索数据。
+- 首次使用会话时从 canonical history 核对，而不是在 gateway 启动时加载全部会话。
+- 在预算内装配摘要层级与原始消息，并注册 grep/expand 检索工具。
+- 清理 Seahorse 状态和所属 Agent 的会话历史。
 
 ## Token 估算
 
-估算使用约每 token 2.5 个字符的启发式规则（`chars * 2 / 5`）。
+估算刻意保持启发式，使用共享 tokenizer 统计消息内容、reasoning、tool calls、tool-call ID、媒体项、消息开销和工具 schema 文本。Provider 专属 tokenizer 与图片成本可能不同，因此主动检查之外仍需重试压缩兜底。
 
-`estimateMessageTokens` 统计：
+## 已知限制
 
-- `Content`（rune 数量，以保证多字节正确性）
-- `ReasoningContent`（扩展思考 / chain-of-thought）
-- `ToolCalls` — ID、类型、函数名、参数
-- `ToolCallID`（工具结果元数据）
-- 每条消息的开销（角色标签、JSON 结构）
-- `Media` 项 — 按每项固定 token 估算，直接加到最终计数（不经过字符启发式，因为实际成本取决于分辨率和 Provider 特定的图像 tokenization）
+- 不同 Provider 和多媒体输入的估算准确度不同。
+- 即使保留必要事实，摘要仍可能损失细节。
+- 不可中断的 Provider 调用可能在观察到迟到上下文错误前已经消耗输入。
+- 模型上下文压缩不会改变历史、导出、搜索或分支功能看到的完整 transcript。
 
-`estimateToolDefsTokens` 统计工具定义开销：名称、说明、参数的 JSON schema。
+## 相关文件
 
-这些估算有意采用启发式。主动检查处理常见情况；响应式路径捕获估算错误。
-
----
-
-## 接口边界
-
-上下文预算函数（`parseTurnBoundaries`、`findSafeBoundary`、`estimateMessageTokens`、`isOverContextBudget`）是**纯函数**。它们接收 `[]providers.Message` 和整数参数。它们不依赖 `AgentLoop` 或任何其他运行时结构体。
-
-`BuildMessages` 是最终发送给 LLM 的消息数组的唯一组装者。预算函数为压缩决策提供信息，但不构造消息。
-
-`forceCompression` 和 `summarizeSession` 修改会话状态（历史与摘要）。`BuildMessages` 读取该状态以构造上下文。流程为：
-
-```
-budget check --> compression decision --> mutate session --> BuildMessages reads session --> LLM call
-```
-
----
-
-## 已知缺口
-
-以下是当前实现中已确认的限制，记录于此以便可见：
-
-- **摘要触发没有使用完整预算公式。** `maybeSummarize` 将估算的历史 token 与 `ContextWindow` 的百分比进行比较。它没有考虑 system prompt 大小、工具定义开销或 `MaxTokens` 预留。主动检查覆盖了关键路径（防止 400 错误），但摘要触发可以与同一预算模型对齐，以实现更准确的早期压缩。
-
-- **Token 估算是启发式的。** 它没有考虑 Provider 特定 tokenization、准确的 system prompt 大小（单独组装）或可变的图像 token 成本。双路径设计（主动 + 响应式）旨在容忍这种不精确性。
-
-- **响应式重试不保留 media。** 当响应式路径在压缩后重建上下文时，它目前为 media 引用传入空值。这是主循环中已存在的问题，不是预算系统引入的。
-
----
-
-## 本文不涵盖的内容
-
-- `AGENT.md` frontmatter 如何配置上下文参数——这是 Agent 定义工作的一部分
-- 上下文构建器在新架构中如何组装上下文——这是即将开展的工作
-- 压缩事件如何通过事件系统暴露——这是事件模型（#1316）的一部分
-- 子代理上下文隔离——这是独立轨道
+- `pkg/agent/context_manager.go`
+- `pkg/agent/context_legacy.go`
+- `pkg/agent/context_seahorse.go`
+- `pkg/agent/context_active_compact.go`
+- `pkg/agent/context_request.go`
+- `pkg/agent/context.go`
+- `pkg/agent/prompt.go`
+- `pkg/session`
+- `pkg/memory`
+- `pkg/seahorse`

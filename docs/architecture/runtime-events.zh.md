@@ -91,7 +91,7 @@ GOGOCLAW_EVENTS_LOGGING_INCLUDE_PAYLOAD=false
 | `agent.llm.request` | 每次调用 LLM provider 前 | `model`, `messages`, `tools`, `max_tokens` |
 | `agent.llm.delta` | 预留给流式 LLM delta；当前实现已定义但没有自然发送点 | `content_delta_len`, `reasoning_delta_len` |
 | `agent.llm.response` | LLM provider 返回完整响应后 | `content_len`, `tool_calls`, `has_reasoning` |
-| `agent.llm.retry` | LLM 请求因上下文、限流、临时错误等原因准备重试前 | `attempt`, `max_retries`, `reason`, `error`, `backoff_ms` |
+| `agent.llm.retry` | 瞬时 Provider 错误、上下文溢出或 side-question 图片不受支持后准备重试前 | `attempt`, `max_retries`, `reason`, `error`, `backoff_ms` |
 | `agent.context.compress` | 上下文历史被压缩时，例如主动预算检查或 LLM retry 处理 | `reason`, `dropped_messages`, `remaining_messages` |
 | `agent.session.summarize` | 会话历史异步摘要完成时 | `summarized_messages`, `kept_messages`, `summary_len`, `omitted_oversized` |
 | `agent.tool.exec_start` | agent 准备执行一个工具调用前 | `call_id`, `tool`, `args_count`; 默认不打印完整参数 |
@@ -183,29 +183,8 @@ GOGOCLAW_EVENTS_LOGGING_INCLUDE_PAYLOAD=false
 - `request_id`
 - `reply_to_id`
 
-agent 事件还会追加 payload 摘要字段：
-
-| 事件 | 摘要字段 |
-| ---- | -------- |
-| `agent.turn.start` | `user_len`, `media_count` |
-| `agent.turn.end` | `status`, `iterations_total`, `duration_ms`, `final_len` |
-| `agent.llm.request` | `model`, `messages`, `tools`, `max_tokens` |
-| `agent.llm.delta` | `content_delta_len`, `reasoning_delta_len` |
-| `agent.llm.response` | `content_len`, `tool_calls`, `has_reasoning`, `item_count`, `stop_reason`, `provider_stop_reason` |
-| `agent.llm.retry` | `attempt`, `max_retries`, `reason`, `error`, `backoff_ms` |
-| `agent.context.compress` | `reason`, `dropped_messages`, `remaining_messages` |
-| `agent.session.summarize` | `summarized_messages`, `kept_messages`, `summary_len`, `omitted_oversized` |
-| `agent.tool.exec_start` | `call_id`, `tool`, `args_count` |
-| `agent.tool.exec_end` | `call_id`, `tool`, `duration_ms`, `for_llm_len`, `for_user_len`, `is_error`, `async`, `error` |
-| `agent.tool.exec_skipped` | `call_id`, `tool`, `reason` |
-| `agent.steering.injected` | `count`, `total_content_len` |
-| `agent.follow_up.queued` | `source_tool`, `content_len` |
-| `agent.interrupt.received` | `interrupt_kind`, `role`, `content_len`, `queue_depth`, `hint_len` |
-| `agent.subturn.spawn` | `child_agent_id`, `label` |
-| `agent.subturn.end` | `child_agent_id`, `status` |
-| `agent.subturn.result_delivered` | `target_channel`, `target_chat_id`, `content_len` |
-| `agent.subturn.orphan` | `parent_turn_id`, `child_turn_id`, `reason` |
-| `agent.error` | `stage`, `error` |
+上面的各事件表已经列出该事件输出的安全详情字段。使用
+`include_payload=false` 时，原始消息、工具参数和抓取内容不会写入日志。
 
 ## 可打印的事件域
 

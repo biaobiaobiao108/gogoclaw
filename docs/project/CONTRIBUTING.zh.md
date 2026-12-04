@@ -63,9 +63,10 @@ GoGoClaw 本身在很大程度上是借助 AI 辅助开发的——我们拥抱�
 ### 构建
 
 ```bash
-make build       # 构建二进制文件（会先执行 go generate）
-make generate    # 仅执行 go generate
-make check       # 完整的提交前检查：依赖、测试和开发构建
+make build       # 构建 CLI
+make fmt         # 格式化 Go 与前端代码
+make test        # 运行后端与前端测试
+make check       # 依赖、测试、CLI 构建和 Launcher 构建
 ```
 
 ### 运行测试
@@ -76,7 +77,7 @@ go test -run TestName -v ./pkg/session/      # 运行单个测试
 go test -bench=. -benchmem -run='^$' ./...  # 运行基准测试
 ```
 
-Go 代码使用 `gofmt`，TypeScript 保持与现有代码一致。推送代码前请先在本地运行 `make check`。
+推送前运行 `make fmt` 和 `make test`。生产 Go 代码还需运行 `go vet -tags goolm,stdjson ./...`；涉及构建或界面时，运行对应构建与真实浏览器检查。
 
 ---
 
@@ -145,7 +146,7 @@ GoGoClaw 在很大程度上借助 AI 辅助开发，我们完全拥抱这种开�
 
 AI 生成的代码与人工编写的代码遵循**相同的质量要求**：
 
-- 必须通过所有 CI 检查（`make check`）。
+- 必须通过相关 CI 检查，包括格式、测试、vet，以及受影响的构建/浏览器检查。
 - 必须符合 Go 惯用写法，并与现有代码库的风格保持一致。
 - 不得引入不必要的抽象、死代码或过度设计。
 - 须在适当的地方包含或更新测试。
@@ -167,7 +168,7 @@ AI 生成的代码需要格外仔细的安全审查。请特别关注以下方�
 
 ### 提 PR 前的检查
 
-- [ ] 在本地运行 `make check` 并确认通过。
+- [ ] 在本地运行 `make fmt`、`make test`，以及相关的 vet/构建/浏览器检查。
 - [ ] 完整填写 PR 模板，包括 AI 披露部分。
 - [ ] 在 PR 描述中关联相关 Issue。
 - [ ] 保持 PR 专注，避免将不相关的修改混在一起。

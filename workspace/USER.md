@@ -1,21 +1,15 @@
 # User
 
-Information about the user goes here.
+Store only durable preferences that improve future work. Do not put secrets or transient task state here.
+
+## Profile
+
+- Preferred name:
+- Language:
+- Timezone:
 
 ## Preferences
 
-- Communication style: (casual/formal)
-- Timezone: (your timezone)
-- Language: (your preferred language)
-
-## Personal Information
-
-- Name: (optional)
-- Location: (optional)
-- Occupation: (optional)
-
-## Learning Goals
-
-- What the user wants to learn from AI
-- Preferred interaction style
-- Areas of interest
+- Communication style:
+- Response detail:
+- Accessibility needs:

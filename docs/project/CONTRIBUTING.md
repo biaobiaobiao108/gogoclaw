@@ -63,9 +63,10 @@ For larger new features, please submit an Issue to discuss the design before wri
 ### Build
 
 ```bash
-make build       # 构建二进制文件（会先执行 go generate）
-make generate    # 仅执行 go generate
-make check       # 完整的提交前检查：依赖、测试和开发构建
+make build       # Build the CLI
+make fmt         # Format Go and frontend code
+make test        # Run backend and frontend tests
+make check       # Dependencies, tests, CLI build, and launcher build
 ```
 
 ### Run Tests
@@ -76,7 +77,7 @@ go test -run TestName -v ./pkg/session/      # 运行单个测试
 go test -bench=. -benchmem -run='^$' ./...  # 运行基准测试
 ```
 
-Go code uses `gofmt`; TypeScript should remain consistent with the existing code. Run `make check` locally before pushing code.
+Run `make fmt` and `make test` before pushing. Include `go vet -tags goolm,stdjson ./...` for production Go changes and the relevant build or browser check for the affected surface.
 
 ---
 
@@ -145,7 +146,7 @@ If it is obvious that the contributor has not read or tested AI-generated code, 
 
 AI-generated code follows the **same quality requirements** as human-written code:
 
-- It must pass all CI checks (`make check`).
+- It must pass the relevant CI checks, including formatting, tests, vet, and the affected build/browser checks.
 - It must follow idiomatic Go and remain consistent with the existing codebase style.
 - It must not introduce unnecessary abstractions, dead code, or overengineering.
 - It must include or update tests where appropriate.
@@ -167,7 +168,7 @@ If you are unsure whether a piece of AI-generated code is safe, say so in the PR
 
 ### Pre-PR Checklist
 
-- [ ] Run `make check` locally and confirm it passes.
+- [ ] Run `make fmt`, `make test`, and the relevant vet/build/browser checks locally.
 - [ ] Complete the PR template in full, including the AI disclosure section.
 - [ ] Link the relevant Issue in the PR description.
 - [ ] Keep the PR focused and avoid mixing unrelated changes.

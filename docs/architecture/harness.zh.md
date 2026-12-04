@@ -58,7 +58,7 @@ Go 场景可以提供真实 Provider。将其与状态断言或自定义测试�
 
 ## 产品场景与模型行为评测
 
-CI harness suite 包含产品路径场景：使用生产文件系统工具写入真实工作区 artifact、在 AgentLoop 实例之间重新打开 JSONL 会话存储，以及通过异步 follow-up 路径接收生产 `spawn` 工具结果。这些场景使用脚本化 Provider 响应，以保持回归确定性；它们不会给模型质量打分。
+CI harness suite 包含产品路径场景：使用生产文件系统工具写入真实工作区 artifact、在 AgentLoop 实例之间重新打开 SQLite 会话存储，以及通过异步 follow-up 路径接收生产 `spawn` 工具结果。这些场景使用脚本化 Provider 响应，以保持回归确定性；它们不会给模型质量打分。
 
 实时模型行为由
 [`gogoclaw-model-eval`](../operations/model-behavior-evaluation.md) 单独评测。其版本化报告记录模型、任务结果、观察到的工具调用、artifact 摘要、最终答案和 Provider 报告的 token 用量。它会针对已配置的 OpenAI-compatible 端点运行一小组任务，并且采用 opt-in/manual 方式，使 PR CI 保持确定性且不产生 API 费用。

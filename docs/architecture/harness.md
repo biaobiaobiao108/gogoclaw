@@ -77,7 +77,7 @@ exercise multiple sessions on one loop while retaining the runtime event trace.
 ## Product Scenarios And Model Behavior Evaluation
 
 The CI harness suite includes product-path scenarios for writing a real
-workspace artifact with the production filesystem tool, reopening a JSONL
+workspace artifact with the production filesystem tool, reopening the SQLite
 session store between AgentLoop instances, and receiving a production `spawn`
 tool result through the async follow-up path. These use scripted provider
 responses to keep regressions deterministic; they do not score model quality.

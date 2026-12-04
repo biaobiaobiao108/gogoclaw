@@ -1,48 +1,31 @@
 ---
 name: github
-description: "Interact with GitHub using the `gh` CLI. Use `gh issue`, `gh pr`, `gh run`, and `gh api` for issues, PRs, CI runs, and advanced queries."
+description: Inspect or operate GitHub issues, pull requests, workflows, releases, and API data with the `gh` CLI. Use when the user asks about GitHub state or wants repository operations performed with GitHub CLI.
 metadata: {"nanobot":{"emoji":"🐙","requires":{"bins":["gh"]},"install":[{"id":"brew","kind":"brew","formula":"gh","bins":["gh"],"label":"Install GitHub CLI (brew)"},{"id":"apt","kind":"apt","package":"gh","bins":["gh"],"label":"Install GitHub CLI (apt)"}]}}
 ---
 
-# GitHub Skill
+# GitHub
 
-Use the `gh` CLI to interact with GitHub. Always specify `--repo owner/repo` when not in a git directory, or use URLs directly.
+Use `gh` instead of scraping GitHub pages. Run `gh auth status` first when authentication may be missing.
 
-## Pull Requests
+## Rules
 
-Check CI status on a PR:
+- Inside a checked-out repository, let `gh` infer the repository.
+- Outside one, pass `--repo owner/repo` or use a full URL.
+- Prefer structured output: `--json` with `--jq` for fields, and `--log-failed` for failed workflow logs.
+- Read current state before mutation. Do not force-push, merge, close, publish, or delete anything unless the user explicitly asked.
+- In this repository, follow `AGENTS.md` and use Chinese Conventional Commit messages.
+
+## Common Queries
+
 ```bash
-gh pr checks 55 --repo owner/repo
-```
-
-List recent workflow runs:
-```bash
+gh pr checks <number> --repo owner/repo
+gh pr view <number> --json title,state,author,mergeStateStatus,statusCheckRollup
 gh run list --repo owner/repo --limit 10
-```
-
-View a run and see which steps failed:
-```bash
 gh run view <run-id> --repo owner/repo
-```
-
-View logs for failed steps only:
-```bash
 gh run view <run-id> --repo owner/repo --log-failed
-```
-
-## API for Advanced Queries
-
-The `gh api` command is useful for accessing data not available through other subcommands.
-
-Get PR with specific fields:
-```bash
-gh api repos/owner/repo/pulls/55 --jq '.title, .state, .user.login'
-```
-
-## JSON Output
-
-Most commands support `--json` for structured output.  You can use `--jq` to filter:
-
-```bash
 gh issue list --repo owner/repo --json number,title --jq '.[] | "\(.number): \(.title)"'
+gh api repos/owner/repo/pulls/<number> --jq '{title, state, user: .user.login}'
 ```
+
+Use `gh <command> --help` for uncommon flags instead of guessing them.

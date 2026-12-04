@@ -1,13 +1,13 @@
 ---
 name: hardware
-description: Read and control I2C and SPI peripherals on Sipeed boards (LicheeRV Nano, MaixCAM, NanoKVM).
+description: Read and control I2C, SPI, and serial peripherals on supported hosts, including Sipeed boards.
 homepage: https://wiki.sipeed.com/hardware/en/lichee/RV_Nano/1_intro.html
-metadata: {"nanobot":{"emoji":"🔧","requires":{"tools":["i2c","spi"]}}}
+metadata: {"nanobot":{"emoji":"🔧","requires":{"tools":["i2c","spi","serial"]}}}
 ---
 
-# Hardware (I2C / SPI)
+# Hardware (I2C / SPI / Serial)
 
-Use the `i2c` and `spi` tools to interact with sensors, displays, and other peripherals connected to the board.
+Use the `i2c`, `spi`, and `serial` tools to interact with connected peripherals.
 
 ## Quick Start
 
@@ -24,6 +24,11 @@ i2c read  (bus: "1", address: 0x38, register: 0xAC, length: 6)
 # 4. SPI devices
 spi list
 spi read  (device: "2.0", length: 4)
+
+# 5. Serial ports
+serial list
+serial read  (port: "/dev/ttyUSB0", length: 64, timeout_ms: 1000)
+serial write  (port: "/dev/ttyUSB0", text: "AT\r\n", confirm: true)
 ```
 
 ## Before You Start — Pinmux Setup
@@ -44,6 +49,7 @@ See `references/board-pinout.md` for board-specific commands.
 - I2C addresses are validated to 7-bit range (0x03-0x77)
 - SPI modes are validated (0-3 only)
 - Maximum per-transaction: 256 bytes (I2C), 4096 bytes (SPI)
+- Serial ports accept only device-style names; serial I/O is stateless per call
 
 ## Common Devices
 
@@ -62,3 +68,5 @@ AHT20, BME280, SSD1306 OLED, MPU6050 IMU, DS3231 RTC, INA219 power monitor, PCA9
 | `devmem` not found | Download separately or use `busybox devmem` |
 | SPI transfer returns all zeros | Check MISO wiring and device power |
 | SPI transfer returns all 0xFF | Device not responding; check CS pin and clock polarity (mode) |
+| Serial permission denied | Check port ownership, group access, and device-specific permissions |
+| Serial timeout | Verify baud/parity/data/stop-bit settings and use the expected line ending |

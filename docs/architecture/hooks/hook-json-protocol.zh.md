@@ -482,12 +482,14 @@ runtime 观察型事件，仅广播，无需响应。`id` 为 `0` 或不存在�
 
 | action | 适用 hook | 效果 |
 |--------|----------|------|
-| `continue` | 所有拦截型 | 放行，不做修改 |
+| `continue` | `before_llm`、`after_llm`、`before_tool`、`after_tool` | 放行，不做修改 |
 | `modify` | `before_llm`, `before_tool`, `after_llm`, `after_tool` | 改写请求/响应后放行 |
 | `respond` | `before_tool` | 直接返回工具结果，跳过实际执行 |
 | `deny_tool` | `before_tool` | 拒绝执行该工具 |
-| `abort_turn` | 所有拦截型 | 中止当前 turn，返回错误 |
-| `hard_abort` | 所有拦截型 | 强制终止整个 agent loop |
+| `abort_turn` | `before_llm`、`after_llm`、`before_tool`、`after_tool` | 以错误结束当前 turn |
+| `hard_abort` | `before_llm`、`after_llm`、`before_tool`、`after_tool` | 取消当前 turn 树，包括子 sub-turn |
+
+`approve_tool` 返回 `{"approved": ...}`，不接受 action 字段。
 
 ---
 
