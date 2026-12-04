@@ -19,7 +19,7 @@ func PolicyForName(name string) ToolPolicy {
 
 func compatibilityPolicy(name string) ToolPolicy {
 	switch strings.ToLower(strings.TrimSpace(name)) {
-	case "web_search", "web_fetch", "fetch":
+	case "web_search", "web_fetch", "fetch", "search_files", "extract_document":
 		return RetrievalPolicy()
 	case "read_file", "list_dir", "load_image", "find_skills", "memory_search", "short_grep", "short_expand":
 		return ReadPolicy()

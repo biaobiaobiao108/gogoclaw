@@ -919,6 +919,8 @@
           "read_file": "Read file content from the workspace or explicitly allowed paths.",
           "write_file": "Create or overwrite files within the writable workspace scope.",
           "list_dir": "Inspect directories and enumerate files available to the agent.",
+          "search_files": "Search text file contents with regular expressions and filename globs.",
+          "extract_document": "Extract text with stable locators from PDF, Office, and supported text files.",
           "edit_file": "Apply targeted edits to existing files without rewriting everything.",
           "append_file": "Append content to the end of an existing file.",
           "exec": "Run shell commands inside the configured workspace sandbox.",

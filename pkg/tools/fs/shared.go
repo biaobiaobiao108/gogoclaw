@@ -13,6 +13,8 @@ type (
 
 func ReadPolicy() ToolPolicy { return toolshared.ReadPolicy() }
 
+func RetrievalPolicy() ToolPolicy { return toolshared.RetrievalPolicy() }
+
 func WithToolContext(ctx context.Context, channel, chatID string) context.Context {
 	return toolshared.WithToolContext(ctx, channel, chatID)
 }

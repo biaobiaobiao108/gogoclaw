@@ -1491,6 +1491,25 @@ func TestGatewayStatusRequiresRestartAfterDefaultModelStreamingChange(t *testing
 	}
 }
 
+func TestConfigSignatureIncludesDocumentSearchTools(t *testing.T) {
+	cfg := gatewayTestConfig()
+	cfg.Tools.SearchFiles.Enabled = false
+	cfg.Tools.ExtractDocument.Enabled = false
+	before := computeConfigSignature(cfg)
+
+	cfg.Tools.SearchFiles.Enabled = true
+	afterSearch := computeConfigSignature(cfg)
+	if before == afterSearch {
+		t.Fatal("config signature should change when search_files is enabled")
+	}
+
+	cfg.Tools.ExtractDocument.Enabled = true
+	afterExtract := computeConfigSignature(cfg)
+	if afterSearch == afterExtract {
+		t.Fatal("config signature should change when extract_document is enabled")
+	}
+}
+
 func TestConfigSignatureIncludesModelStreamingForDefaultModelRef(t *testing.T) {
 	cfg := gatewayTestConfig()
 	cfg.ModelList[0].ModelName = "friendly-alias"

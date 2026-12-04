@@ -68,6 +68,26 @@ If no approval interface is connected, the call is denied immediately instead of
 
 When GoGoClaw is publicly exposed, high-risk state-changing tools require approval even when `enabled` is false. This includes `exec`, file mutations, `spawn`, `subagent`, `send_file`, `message`, `install_skill`, `cron`, and unknown destructive tools. See [Public Exposure Mode](../security/security_configuration.md#public-exposure-mode).
 
+## Filesystem Document and Search Tools
+
+`extract_document` reads supported PDF, DOCX, XLSX, PPTX, and text files using the built-in extractors. It returns page, paragraph, sheet-row, slide, or line locators and supports `offset` plus `max_chars` paging. Input files are limited to 64 MiB. The tool does not perform OCR, so image-only PDFs must be handled through vision-capable media workflows.
+
+`search_files` searches text files with Go regular expressions while honoring the workspace path policy. It supports filename globs (`*`, `**`, `?`), literal matching, case sensitivity, context lines, and bounded output. Individual files larger than 8 MiB and binary files are skipped. A search stops after scanning 256 MiB or 20,000 files.
+
+| Config | Type | Default | Description |
+|--------|------|---------|-------------|
+| `tools.extract_document.enabled` | bool | `true` | Register the agent-facing `extract_document` tool |
+| `tools.search_files.enabled` | bool | `true` | Register the agent-facing `search_files` tool |
+
+```json
+{
+  "tools": {
+    "extract_document": { "enabled": true },
+    "search_files": { "enabled": true }
+  }
+}
+```
+
 ## Web Tools
 
 Web tools are used for web search and fetching.
@@ -531,6 +551,8 @@ For example:
 
 - `GOGOCLAW_TOOLS_WEB_BRAVE_ENABLED=true`
 - `GOGOCLAW_TOOLS_EXEC_ENABLED=false`
+- `GOGOCLAW_TOOLS_SEARCH_FILES_ENABLED=false`
+- `GOGOCLAW_TOOLS_EXTRACT_DOCUMENT_ENABLED=false`
 - `GOGOCLAW_TOOLS_EXEC_ENABLE_DENY_PATTERNS=false`
 - `GOGOCLAW_TOOLS_CRON_EXEC_TIMEOUT_MINUTES=10`
 - `GOGOCLAW_TOOLS_MCP_ENABLED=true`

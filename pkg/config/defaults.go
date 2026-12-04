@@ -199,6 +199,9 @@ func DefaultConfig() *Config {
 				Enabled:     true,
 				MaxFileSize: DefaultEditFileMaxSize,
 			},
+			ExtractDocument: ToolConfig{
+				Enabled: true,
+			},
 			FindSkills: ToolConfig{
 				Enabled: true,
 			},
@@ -224,6 +227,9 @@ func DefaultConfig() *Config {
 				Enabled:         true,
 				Mode:            ReadFileModeBytes,
 				MaxReadFileSize: 64 * 1024, // 64KB
+			},
+			SearchFiles: ToolConfig{
+				Enabled: true,
 			},
 			Serial: ToolConfig{
 				Enabled: false, // Hardware tool - requires host serial ports

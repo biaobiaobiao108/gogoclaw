@@ -55,6 +55,12 @@ func TestHandleListTools(t *testing.T) {
 	if gotTools["read_file"].Status != "enabled" {
 		t.Fatalf("read_file status = %q, want enabled", gotTools["read_file"].Status)
 	}
+	if gotTools["search_files"].Status != "enabled" {
+		t.Fatalf("search_files status = %q, want enabled", gotTools["search_files"].Status)
+	}
+	if gotTools["extract_document"].Status != "enabled" {
+		t.Fatalf("extract_document status = %q, want enabled", gotTools["extract_document"].Status)
+	}
 	if gotTools["write_file"].Status != "disabled" {
 		t.Fatalf("write_file status = %q, want disabled", gotTools["write_file"].Status)
 	}
@@ -154,6 +160,8 @@ func TestHandleUpdateToolState(t *testing.T) {
 	cfg.Tools.Subagent.Enabled = false
 	cfg.Tools.Cron.Enabled = false
 	cfg.Tools.MCP.Enabled = false
+	cfg.Tools.SearchFiles.Enabled = false
+	cfg.Tools.ExtractDocument.Enabled = false
 	err = config.SaveConfig(configPath, cfg)
 	if err != nil {
 		t.Fatalf("SaveConfig() error = %v", err)
@@ -231,6 +239,38 @@ func TestHandleUpdateToolState(t *testing.T) {
 	}
 	if !updated.Tools.Serial.Enabled {
 		t.Fatalf("serial should be enabled: %#v", updated.Tools.Serial)
+	}
+
+	rec5 := httptest.NewRecorder()
+	req5 := httptest.NewRequest(
+		http.MethodPut,
+		"/api/tools/search_files/state",
+		bytes.NewBufferString(`{"enabled":true}`),
+	)
+	req5.Header.Set("Content-Type", "application/json")
+	mux.ServeHTTP(rec5, req5)
+	if rec5.Code != http.StatusOK {
+		t.Fatalf("search_files status = %d, want %d, body=%s", rec5.Code, http.StatusOK, rec5.Body.String())
+	}
+
+	rec6 := httptest.NewRecorder()
+	req6 := httptest.NewRequest(
+		http.MethodPut,
+		"/api/tools/extract_document/state",
+		bytes.NewBufferString(`{"enabled":true}`),
+	)
+	req6.Header.Set("Content-Type", "application/json")
+	mux.ServeHTTP(rec6, req6)
+	if rec6.Code != http.StatusOK {
+		t.Fatalf("extract_document status = %d, want %d, body=%s", rec6.Code, http.StatusOK, rec6.Body.String())
+	}
+
+	updated, err = config.LoadConfig(configPath)
+	if err != nil {
+		t.Fatalf("LoadConfig(updated document tools) error = %v", err)
+	}
+	if !updated.Tools.SearchFiles.Enabled || !updated.Tools.ExtractDocument.Enabled {
+		t.Fatalf("document tools should be enabled: %#v", updated.Tools)
 	}
 }
 

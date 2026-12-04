@@ -985,6 +985,7 @@ type ToolsConfig struct {
 	MCP             MCPConfig            `json:"mcp"               yaml:"-"`
 	AppendFile      AppendFileToolConfig `json:"append_file"     yaml:"-"`
 	EditFile        EditFileToolConfig   `json:"edit_file"       yaml:"-"`
+	ExtractDocument ToolConfig           `json:"extract_document" yaml:"-"                                                      envPrefix:"GOGOCLAW_TOOLS_EXTRACT_DOCUMENT_"`
 	FindSkills      ToolConfig           `json:"find_skills"       yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_FIND_SKILLS_"`
 	I2C             ToolConfig           `json:"i2c"               yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_I2C_"`
 	InstallSkill    ToolConfig           `json:"install_skill"     yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_INSTALL_SKILL_"`
@@ -992,6 +993,7 @@ type ToolsConfig struct {
 	LoadImage       ToolConfig           `json:"load_image"        yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_LOAD_IMAGE_"`
 	Message         MessageToolsConfig   `json:"message"           yaml:"-"`
 	ReadFile        ReadFileToolConfig   `json:"read_file"         yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_READ_FILE_"`
+	SearchFiles     ToolConfig           `json:"search_files"      yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_SEARCH_FILES_"`
 	Serial          ToolConfig           `json:"serial"            yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_SERIAL_"`
 	SendFile        ToolConfig           `json:"send_file"         yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_SEND_FILE_"`
 	SendTTS         ToolConfig           `json:"send_tts"          yaml:"-"                                                       envPrefix:"GOGOCLAW_TOOLS_SEND_TTS_"`
@@ -1777,6 +1779,8 @@ func (t *ToolsConfig) IsToolEnabled(name string) bool {
 		return t.AppendFile.Enabled
 	case "edit_file":
 		return t.EditFile.Enabled
+	case "extract_document":
+		return t.ExtractDocument.Enabled
 	case "find_skills":
 		return t.FindSkills.Enabled
 	case "i2c":
@@ -1791,6 +1795,8 @@ func (t *ToolsConfig) IsToolEnabled(name string) bool {
 		return t.Message.Enabled
 	case "read_file":
 		return t.ReadFile.Enabled
+	case "search_files":
+		return t.SearchFiles.Enabled
 	case "serial":
 		return t.Serial.Enabled
 	case "spawn":

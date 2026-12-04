@@ -919,6 +919,8 @@
           "read_file": "读取工作区或明确允许路径中的文件内容。",
           "write_file": "在工作区可写范围内创建或覆盖文件。",
           "list_dir": "查看目录并列出 Agent 可访问的文件。",
+          "search_files": "使用正则表达式和文件名 glob 搜索文本文件内容。",
+          "extract_document": "从 PDF、Office 和支持的文本文件中提取带定位信息的文本。",
           "edit_file": "对现有文件做局部修改，无需重写全文。",
           "append_file": "将内容追加到现有文件末尾。",
           "exec": "在配置的工作区沙箱中运行 Shell 命令。",

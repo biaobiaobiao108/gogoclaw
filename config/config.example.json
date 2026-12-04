@@ -378,6 +378,9 @@
       "enabled": true,
       "max_file_size": 16777216
     },
+    "extract_document": {
+      "enabled": true
+    },
     "find_skills": {
       "enabled": true
     },
@@ -396,6 +399,9 @@
     "read_file": {
       "enabled": true,
       "mode": "bytes"
+    },
+    "search_files": {
+      "enabled": true
     },
     "serial": {
       "enabled": false

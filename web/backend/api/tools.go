@@ -91,6 +91,18 @@ var toolCatalog = []toolCatalogEntry{
 		ConfigKey:   "list_dir",
 	},
 	{
+		Name:        "search_files",
+		Description: "Search text file contents within the workspace using regular expressions and filename globs.",
+		Category:    "filesystem",
+		ConfigKey:   "search_files",
+	},
+	{
+		Name:        "extract_document",
+		Description: "Extract text with stable locators from PDF, DOCX, XLSX, PPTX, and supported text files.",
+		Category:    "filesystem",
+		ConfigKey:   "extract_document",
+	},
+	{
 		Name:        "edit_file",
 		Description: "Apply targeted edits to existing files without rewriting everything.",
 		Category:    "filesystem",
@@ -330,6 +342,10 @@ func applyToolState(cfg *config.Config, toolName string, enabled bool) error {
 		cfg.Tools.WriteFile.Enabled = enabled
 	case "list_dir":
 		cfg.Tools.ListDir.Enabled = enabled
+	case "search_files":
+		cfg.Tools.SearchFiles.Enabled = enabled
+	case "extract_document":
+		cfg.Tools.ExtractDocument.Enabled = enabled
 	case "edit_file":
 		cfg.Tools.EditFile.Enabled = enabled
 	case "append_file":

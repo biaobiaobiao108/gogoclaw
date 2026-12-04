@@ -965,6 +965,40 @@ func TestNewAgentInstance_ReadFileModeSelectsSchema(t *testing.T) {
 	}
 }
 
+func TestNewAgentInstance_DocumentSearchToolsRespectEnablement(t *testing.T) {
+	workspace := t.TempDir()
+	cfg := &config.Config{
+		Agents: config.AgentsConfig{
+			Defaults: config.AgentDefaults{
+				Workspace: workspace,
+				ModelName: "test-model",
+			},
+		},
+		Tools: config.ToolsConfig{
+			ExtractDocument: config.ToolConfig{Enabled: true},
+			SearchFiles:     config.ToolConfig{Enabled: true},
+		},
+	}
+
+	agent := NewAgentInstance(nil, &cfg.Agents.Defaults, cfg, &mockProvider{})
+	if _, ok := agent.Tools.Get("extract_document"); !ok {
+		t.Fatal("extract_document tool not registered")
+	}
+	if _, ok := agent.Tools.Get("search_files"); !ok {
+		t.Fatal("search_files tool not registered")
+	}
+
+	cfg.Tools.ExtractDocument.Enabled = false
+	cfg.Tools.SearchFiles.Enabled = false
+	agent = NewAgentInstance(nil, &cfg.Agents.Defaults, cfg, &mockProvider{})
+	if _, ok := agent.Tools.Get("extract_document"); ok {
+		t.Fatal("extract_document should not be registered when disabled")
+	}
+	if _, ok := agent.Tools.Get("search_files"); ok {
+		t.Fatal("search_files should not be registered when disabled")
+	}
+}
+
 // write_file copy names append_file/edit_file only when they are registered.
 func TestNewAgentInstance_WriteFileCopyReflectsAvailableAltTools(t *testing.T) {
 	newCfg := func(editEnabled, appendEnabled bool) *config.Config {

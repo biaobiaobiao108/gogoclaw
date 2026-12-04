@@ -70,6 +70,26 @@ GoGoClaw 的工具配置位于 `config.json` 的 `tools` 字段中。
 
 当 GoGoClaw 处于公开暴露模式时，高风险、会改变状态的工具即使 `enabled` 为 false 也必须经过审批，包括 `exec`、文件修改、`spawn`、`subagent`、`send_file`、`message`、`install_skill`、`cron` 以及未知破坏性工具。参见[公开暴露模式](../security/security_configuration.zh.md#公开暴露模式)。
 
+## 文件文档与搜索工具
+
+`extract_document` 使用内置提取器读取 PDF、DOCX、XLSX、PPTX 和文本文件，返回页码、段落、表格行、幻灯片或行号定位，并支持通过 `offset` 与 `max_chars` 分段续读。输入文件上限为 64 MiB。该工具不执行 OCR，纯图片 PDF 应通过支持视觉的媒体流程处理。
+
+`search_files` 使用 Go 正则表达式搜索文本文件，并遵循工作区路径限制。它支持文件名 glob（`*`、`**`、`?`）、字面量匹配、大小写控制、上下文行和输出上限。单文件超过 8 MiB 或属于二进制文件时会跳过；扫描达到 256 MiB 或 20,000 个文件后停止。
+
+| 配置项 | 类型 | 默认值 | 描述 |
+|--------|------|--------|------|
+| `tools.extract_document.enabled` | bool | `true` | 注册面向 Agent 的 `extract_document` 工具 |
+| `tools.search_files.enabled` | bool | `true` | 注册面向 Agent 的 `search_files` 工具 |
+
+```json
+{
+  "tools": {
+    "extract_document": { "enabled": true },
+    "search_files": { "enabled": true }
+  }
+}
+```
+
 ## Web 工具
 
 Web 工具用于网页搜索和抓取。
@@ -415,6 +435,8 @@ Skills 工具配置通过 ClawHub 等注册表进行技能发现和安装。
 
 - `GOGOCLAW_TOOLS_WEB_BRAVE_ENABLED=true`
 - `GOGOCLAW_TOOLS_EXEC_ENABLED=false`
+- `GOGOCLAW_TOOLS_SEARCH_FILES_ENABLED=false`
+- `GOGOCLAW_TOOLS_EXTRACT_DOCUMENT_ENABLED=false`
 - `GOGOCLAW_TOOLS_EXEC_ENABLE_DENY_PATTERNS=false`
 - `GOGOCLAW_TOOLS_CRON_EXEC_TIMEOUT_MINUTES=10`
 - `GOGOCLAW_TOOLS_MCP_ENABLED=true`

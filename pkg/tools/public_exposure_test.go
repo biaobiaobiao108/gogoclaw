@@ -17,6 +17,8 @@ func TestPublicExposureApprovalReason(t *testing.T) {
 		{tool: "install_skill", want: true},
 		{tool: "mcp_unknown", want: true},
 		{tool: "read_file", want: false},
+		{tool: "search_files", want: false},
+		{tool: "extract_document", want: false},
 		{tool: "web_search", want: false},
 		{tool: "message", want: true},
 		{tool: "send_tts", want: true},

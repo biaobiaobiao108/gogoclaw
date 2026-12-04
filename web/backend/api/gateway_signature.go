@@ -44,6 +44,12 @@ func computeConfigSignature(cfg *config.Config) string {
 	if cfg.Tools.ListDir.Enabled {
 		toolSignatures = append(toolSignatures, "list_dir")
 	}
+	if cfg.Tools.SearchFiles.Enabled {
+		toolSignatures = append(toolSignatures, "search_files")
+	}
+	if cfg.Tools.ExtractDocument.Enabled {
+		toolSignatures = append(toolSignatures, "extract_document")
+	}
 	if cfg.Tools.EditFile.Enabled {
 		toolSignatures = append(toolSignatures, "edit_file")
 	}

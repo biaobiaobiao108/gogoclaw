@@ -1555,6 +1555,22 @@ func TestDefaultConfig_LoadImageEnabled(t *testing.T) {
 	}
 }
 
+func TestDefaultConfig_DocumentAndSearchToolsEnabled(t *testing.T) {
+	cfg := DefaultConfig()
+	if !cfg.Tools.ExtractDocument.Enabled {
+		t.Fatal("DefaultConfig().Tools.ExtractDocument.Enabled should be true")
+	}
+	if !cfg.Tools.IsToolEnabled("extract_document") {
+		t.Fatal("DefaultConfig().Tools.IsToolEnabled(extract_document) should be true")
+	}
+	if !cfg.Tools.SearchFiles.Enabled {
+		t.Fatal("DefaultConfig().Tools.SearchFiles.Enabled should be true")
+	}
+	if !cfg.Tools.IsToolEnabled("search_files") {
+		t.Fatal("DefaultConfig().Tools.IsToolEnabled(search_files) should be true")
+	}
+}
+
 func TestLoadConfig_LoadImageCanBeDisabled(t *testing.T) {
 	dir := t.TempDir()
 	configPath := filepath.Join(dir, "config.json")

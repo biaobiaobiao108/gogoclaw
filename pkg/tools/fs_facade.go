@@ -8,14 +8,16 @@ import (
 )
 
 type (
-	ReadFileTool      = fstools.ReadFileTool
-	ReadFileLinesTool = fstools.ReadFileLinesTool
-	WriteFileTool     = fstools.WriteFileTool
-	ListDirTool       = fstools.ListDirTool
-	EditFileTool      = fstools.EditFileTool
-	AppendFileTool    = fstools.AppendFileTool
-	LoadImageTool     = fstools.LoadImageTool
-	SendFileTool      = fstools.SendFileTool
+	ReadFileTool        = fstools.ReadFileTool
+	ReadFileLinesTool   = fstools.ReadFileLinesTool
+	WriteFileTool       = fstools.WriteFileTool
+	ListDirTool         = fstools.ListDirTool
+	EditFileTool        = fstools.EditFileTool
+	AppendFileTool      = fstools.AppendFileTool
+	LoadImageTool       = fstools.LoadImageTool
+	SendFileTool        = fstools.SendFileTool
+	ExtractDocumentTool = fstools.ExtractDocumentTool
+	SearchFilesTool     = fstools.SearchFilesTool
 )
 
 const (
@@ -64,6 +66,22 @@ func NewListDirTool(
 	allowPaths ...[]*regexp.Regexp,
 ) *ListDirTool {
 	return fstools.NewListDirTool(workspace, restrict, allowPaths...)
+}
+
+func NewExtractDocumentTool(
+	workspace string,
+	restrict bool,
+	allowPaths ...[]*regexp.Regexp,
+) *ExtractDocumentTool {
+	return fstools.NewExtractDocumentTool(workspace, restrict, allowPaths...)
+}
+
+func NewSearchFilesTool(
+	workspace string,
+	restrict bool,
+	allowPaths ...[]*regexp.Regexp,
+) *SearchFilesTool {
+	return fstools.NewSearchFilesTool(workspace, restrict, allowPaths...)
 }
 
 func NewEditFileTool(
