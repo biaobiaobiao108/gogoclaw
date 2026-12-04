@@ -90,3 +90,38 @@ func writeZipFixture(t *testing.T, path string, files map[string]string) {
 		t.Fatal(err)
 	}
 }
+
+func TestExtractXLSXPreservesCoordinates(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "sparse.xlsx")
+	writeZipFixture(t, path, map[string]string{"xl/worksheets/sheet1.xml": `<worksheet><sheetData><row r="10"><c r="C10" t="inlineStr"><is><t>Value</t></is></c></row><row r="25"><c r="F25"><v>42</v></c></row></sheetData></worksheet>`})
+	sections, err := Extract(path, "sparse.xlsx")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sections) != 2 || sections[0].Locator != "Sheet 1, row 10" || sections[0].Content != "C10: Value" || sections[1].Locator != "Sheet 1, row 25" || sections[1].Content != "F25: 42" {
+		t.Fatalf("sections = %#v", sections)
+	}
+}
+
+func TestExtractTextPreservesLineNumbers(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "lines.txt")
+	content := strings.Repeat("\n", 80) + "line 81\n"
+	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+		t.Fatal(err)
+	}
+	sections, err := Extract(path, "lines.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sections) != 1 || sections[0].Locator != "Lines 81-82" || sections[0].Content != "line 81" {
+		t.Fatalf("sections = %#v", sections)
+	}
+}
+
+func TestExtractPPTXRejectsMalformedXML(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "broken.pptx")
+	writeZipFixture(t, path, map[string]string{"ppt/slides/slide1.xml": `<slide><t>partial</t><broken>`})
+	if _, err := Extract(path, "broken.pptx"); err == nil {
+		t.Fatal("expected malformed slide error")
+	}
+}

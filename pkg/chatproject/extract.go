@@ -168,7 +168,10 @@ func extractPPTX(path string) ([]Section, error) {
 		if err != nil {
 			return nil, err
 		}
-		texts := extractXMLTexts(data, "t")
+		texts, err := extractXMLTexts(data, "t")
+		if err != nil {
+			return nil, fmt.Errorf("parse PPTX slide %d: %w", index+1, err)
+		}
 		if text := normalizeExtractedText(strings.Join(texts, "\n")); text != "" {
 			sections = append(sections, Section{Locator: fmt.Sprintf("Slide %d", index+1), Content: text})
 		}
@@ -216,10 +219,10 @@ func extractXLSX(path string) ([]Section, error) {
 		if err != nil {
 			return nil, err
 		}
-		for rowIndex, cells := range rows {
-			if text := normalizeExtractedText(strings.Join(cells, " | ")); text != "" {
+		for _, row := range rows {
+			if text := normalizeExtractedText(strings.Join(row.cells, " | ")); text != "" {
 				sections = append(sections, Section{
-					Locator: fmt.Sprintf("Sheet %d, row %d", sheetIndex+1, rowIndex+1),
+					Locator: fmt.Sprintf("Sheet %d, row %d", sheetIndex+1, row.number),
 					Content: text,
 				})
 			}
@@ -255,10 +258,17 @@ func extractXLSXSharedStrings(data []byte) ([]string, error) {
 	return shared, nil
 }
 
-func extractXLSXRows(data []byte, shared []string, remaining *int) ([][]string, error) {
+type xlsxRow struct {
+	number int
+	cells  []string
+}
+
+func extractXLSXRows(data []byte, shared []string, remaining *int) ([]xlsxRow, error) {
 	decoder := xml.NewDecoder(bytes.NewReader(data))
-	rows := make([][]string, 0)
+	rows := make([]xlsxRow, 0)
 	var row []string
+	rowNumber := 0
+	var cellRef string
 	var current strings.Builder
 	var cellType string
 	var inValue, inInlineText bool
@@ -275,8 +285,13 @@ func extractXLSXRows(data []byte, shared []string, remaining *int) ([][]string, 
 			switch value.Name.Local {
 			case "row":
 				row = nil
+				rowNumber++
+				if n, err := strconv.Atoi(xmlAttr(value.Attr, "r")); err == nil && n > 0 {
+					rowNumber = n
+				}
 			case "c":
 				current.Reset()
+				cellRef = xmlAttr(value.Attr, "r")
 				cellType = xmlAttr(value.Attr, "t")
 			case "v":
 				inValue = true
@@ -306,9 +321,12 @@ func extractXLSXRows(data []byte, shared []string, remaining *int) ([][]string, 
 				if *remaining < 0 {
 					return nil, fmt.Errorf("XLSX text exceeds %d bytes", maxExtractedTextBytes)
 				}
+				if cellRef != "" && cell != "" {
+					cell = cellRef + ": " + cell
+				}
 				row = append(row, cell)
 			case "row":
-				rows = append(rows, append([]string(nil), row...))
+				rows = append(rows, xlsxRow{number: rowNumber, cells: append([]string(nil), row...)})
 			}
 		}
 	}
@@ -331,8 +349,9 @@ func extractText(path string) ([]Section, error) {
 	if bytes.IndexByte(data, 0) >= 0 {
 		return nil, fmt.Errorf("file contains binary data")
 	}
-	text := normalizeExtractedText(string(data))
-	if text == "" {
+	text := strings.ReplaceAll(string(data), "\r\n", "\n")
+	text = strings.ReplaceAll(text, "\r", "\n")
+	if strings.TrimSpace(text) == "" {
 		return nil, fmt.Errorf("file contains no extractable text")
 	}
 	lines := strings.Split(text, "\n")
@@ -365,15 +384,18 @@ func numberedSections(label string, values []string) []Section {
 	return sections
 }
 
-func extractXMLTexts(data []byte, localName string) []string {
+func extractXMLTexts(data []byte, localName string) ([]string, error) {
 	decoder := xml.NewDecoder(bytes.NewReader(data))
 	values := make([]string, 0)
 	var current strings.Builder
 	var inText bool
 	for {
 		token, err := decoder.Token()
-		if err != nil {
+		if err == io.EOF {
 			break
+		}
+		if err != nil {
+			return nil, err
 		}
 		switch value := token.(type) {
 		case xml.StartElement:
@@ -392,7 +414,7 @@ func extractXMLTexts(data []byte, localName string) []string {
 			}
 		}
 	}
-	return values
+	return values, nil
 }
 
 func findZipEntry(entries []*zip.File, name string) *zip.File {
