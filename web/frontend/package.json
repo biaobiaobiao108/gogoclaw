@@ -59,7 +59,7 @@
   },
   "overrides": {
     "deepmerge": "4.1.2",
-    "minimatch": "11.0.1",
+    "minimatch": "11.0.10",
     "postcss-selector-parser": "7.2.0"
   }
 }
