@@ -66,7 +66,6 @@ func TestSearchCacheTTLExpiration(t *testing.T) {
 	_, hit := cache.Get("github integration")
 	assert.True(t, hit)
 
-	// Wait for expiration
 	time.Sleep(100 * time.Millisecond)
 
 	_, hit = cache.Get("github integration")
@@ -188,12 +187,10 @@ func TestSearchCacheLRUUpdateOnGet(t *testing.T) {
 	// Add query-D. Should evict query-B (LRU) instead of query-A (which was refreshed)
 	cache.Put("query-D", []SearchResult{{Slug: "D"}})
 
-	// Check if query-A is still there
 	if _, found := cache.Get("query-A"); !found {
 		t.Fatalf("query-A was evicted! valid LRU should have kept query-A and evicted query-B.")
 	}
 
-	// Check if query-B is evicted
 	if _, found := cache.Get("query-B"); found {
 		t.Fatal("query-B should have been evicted")
 	}

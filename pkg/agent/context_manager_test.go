@@ -18,9 +18,7 @@ import (
 	"github.com/biaobiaobiao108/gogoclaw/pkg/providers"
 )
 
-// ---------------------------------------------------------------------------
 // Factory registry tests
-// ---------------------------------------------------------------------------
 
 func TestRegisterContextManager_Success(t *testing.T) {
 	cleanup := resetCMRegistry()
@@ -99,9 +97,7 @@ func TestLookupContextManager_Unknown(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------------------
 // resolveContextManager tests
-// ---------------------------------------------------------------------------
 
 func TestResolveContextManager_Default(t *testing.T) {
 	cleanup := resetCMRegistry()
@@ -232,9 +228,7 @@ func TestResolveContextManager_FactoryError(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------------------
 // Legacy Assemble tests
-// ---------------------------------------------------------------------------
 
 func TestLegacyAssemble_Passthrough(t *testing.T) {
 	cfg := testConfig(t)
@@ -286,9 +280,7 @@ func TestLegacyAssemble_EmptyHistory(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------------------
 // Legacy Compact overflow tests
-// ---------------------------------------------------------------------------
 
 func TestLegacyCompact_Overflow(t *testing.T) {
 	cfg := testConfig(t)
@@ -458,9 +450,7 @@ func TestLegacyCompact_Overflow_TooShortToCompress(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------------------
 // Legacy Compact post-turn tests
-// ---------------------------------------------------------------------------
 
 func TestLegacyCompact_PostTurn_BelowThreshold(t *testing.T) {
 	cfg := testConfig(t)
@@ -552,9 +542,7 @@ func TestLegacyCompact_PostTurn_ExceedsMessageThreshold(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------------------
 // Legacy Ingest tests
-// ---------------------------------------------------------------------------
 
 func TestLegacyIngest_NoOp(t *testing.T) {
 	cfg := testConfig(t)
@@ -569,9 +557,7 @@ func TestLegacyIngest_NoOp(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------------------
 // Mock ContextManager — verifies dispatch through AgentLoop
-// ---------------------------------------------------------------------------
 
 func TestAgentLoop_UsesCustomContextManager(t *testing.T) {
 	cleanup := resetCMRegistry()
@@ -598,7 +584,6 @@ func TestAgentLoop_UsesCustomContextManager(t *testing.T) {
 	}
 	al := newCMTestAgentLoop(cfg)
 
-	// Verify the mock was installed
 	if al.contextManager != mock {
 		t.Fatalf("expected mock context manager, got %T", al.contextManager)
 	}
@@ -670,7 +655,6 @@ func TestIngestCalledDuringTurn(t *testing.T) {
 		t.Fatal("expected default agent")
 	}
 
-	// Run a turn — ingestMessage is called for user message and final assistant message
 	_, err := al.runAgentLoop(context.Background(), defaultAgent, processOptions{
 		SessionKey:      "session-ingest-turn",
 		Channel:         "cli",
@@ -775,9 +759,7 @@ func TestClearCommandRoutedAgentCallsContextManagerClear(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------------------
 // forceCompression edge cases (via legacy Compact)
-// ---------------------------------------------------------------------------
 
 func TestLegacyCompact_Overflow_SingleTurnKeepsLastUserMessage(t *testing.T) {
 	cfg := testConfig(t)
@@ -810,9 +792,7 @@ func TestLegacyCompact_Overflow_SingleTurnKeepsLastUserMessage(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------------------
 // Test helpers
-// ---------------------------------------------------------------------------
 
 // noopContextManager is a minimal ContextManager that does nothing.
 type noopContextManager struct{}

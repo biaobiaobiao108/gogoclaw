@@ -20,7 +20,6 @@ func TestCronRestartPreservesNextRunAndReleasesStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := *job.State.NextRunAtMS
-	// Move the wall clock past the original scheduling instant.
 	time.Sleep(10 * time.Millisecond)
 	if err := cs.Start(); err != nil {
 		t.Fatal(err)
@@ -340,7 +339,6 @@ func TestCronService_ExecutionFlow(t *testing.T) {
 	cs, path := setupService(t, handler)
 	defer os.Remove(path)
 
-	// Start the service
 	if err := cs.Start(); err != nil {
 		t.Fatalf("Start failed: %v", err)
 	}

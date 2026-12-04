@@ -36,7 +36,6 @@ func TestRunMigrations(t *testing.T) {
 		t.Fatalf("runSchema: %v", err)
 	}
 
-	// Verify all tables exist
 	tables := []string{
 		"conversations",
 		"messages",
@@ -56,7 +55,6 @@ func TestRunMigrations(t *testing.T) {
 		}
 	}
 
-	// Verify FTS5 virtual table exists
 	var ftsName string
 	err := db.QueryRow(
 		"SELECT name FROM sqlite_master WHERE type='table' AND name='summaries_fts'",
@@ -175,7 +173,6 @@ func TestMigrationConversationUnique(t *testing.T) {
 		t.Fatalf("migration: %v", err)
 	}
 
-	// Insert first
 	_, err := db.Exec(
 		"INSERT INTO conversations (session_key, created_at, updated_at) VALUES (?, datetime('now'), datetime('now'))",
 		"unique-key",
@@ -200,7 +197,6 @@ func TestMigrationSummaryFTSInsert(t *testing.T) {
 		t.Fatalf("migration: %v", err)
 	}
 
-	// Insert a conversation first
 	_, err := db.Exec(
 		"INSERT INTO conversations (session_key, created_at, updated_at) VALUES (?, datetime('now'), datetime('now'))",
 		"fts-test",
@@ -209,7 +205,6 @@ func TestMigrationSummaryFTSInsert(t *testing.T) {
 		t.Fatalf("insert conversation: %v", err)
 	}
 
-	// Insert a summary
 	_, err = db.Exec(
 		`INSERT INTO summaries (summary_id, conversation_id, kind, depth, content, token_count, created_at)
 		 VALUES ('sum_test1', 1, 'leaf', 0, '你好世界 hello world', 10, datetime('now'))`)
@@ -247,7 +242,6 @@ func TestMigrationSummaryParentsPK(t *testing.T) {
 		t.Fatalf("migration: %v", err)
 	}
 
-	// Insert two summaries
 	for _, id := range []string{"sum_a", "sum_b"} {
 		_, err := db.Exec(
 			`INSERT INTO summaries (summary_id, conversation_id, kind, depth, content, token_count, created_at)
@@ -275,7 +269,6 @@ func TestMigrationSummaryParentsPK(t *testing.T) {
 func TestTriggerMigration(t *testing.T) {
 	db := openTestDB(t)
 
-	// Run schema once to create tables and (correct) triggers
 	if err := runSchema(db); err != nil {
 		t.Fatalf("runSchema: %v", err)
 	}
@@ -320,7 +313,6 @@ func TestTriggerMigration(t *testing.T) {
 		t.Logf("old trigger correctly causes error: %v", err)
 	}
 
-	// Now runSchema again — this drops and recreates the triggers with correct bodies.
 	err = runSchema(db)
 	if err != nil {
 		t.Fatalf("runSchema migration: %v", err)
@@ -339,7 +331,6 @@ func TestTriggerMigration(t *testing.T) {
 		t.Fatalf("DELETE after migration failed (trigger not corrected): %v", err)
 	}
 
-	// Verify the summary is gone
 	var count int
 	err = db.QueryRow(`SELECT count(*) FROM summaries WHERE summary_id = 'migrated-sum'`).Scan(&count)
 	if err != nil {

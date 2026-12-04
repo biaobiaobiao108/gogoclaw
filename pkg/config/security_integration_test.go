@@ -164,7 +164,6 @@ func TestSecurityConfigWithAPIKeysArray(t *testing.T) {
 		for _, m := range cfg.ModelList {
 			t.Logf("Model: %+v", m)
 		}
-		// Verify multi-key expansion works
 		assert.Equal(t, 3, len(cfg.ModelList))
 		assert.Equal(t, "multi-key-model", cfg.ModelList[2].ModelName)
 	})
@@ -389,7 +388,6 @@ skills:
 		t.Logf("GLMSearch APIKey(): %s", cfg.Tools.Web.GLMSearch.APIKey.String())
 		assert.Equal(t, "glm-test-glm-search-key", cfg.Tools.Web.GLMSearch.APIKey.String())
 
-		// Verify Skills tokens
 		assert.Equal(t, "ghp-github-from-file-abc123", cfg.Tools.Skills.Github.Token.String())
 		t.Logf("Github Token(): %s", cfg.Tools.Skills.Github.Token.String())
 

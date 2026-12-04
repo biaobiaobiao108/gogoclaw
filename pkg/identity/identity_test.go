@@ -106,7 +106,6 @@ func TestMatchAllowed(t *testing.T) {
 			allowed: "-1001234567890",
 			want:    true,
 		},
-		// Username matching
 		{
 			name:    "@username matches Username",
 			sender:  telegramSender,

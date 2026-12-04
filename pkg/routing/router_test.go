@@ -7,8 +7,6 @@ import (
 	"github.com/biaobiaobiao108/gogoclaw/pkg/providers"
 )
 
-// ── ExtractFeatures ──────────────────────────────────────────────────────────
-
 func TestExtractFeatures_EmptyMessage(t *testing.T) {
 	f := ExtractFeatures("", nil)
 	if f.TokenEstimate != 0 {
@@ -143,8 +141,6 @@ func TestExtractFeatures_HasAttachments_Extension(t *testing.T) {
 	}
 }
 
-// ── RuleClassifier ───────────────────────────────────────────────────────────
-
 func TestRuleClassifier_ZeroFeatures(t *testing.T) {
 	c := &RuleClassifier{}
 	score := c.Score(Features{})
@@ -238,8 +234,6 @@ func TestRuleClassifier_ScoreDoesNotExceedOne(t *testing.T) {
 		t.Errorf("score %f exceeds 1.0", score)
 	}
 }
-
-// ── Router ───────────────────────────────────────────────────────────────────
 
 func TestRouter_DefaultThreshold(t *testing.T) {
 	r := New(RouterConfig{LightModel: "gemini-flash"})
@@ -361,8 +355,6 @@ func TestRouter_LightModel(t *testing.T) {
 		t.Errorf("LightModel: got %q, want %q", r.LightModel(), "my-fast-model")
 	}
 }
-
-// ── newWithClassifier (internal testing hook) ─────────────────────────────────
 
 type fixedScoreClassifier struct{ score float64 }
 

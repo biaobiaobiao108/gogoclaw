@@ -37,7 +37,6 @@ func TestExecuteHeartbeat_Async(t *testing.T) {
 		return asyncResult
 	})
 
-	// Create HEARTBEAT.md
 	os.WriteFile(filepath.Join(tmpDir, "HEARTBEAT.md"), []byte("Test task"), 0o644)
 
 	// Execute heartbeat directly (internal method for testing)
@@ -158,7 +157,6 @@ func TestExecuteHeartbeat_NilResult(t *testing.T) {
 		return nil
 	})
 
-	// Create HEARTBEAT.md
 	os.WriteFile(filepath.Join(tmpDir, "HEARTBEAT.md"), []byte("Test task"), 0o644)
 
 	// Should not panic with nil result
@@ -175,7 +173,6 @@ func TestLogPath(t *testing.T) {
 
 	hs := NewHeartbeatService(tmpDir, 30, true)
 
-	// Write a log entry
 	hs.logf("INFO", "Test log entry")
 
 	// Verify log file exists at workspace root
@@ -198,7 +195,6 @@ func TestHeartbeatFilePath(t *testing.T) {
 	// Trigger default template creation
 	hs.buildPrompt()
 
-	// Verify HEARTBEAT.md exists at workspace root
 	expectedPath := filepath.Join(tmpDir, "HEARTBEAT.md")
 	if _, err := os.Stat(expectedPath); os.IsNotExist(err) {
 		t.Errorf("Expected HEARTBEAT.md at %s, but it doesn't exist", expectedPath)

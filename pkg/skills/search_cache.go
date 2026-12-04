@@ -139,7 +139,7 @@ func (sc *SearchCache) Len() int {
 	return len(sc.entries)
 }
 
-// --- internal ---
+// internal
 
 func (sc *SearchCache) evictExpiredLocked() {
 	now := time.Now()

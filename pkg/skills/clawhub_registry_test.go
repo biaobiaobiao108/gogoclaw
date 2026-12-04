@@ -160,7 +160,6 @@ func TestClawHubRegistryDownloadAndInstall(t *testing.T) {
 	assert.Equal(t, "1.0.0", result.Version)
 	assert.False(t, result.IsMalwareBlocked)
 
-	// Verify extracted files.
 	skillContent, err := os.ReadFile(filepath.Join(targetDir, "SKILL.md"))
 	require.NoError(t, err)
 	assert.Contains(t, string(skillContent), "Hello skill")
@@ -319,7 +318,7 @@ func TestClawHubRegistrySearchNullableFields(t *testing.T) {
 	assert.Equal(t, "valid summary", r.Summary)
 }
 
-// --- helpers ---
+// helpers
 
 func createTestZip(t *testing.T, files map[string]string) []byte {
 	t.Helper()

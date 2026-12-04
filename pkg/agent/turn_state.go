@@ -18,9 +18,7 @@ import (
 	"github.com/biaobiaobiao108/gogoclaw/pkg/tools"
 )
 
-// =============================================================================
 // Control signals - returned from Pipeline methods to drive runTurn's coordinator loop
-// =============================================================================
 
 type Control int
 
@@ -48,9 +46,7 @@ const (
 	ToolControlFinalize
 )
 
-// =============================================================================
 // turnResult - returned from runTurn
-// =============================================================================
 
 type turnResult struct {
 	responseID        string
@@ -61,9 +57,7 @@ type turnResult struct {
 	responsePublished bool
 }
 
-// =============================================================================
 // ActiveTurnInfo - public info about an active turn
-// =============================================================================
 
 type ActiveTurnInfo struct {
 	TurnID       string
@@ -91,9 +85,7 @@ type TurnCompletionInfo struct {
 	EndReason TurnEndReason `json:"end_reason"`
 }
 
-// =============================================================================
 // turnExecution - mutable state that persists across turn loop iterations
-// =============================================================================
 
 type turnExecution struct {
 	// Core message state (accumulates throughout the turn)
@@ -170,9 +162,7 @@ func newTurnExecution(
 	}
 }
 
-// =============================================================================
 // turnState - the full state for a turn, constructed once per turn
-// =============================================================================
 
 type turnState struct {
 	mu                 sync.RWMutex
@@ -262,9 +252,7 @@ func (ts *turnState) toolRegistry() *tools.ToolRegistry {
 	return ts.agent.Tools
 }
 
-// =============================================================================
 // turnState constructors and active turn management
-// =============================================================================
 
 func newTurnState(agent *AgentInstance, opts processOptions, scope turnEventScope) *turnState {
 	ts := &turnState{
@@ -483,9 +471,7 @@ func (al *AgentLoop) ConversationTurnCompletion(channel, chatID, senderID string
 	}, true, nil
 }
 
-// =============================================================================
 // turnState - getters and setters
-// =============================================================================
 
 func (ts *turnState) snapshot() ActiveTurnInfo {
 	ts.mu.RLock()
@@ -794,9 +780,7 @@ func (ts *turnState) interruptHintMessage() providers.Message {
 	return interruptPromptMessage(content)
 }
 
-// =============================================================================
 // SubTurn-related methods
-// =============================================================================
 
 // Finish marks the turn as finished and signals all waiting SubTurns.
 // It is safe to call more than once; only the first call performs cleanup.
@@ -920,9 +904,7 @@ func (ts *turnState) GetLastUsage() *providers.UsageInfo {
 // SetLastUsage sets the last LLM usage info
 func (ts *turnState) SetLastUsage(usage *providers.UsageInfo) { ts.recordUsage(usage, false) }
 
-// =============================================================================
 // Context helper functions for turnState
-// =============================================================================
 
 type turnStateKeyType struct{}
 

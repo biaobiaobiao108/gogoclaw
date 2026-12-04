@@ -160,7 +160,6 @@ func TestSaveAndLoadSecurityConfig(t *testing.T) {
 	})
 
 	t.Run("test for save yaml", func(t *testing.T) {
-		// Save
 		err := saveSecurityConfig(secPath, original)
 		require.NoError(t, err)
 
@@ -225,7 +224,6 @@ skills:
 	})
 
 	t.Run("test for load yaml", func(t *testing.T) {
-		// Load
 		cfg := cfg2
 		err := loadSecurityConfig(cfg, secPath)
 		require.NoError(t, err)

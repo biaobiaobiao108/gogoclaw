@@ -174,13 +174,11 @@ SHARED_VAR=from_file`
 		t.Fatalf("Failed to create .env file: %v", err)
 	}
 
-	// Load envFile
 	envVars, err := loadEnvFile(envFile)
 	if err != nil {
 		t.Fatalf("Failed to load env file: %v", err)
 	}
 
-	// Verify envFile variables
 	if envVars["API_KEY"] != "from_file" {
 		t.Errorf("Expected API_KEY=from_file, got %s", envVars["API_KEY"])
 	}

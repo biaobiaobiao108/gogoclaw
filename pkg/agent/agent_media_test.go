@@ -213,7 +213,6 @@ func TestResolveMediaRefs_MultiToolCallPreservesOrdering(t *testing.T) {
 	store := media.NewFileMediaStore()
 	dir := t.TempDir()
 
-	// Create image for tool #1
 	pngPath := filepath.Join(dir, "loaded.png")
 	pngHeader := []byte{
 		0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, // PNG signature
@@ -878,7 +877,6 @@ func TestParallelMessageProcessing_DifferentSessionsProcessedConcurrently(t *tes
 	al := NewAgentLoop(cfg, msgBus, provider)
 	defer al.Close()
 
-	// Start the agent loop
 	go func() {
 		if err := al.Run(ctx); err != nil {
 			t.Logf("Agent loop error: %v", err)

@@ -579,7 +579,6 @@ func TestPublishInbound_ContextCancel(t *testing.T) {
 	mb := NewMessageBus()
 	defer mb.Close()
 
-	// Fill the buffer
 	ctx := context.Background()
 	for i := range defaultBusBufferSize {
 		if err := mb.PublishInbound(ctx, InboundMessage{
@@ -731,7 +730,6 @@ func TestConcurrentPublishClose(t *testing.T) {
 	var wg sync.WaitGroup
 	wg.Add(numGoroutines + 1)
 
-	// Spawn many goroutines trying to publish
 	for range numGoroutines {
 		go func() {
 			defer wg.Done()
@@ -771,7 +769,6 @@ func TestPublishInbound_FullBuffer(t *testing.T) {
 
 	ctx := context.Background()
 
-	// Fill the buffer
 	for i := range defaultBusBufferSize {
 		if err := mb.PublishInbound(ctx, InboundMessage{
 			Context: InboundContext{

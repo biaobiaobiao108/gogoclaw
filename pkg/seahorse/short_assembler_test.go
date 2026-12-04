@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// --- Assembler Tests ---
+// Assembler Tests
 
 // helper: create a store with messages and summaries for assembly tests
 func setupAssemblerStore(t *testing.T) (*Store, int64) {
@@ -44,7 +44,6 @@ func TestAssemblerAssembleMessagesOnly(t *testing.T) {
 	s, convID := setupAssemblerStore(t)
 	ctx := context.Background()
 
-	// Create messages
 	msg1, _ := s.AddMessage(ctx, convID, "user", "hello", 5)
 	msg2, _ := s.AddMessage(ctx, convID, "assistant", "world", 5)
 
@@ -79,7 +78,6 @@ func TestAssemblerAssembleWithSummary(t *testing.T) {
 	s, convID := setupAssemblerStore(t)
 	ctx := context.Background()
 
-	// Create a summary
 	summary, _ := s.CreateSummary(ctx, CreateSummaryInput{
 		ConversationID: convID,
 		Kind:           SummaryKindLeaf,
@@ -88,7 +86,6 @@ func TestAssemblerAssembleWithSummary(t *testing.T) {
 		TokenCount:     50,
 	})
 
-	// Create recent messages
 	msg1, _ := s.AddMessage(ctx, convID, "user", "recent", 5)
 	msg2, _ := s.AddMessage(ctx, convID, "assistant", "reply", 5)
 
@@ -125,7 +122,6 @@ func TestAssemblerBudgetEvictsOldest(t *testing.T) {
 	s, convID := setupAssemblerStore(t)
 	ctx := context.Background()
 
-	// Create 40 messages, each with 10 tokens = 400 total
 	msgs := make([]*Message, 40)
 	for i := 0; i < 40; i++ {
 		m, _ := s.AddMessage(ctx, convID, "user", "msg", 10)
@@ -312,7 +308,6 @@ func TestAssemblerSummaryXMLEscaping(t *testing.T) {
 	s, convID := setupAssemblerStore(t)
 	ctx := context.Background()
 
-	// Create summary with content containing XML special characters
 	summary, _ := s.CreateSummary(ctx, CreateSummaryInput{
 		ConversationID: convID,
 		Kind:           SummaryKindLeaf,
@@ -336,7 +331,6 @@ func TestAssemblerSummaryXMLEscaping(t *testing.T) {
 		t.Fatal("Summary should not be empty")
 	}
 
-	// Check that special characters are escaped
 	if strings.Contains(result.Summary, "<tags>") {
 		t.Errorf("BUG: unescaped < in summary content: %q", result.Summary)
 	}
@@ -353,7 +347,6 @@ func TestAssemblerSummaryXMLWithParents(t *testing.T) {
 	s, convID := setupAssemblerStore(t)
 	ctx := context.Background()
 
-	// Create a leaf and a condensed summary (condensed has parent)
 	leaf, _ := s.CreateSummary(ctx, CreateSummaryInput{
 		ConversationID: convID,
 		Kind:           SummaryKindLeaf,
@@ -483,7 +476,6 @@ func TestAssemblerDepthAwarePrompt(t *testing.T) {
 	s, convID := setupAssemblerStore(t)
 	ctx := context.Background()
 
-	// Create a condensed summary (depth >= 2) to trigger full guidance
 	now := time.Now().UTC()
 	leaf, _ := s.CreateSummary(ctx, CreateSummaryInput{
 		ConversationID: convID,

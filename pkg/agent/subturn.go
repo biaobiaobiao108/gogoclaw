@@ -16,7 +16,7 @@ import (
 	"github.com/biaobiaobiao108/gogoclaw/pkg/tools"
 )
 
-// ====================== Config & Constants ======================
+// Config & Constants
 const (
 	// Default values for SubTurn configuration (used when config is not set or is zero)
 	defaultMaxSubTurnDepth       = 3
@@ -76,32 +76,9 @@ type subTurnRuntimeConfig struct {
 	defaultTokenBudget int
 }
 
-// ====================== SubTurn Config ======================
+// SubTurn Config
 
 // SubTurnConfig configures the execution of a child sub-turn.
-//
-// Usage Examples:
-//
-// Synchronous sub-turn (Async=false):
-//
-//	cfg := SubTurnConfig{
-//	    Model: "gpt-4o-mini",
-//	    SystemPrompt: "Analyze this code",
-//	    Async: false,  // Result returned immediately
-//	}
-//	result, err := SpawnSubTurn(ctx, cfg)
-//	// Use result directly here
-//	processResult(result)
-//
-// Asynchronous sub-turn (Async=true):
-//
-//	cfg := SubTurnConfig{
-//	    Model: "gpt-4o-mini",
-//	    SystemPrompt: "Background analysis",
-//	    Async: true,  // Result also queued for the parent turn
-//	}
-//	result, err := SpawnSubTurn(ctx, cfg)
-//	// Result is also processed by the parent's unified async delivery queue
 type SubTurnConfig struct {
 	Model        string
 	Tools        []tools.Tool
@@ -109,37 +86,12 @@ type SubTurnConfig struct {
 	MaxTokens    int
 	Temperature  float64
 
-	// Async controls whether a completed child turn is also handed to the
-	// parent's unified async delivery queue.
-	//
-	// When Async = false (synchronous sub-turn):
-	//   - The caller blocks until the sub-turn completes
-	//   - The result is ONLY returned via the function return value
-	//   - No async delivery is queued
-	//   - Use case: When the caller needs the result immediately to continue execution
-	//   - Example: A tool that needs to process the sub-turn result before returning
-	//
-	// When Async = true (asynchronous sub-turn):
-	//   - The sub-turn runs in the background (still blocks the caller, but semantically async)
-	//   - The result is returned via the function return value
-	//   - The same result is handed to deliverAsyncResult for the parent turn
-	//   - Use case: Fire-and-forget operations, or when results are processed in batches
-	//   - Example: Spawning multiple sub-turns in parallel and collecting results later
-	//
-	// IMPORTANT: The Async flag does NOT make the call non-blocking. It only controls
-	// whether the result is also queued asynchronously. For true non-blocking execution,
-	// the caller must spawn the sub-turn in a separate goroutine.
+	// Async also queues the completed result on the parent turn's async delivery
+	// queue. The call still blocks; use a goroutine for non-blocking execution.
 	Async bool
 
-	// Critical indicates this SubTurn's result is important and should continue
-	// running even after the parent turn finishes gracefully.
-	//
-	// When parent finishes gracefully (Finish(false)):
-	//   - Critical=true: SubTurn continues running, delivers result as orphan
-	//   - Critical=false: SubTurn exits gracefully without error
-	//
-	// When parent finishes with hard abort (Finish(true)):
-	//   - All SubTurns are canceled regardless of Critical flag
+	// Critical keeps the sub-turn running after a graceful parent finish and
+	// delivers its result as an orphan. A hard abort cancels it either way.
 	Critical bool
 
 	// Timeout is the maximum duration for this SubTurn.
@@ -147,17 +99,9 @@ type SubTurnConfig struct {
 	// Default is 5 minutes (defaultSubTurnTimeout) if not specified.
 	Timeout time.Duration
 
-	// MaxContextRunes limits the context size (in runes) passed to the SubTurn.
-	// This prevents context window overflow by truncating message history before LLM calls.
-	//
-	// Values:
-	//   0  = Auto-calculate based on model's ContextWindow * 0.75 (default, recommended)
-	//   -1 = No limit (disable soft truncation, rely only on hard context errors)
-	//   >0 = Use specified rune limit
-	//
-	// The soft limit acts as a first line of defense before hitting the provider's
-	// hard context window limit. When exceeded, older messages are intelligently
-	// truncated while preserving system messages and recent context.
+	// MaxContextRunes limits context passed to the SubTurn. 0 auto-calculates
+	// 75% of the model context window, -1 disables soft truncation, and >0 sets
+	// an explicit rune limit. Truncation preserves system and recent messages.
 	MaxContextRunes int
 
 	// ActualSystemPrompt is injected as the true 'system' role message for the childAgent.
@@ -180,7 +124,7 @@ type SubTurnConfig struct {
 	TargetAgentID string
 }
 
-// ====================== Context Keys ======================
+// Context Keys
 type agentLoopKeyType struct{}
 
 var agentLoopKey = agentLoopKeyType{}
@@ -196,13 +140,13 @@ func AgentLoopFromContext(ctx context.Context) *AgentLoop {
 	return al
 }
 
-// ====================== Helper Functions ======================
+// Helper Functions
 
 func (al *AgentLoop) generateSubTurnID() string {
 	return fmt.Sprintf("subturn-%d", al.subTurnCounter.Add(1))
 }
 
-// ====================== Core Function: spawnSubTurn ======================
+// Core Function: spawnSubTurn
 
 // AgentLoopSpawner implements tools.SubTurnSpawner interface.
 // This allows tools to spawn sub-turns without circular dependency.
@@ -583,7 +527,7 @@ func spawnSubTurn(
 	return result, err
 }
 
-// ====================== Other Types ======================
+// Other Types
 
 // ephemeralSessionStore is an in-memory session.SessionStore used by SubTurns.
 // It does not persist to disk and auto-truncates history to maxEphemeralHistorySize.

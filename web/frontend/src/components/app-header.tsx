@@ -220,7 +220,6 @@ export function AppHeader() {
           </Button>
         )}
 
-        {/* Gateway Start/Stop Button */}
         {isRunning ? (
           <Button
             variant="outline"
@@ -274,7 +273,6 @@ export function AppHeader() {
           orientation="vertical"
         />
 
-        {/* Docs Link */}
         <Button
           variant="ghost"
           size="icon"
@@ -292,7 +290,6 @@ export function AppHeader() {
           </a>
         </Button>
 
-        {/* Language Switcher */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -314,7 +311,6 @@ export function AppHeader() {
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {/* Theme Toggle */}
         <Button
           variant="ghost"
           size="icon"
@@ -376,7 +372,6 @@ export function AppHeader() {
           orientation="vertical"
         />
 
-        {/* Logout */}
         <div className="hidden sm:block">
           <Button
             variant="ghost"

@@ -750,7 +750,7 @@ func (e *CompactionEngine) runCondensedLoop(ctx context.Context, convID int64) {
 	}
 }
 
-// --- Helper functions ---
+// Helper functions
 
 func formatMessagesForSummary(messages []Message) string {
 	var result string

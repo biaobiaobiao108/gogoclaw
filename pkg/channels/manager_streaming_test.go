@@ -40,7 +40,6 @@ func TestPreSend_PlaceholderEditSuccess(t *testing.T) {
 		},
 	}
 
-	// Register placeholder
 	m.RecordPlaceholder("test", "123", "456")
 
 	msg := testOutboundMessage(bus.OutboundMessage{Channel: "test", ChatID: "123", Content: "hello"})

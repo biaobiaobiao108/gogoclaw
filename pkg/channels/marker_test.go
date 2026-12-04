@@ -112,7 +112,6 @@ func TestMarkerAndLengthSplitIntegration(t *testing.T) {
 		t.Errorf("Expected 5 final chunks, got %d: %q", len(finalChunks), finalChunks)
 	}
 
-	// Verify first chunk is unchanged
 	if finalChunks[0] != "Short" {
 		t.Errorf("First chunk should be 'Short', got %q", finalChunks[0])
 	}
@@ -134,7 +133,6 @@ func TestMarkerSplitPreservesCodeBlockIntegrity(t *testing.T) {
 		t.Fatalf("Expected 3 chunks, got %d: %q", len(chunks), chunks)
 	}
 
-	// Verify code block is intact in middle chunk
 	if chunks[1] != "```go\npackage main\n```" {
 		t.Errorf("Code block not preserved correctly: %q", chunks[1])
 	}

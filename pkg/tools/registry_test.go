@@ -13,7 +13,7 @@ import (
 	"github.com/biaobiaobiao108/gogoclaw/pkg/providers"
 )
 
-// --- mock types ---
+// mock types
 
 type mockRegistryTool struct {
 	name   string
@@ -71,7 +71,7 @@ func (m *mockMediaStoreAwareTool) SetMediaStore(store media.MediaStore) {
 	m.store = store
 }
 
-// --- helpers ---
+// helpers
 
 func newMockTool(name, desc string) *mockRegistryTool {
 	return &mockRegistryTool{
@@ -82,7 +82,7 @@ func newMockTool(name, desc string) *mockRegistryTool {
 	}
 }
 
-// --- tests ---
+// tests
 
 func TestNewToolRegistry(t *testing.T) {
 	r := NewToolRegistry()
@@ -573,7 +573,6 @@ func TestToolRegistry_Clone_PreservesTTLValue(t *testing.T) {
 
 	clone := r.Clone()
 
-	// Verify TTL value is preserved in the clone
 	clone.mu.RLock()
 	defer clone.mu.RUnlock()
 	entry, ok := clone.tools["ttl_tool"]
@@ -609,7 +608,7 @@ func TestToolRegistry_ConcurrentAccess(t *testing.T) {
 	}
 }
 
-// --- Panic and abnormal exit tests ---
+// Panic and abnormal exit tests
 
 // mockPanicTool is a tool that panics during execution
 type mockPanicTool struct {

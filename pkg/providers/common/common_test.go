@@ -11,7 +11,7 @@ import (
 	"github.com/biaobiaobiao108/gogoclaw/pkg/providers/protocoltypes"
 )
 
-// --- NewHTTPClient tests ---
+// NewHTTPClient tests
 
 func TestNewHTTPClient_DefaultTimeout(t *testing.T) {
 	client := NewHTTPClient("")
@@ -51,7 +51,7 @@ func TestNewHTTPClient_InvalidProxy(t *testing.T) {
 	}
 }
 
-// --- SerializeMessages tests ---
+// SerializeMessages tests
 
 func TestSerializeMessages_PlainText(t *testing.T) {
 	messages := []Message{
@@ -260,7 +260,7 @@ func TestSerializeMessages_PreservesGoogleExtraThoughtSignature(t *testing.T) {
 	}
 }
 
-// --- ParseResponse tests ---
+// ParseResponse tests
 
 func TestParseResponse_BasicContent(t *testing.T) {
 	body := `{"choices":[{"message":{"content":"hello world"},"finish_reason":"stop"}]}`
@@ -360,7 +360,7 @@ func TestParseResponse_InvalidJSON(t *testing.T) {
 	}
 }
 
-// --- DecodeToolCallArguments tests ---
+// DecodeToolCallArguments tests
 
 func TestDecodeToolCallArguments_ObjectJSON(t *testing.T) {
 	raw := json.RawMessage(`{"city":"Seattle","units":"metric"}`)
@@ -441,7 +441,7 @@ func TestDecodeToolCallArguments_EmptyStringJSON(t *testing.T) {
 	}
 }
 
-// --- HandleErrorResponse tests ---
+// HandleErrorResponse tests
 
 func TestHandleErrorResponse_JSONError(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -490,7 +490,7 @@ func TestHandleErrorResponse_HTMLError(t *testing.T) {
 	}
 }
 
-// --- ReadAndParseResponse tests ---
+// ReadAndParseResponse tests
 
 func TestReadAndParseResponse_ValidJSON(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -534,7 +534,7 @@ func TestReadAndParseResponse_HTMLResponse(t *testing.T) {
 	}
 }
 
-// --- LooksLikeHTML tests ---
+// LooksLikeHTML tests
 
 func TestLooksLikeHTML_ContentTypeHTML(t *testing.T) {
 	if !LooksLikeHTML(nil, "text/html; charset=utf-8") {
@@ -574,7 +574,7 @@ func TestLooksLikeHTML_NotHTML(t *testing.T) {
 	}
 }
 
-// --- ResponsePreview tests ---
+// ResponsePreview tests
 
 func TestResponsePreview_Short(t *testing.T) {
 	got := ResponsePreview([]byte("hello"), 128)
@@ -608,7 +608,7 @@ func TestResponsePreview_Whitespace(t *testing.T) {
 	}
 }
 
-// --- AsInt tests ---
+// AsInt tests
 
 func TestAsInt(t *testing.T) {
 	tests := []struct {
@@ -634,7 +634,7 @@ func TestAsInt(t *testing.T) {
 	}
 }
 
-// --- AsFloat tests ---
+// AsFloat tests
 
 func TestAsFloat(t *testing.T) {
 	tests := []struct {
@@ -660,7 +660,7 @@ func TestAsFloat(t *testing.T) {
 	}
 }
 
-// --- ParseDataAudioURL tests ---
+// ParseDataAudioURL tests
 
 func TestParseDataAudioURL(t *testing.T) {
 	tests := []struct {
@@ -691,7 +691,7 @@ func TestParseDataAudioURL(t *testing.T) {
 	}
 }
 
-// --- WrapHTMLResponseError tests ---
+// WrapHTMLResponseError tests
 
 func TestWrapHTMLResponseError(t *testing.T) {
 	err := WrapHTMLResponseError(502, []byte("<html>bad</html>"), "text/html", "https://api.example.com")
@@ -710,7 +710,7 @@ func TestWrapHTMLResponseError(t *testing.T) {
 	}
 }
 
-// --- HandleErrorResponse with read failure ---
+// HandleErrorResponse with read failure
 
 func TestHandleErrorResponse_EmptyBody(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -734,7 +734,7 @@ func TestHandleErrorResponse_EmptyBody(t *testing.T) {
 	}
 }
 
-// --- ReadAndParseResponse with invalid JSON ---
+// ReadAndParseResponse with invalid JSON
 
 func TestReadAndParseResponse_InvalidJSON(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -754,7 +754,7 @@ func TestReadAndParseResponse_InvalidJSON(t *testing.T) {
 	}
 }
 
-// --- ParseResponse with thought_signature (Google/Gemini) ---
+// ParseResponse with thought_signature (Google/Gemini)
 
 func TestParseResponse_WithThoughtSignature(t *testing.T) {
 	body := `{"choices":[{"message":{"content":"","tool_calls":[{"id":"call_1","type":"function","function":{"name":"test_tool","arguments":"{}"},"extra_content":{"google":{"thought_signature":"sig123"}}}]},"finish_reason":"tool_calls"}]}`

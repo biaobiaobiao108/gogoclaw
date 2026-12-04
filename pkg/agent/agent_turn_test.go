@@ -925,7 +925,6 @@ func TestProcessMessage_BtwCommandUsesIsolatedProvider(t *testing.T) {
 		t.Fatal("expected default agent")
 	}
 
-	// Set up initial history for the main session
 	mainSessionKey := "telegram:123:chat-1"
 	initialHistory := []providers.Message{
 		{Role: "user", Content: "We decided to avoid global state."},
@@ -950,12 +949,10 @@ func TestProcessMessage_BtwCommandUsesIsolatedProvider(t *testing.T) {
 		t.Fatalf("processMessage() response = %q, want %q", response, "Mock response")
 	}
 
-	// Verify the provider received the side question
 	if len(provider.lastMessages) == 0 {
 		t.Fatal("provider did not receive any messages for /btw command")
 	}
 
-	// Verify the question was stripped of /btw prefix
 	lastMessage := provider.lastMessages[len(provider.lastMessages)-1]
 	if lastMessage.Role != "user" || lastMessage.Content != "explain isolation" {
 		t.Fatalf("last provider message = %+v, want stripped /btw question", lastMessage)
@@ -1310,7 +1307,6 @@ func TestRecordLastChatID(t *testing.T) {
 }
 
 func TestNewAgentLoop_StateInitialized(t *testing.T) {
-	// Create temp workspace
 	tmpDir, err := os.MkdirTemp("", "agent-test-*")
 	if err != nil {
 		t.Fatalf("Failed to create temp dir: %v", err)
@@ -1329,17 +1325,14 @@ func TestNewAgentLoop_StateInitialized(t *testing.T) {
 		},
 	}
 
-	// Create agent loop
 	msgBus := bus.NewMessageBus()
 	provider := &mockProvider{}
 	al := NewAgentLoop(cfg, msgBus, provider)
 
-	// Verify state manager is initialized
 	if al.state == nil {
 		t.Error("Expected state manager to be initialized")
 	}
 
-	// Verify the shared sessions database was created.
 	stateDir := filepath.Join(tmpDir, "sessions", "sessions.db")
 	if _, err := os.Stat(stateDir); os.IsNotExist(err) {
 		t.Error("Expected sessions database to exist")
@@ -1369,7 +1362,6 @@ func TestToolRegistry_ToolRegistration(t *testing.T) {
 	provider := &mockProvider{}
 	al := NewAgentLoop(cfg, msgBus, provider)
 
-	// Register a custom tool
 	customTool := &mockCustomTool{}
 	al.RegisterTool(customTool)
 
@@ -1379,7 +1371,6 @@ func TestToolRegistry_ToolRegistration(t *testing.T) {
 	toolsInfo := info["tools"].(map[string]any)
 	toolsList := toolsInfo["names"].([]string)
 
-	// Check that our custom tool name is in the list
 	found := slices.Contains(toolsList, "mock_custom")
 	if !found {
 		t.Error("Expected custom tool to be registered")
@@ -1440,7 +1431,6 @@ func TestToolRegistry_GetDefinitions(t *testing.T) {
 	provider := &mockProvider{}
 	al := NewAgentLoop(cfg, msgBus, provider)
 
-	// Register a test tool and verify it shows up in startup info
 	testTool := &mockCustomTool{}
 	al.RegisterTool(testTool)
 
@@ -1448,7 +1438,6 @@ func TestToolRegistry_GetDefinitions(t *testing.T) {
 	toolsInfo := info["tools"].(map[string]any)
 	toolsList := toolsInfo["names"].([]string)
 
-	// Check that our custom tool name is in the list
 	found := slices.Contains(toolsList, "mock_custom")
 	if !found {
 		t.Error("Expected custom tool to be registered")
@@ -1956,7 +1945,6 @@ func TestAgentLoop_GetStartupInfo(t *testing.T) {
 
 	info := al.GetStartupInfo()
 
-	// Verify tools info exists
 	toolsInfo, ok := info["tools"]
 	if !ok {
 		t.Fatal("Expected 'tools' key in startup info")

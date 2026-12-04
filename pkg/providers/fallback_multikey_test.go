@@ -59,7 +59,6 @@ func TestMultiKeyFailover(t *testing.T) {
 		t.Errorf("expected 2 calls (1 fail + 1 success), got %d", callCount)
 	}
 
-	// Verify first attempt was recorded
 	if len(result.Attempts) != 1 {
 		t.Errorf("expected 1 failed attempt recorded, got %d", len(result.Attempts))
 	}
@@ -163,7 +162,6 @@ func TestMultiKeyFailoverCooldown(t *testing.T) {
 		t.Errorf("expected second model to be called, got: %v", calledProviders)
 	}
 
-	// Verify first attempt was recorded as skipped
 	if len(result.Attempts) != 1 {
 		t.Fatalf("expected 1 attempt (skipped), got %d", len(result.Attempts))
 	}
@@ -314,7 +312,6 @@ func TestMultiKeyWithModelFallback(t *testing.T) {
 		t.Errorf("expected third call to minimax/minimax, got: %s", calledModels[2])
 	}
 
-	// Verify 2 failed attempts recorded
 	if len(result.Attempts) != 2 {
 		t.Errorf("expected 2 failed attempts, got %d", len(result.Attempts))
 	}
@@ -351,7 +348,6 @@ func TestMultiKeyFailoverMixedErrors(t *testing.T) {
 			// Second: timeout (retriable)
 			return nil, errors.New("context deadline exceeded")
 		case 3:
-			// Third: success
 			return &LLMResponse{Content: "success from key3"}, nil
 		default:
 			return nil, errors.New("unexpected call")
@@ -367,7 +363,6 @@ func TestMultiKeyFailoverMixedErrors(t *testing.T) {
 		t.Errorf("expected 3 calls, got %d", callCount)
 	}
 
-	// Verify both failed attempts were recorded
 	if len(result.Attempts) != 2 {
 		t.Errorf("expected 2 failed attempts, got %d", len(result.Attempts))
 	}

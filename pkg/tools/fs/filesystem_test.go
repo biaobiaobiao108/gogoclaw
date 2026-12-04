@@ -562,7 +562,6 @@ func TestFilesystemTool_EmptyWorkspace_AccessDenied(t *testing.T) {
 		result.ForLLM,
 	)
 
-	// Verify it failed for the right reason
 	assert.Contains(
 		t,
 		result.ForLLM,
@@ -660,7 +659,6 @@ func TestRootRW_Read_Directory(t *testing.T) {
 	assert.NoError(t, err)
 	defer root.Close()
 
-	// Create a subdirectory
 	err = root.Mkdir("subdir", 0o755)
 	assert.NoError(t, err)
 
@@ -708,7 +706,6 @@ func TestHostRW_Write(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, testData, content)
 
-	// Verify it overwrites correctly
 	newData := []byte("new atomic content")
 	err = (&hostFs{}).WriteFile(testFile, newData)
 	assert.NoError(t, err)
@@ -741,7 +738,6 @@ func TestRootRW_Write(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, testData, content)
 
-	// Verify it overwrites correctly
 	newData := []byte("new root atomic content")
 	err = erw.WriteFile(relPath, newData)
 	assert.NoError(t, err)
@@ -890,7 +886,7 @@ func TestReadFileTool_ChunkedReading(t *testing.T) {
 	tool := NewReadFileTool(tmpDir, false, MaxReadFileSize)
 	ctx := context.Background()
 
-	// --- Step 1: Read the first chunk (10 bytes) ---
+	// Step 1: Read the first chunk (10 bytes)
 	args1 := map[string]any{
 		"path":   testFile,
 		"offset": 0,

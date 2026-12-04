@@ -460,7 +460,7 @@ func TestFallback_LocalRateLimitSkipsToHealthyFallback(t *testing.T) {
 	)
 }
 
-// --- Image Fallback Tests ---
+// Image Fallback Tests
 
 func TestImageFallback_Success(t *testing.T) {
 	ct := NewCooldownTracker()
@@ -644,7 +644,7 @@ func TestFallbackCandidateStableKeyIncludesConfigIdentity(t *testing.T) {
 	}
 }
 
-// --- ResolveCandidates Tests ---
+// ResolveCandidates Tests
 
 func TestResolveCandidates_Simple(t *testing.T) {
 	cfg := ModelConfig{

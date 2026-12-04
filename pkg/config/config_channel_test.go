@@ -13,7 +13,7 @@ import (
 	"github.com/biaobiaobiao108/gogoclaw/pkg/credential"
 )
 
-// ─── Test extend structs (simplified, settings + secure in one struct) ───
+// Test extend structs (simplified, settings + secure in one struct)
 
 type testTelegramConfig struct {
 	BaseURL       string          `json:"base_url"            yaml:"-"`
@@ -29,9 +29,7 @@ type testDiscordConfig struct {
 	ApiKeys     SecureStrings `json:"api_keys,omitzero" yaml:"api_keys,omitempty"`
 }
 
-// ═══════════════════════════════════════════════════
-//  RawNode JSON/YAML round-trip
-// ═══════════════════════════════════════════════════
+// RawNode JSON/YAML round-trip
 
 func TestRawNode_JSON_RoundTrip(t *testing.T) {
 	t.Run("unmarshal and decode", func(t *testing.T) {
@@ -96,9 +94,7 @@ func TestRawNode_YAML_RoundTrip(t *testing.T) {
 	})
 }
 
-// ═══════════════════════════════════════════════════
-//  JSON unmarshal: extend.json
-// ═══════════════════════════════════════════════════
+// JSON unmarshal: extend.json
 
 func TestChannel_JSON_Unmarshal(t *testing.T) {
 	jsonData := `{
@@ -123,7 +119,6 @@ func TestChannel_JSON_Unmarshal(t *testing.T) {
 	assert.Equal(t, "-100xxx", ch.ReasoningChannelID)
 	assert.False(t, ch.SettingsIsEmpty())
 
-	// Decode into combined struct
 	var cfg testTelegramConfig
 	require.NoError(t, ch.Decode(&cfg))
 	assert.Equal(t, "https://custom-api.example.com", cfg.BaseURL)
@@ -273,9 +268,7 @@ func TestInitChannelList_RejectsNegativeStreamingDeliveryValues(t *testing.T) {
 	}
 }
 
-// ═══════════════════════════════════════════════════
-//  JSON marshal: secure fields masked as [NOT_HERE]
-// ═══════════════════════════════════════════════════
+// JSON marshal: secure fields masked as [NOT_HERE]
 
 func TestChannel_JSON_Marshal_SecureMasked(t *testing.T) {
 	ch := Channel{
@@ -286,7 +279,6 @@ func TestChannel_JSON_Marshal_SecureMasked(t *testing.T) {
 			`{"base_url": "https://api.telegram.org", "proxy": "socks5://127.0.0.1:1080", "token": "123456:SECRET"}`,
 		),
 	}
-	// Decode to register secure field names
 	var cfg testTelegramConfig
 	require.NoError(t, ch.Decode(&cfg))
 
@@ -317,9 +309,7 @@ func TestChannel_JSON_Marshal_OmitsUnconfiguredStreaming(t *testing.T) {
 	assert.NotContains(t, string(data), `"streaming"`)
 }
 
-// ═══════════════════════════════════════════════════
-//  YAML unmarshal: security.yml — only secure data
-// ═══════════════════════════════════════════════════
+// YAML unmarshal: security.yml — only secure data
 
 func TestChannel_YAML_Unmarshal(t *testing.T) {
 	yamlData := `
@@ -337,9 +327,7 @@ settings:
 	assert.Equal(t, "", cfg.BaseURL)
 }
 
-// ═══════════════════════════════════════════════════
-//  YAML marshal: only secure fields
-// ═══════════════════════════════════════════════════
+// YAML marshal: only secure fields
 
 func TestChannel_YAML_Marshal_OnlySecureFields(t *testing.T) {
 	ch := Channel{
@@ -363,9 +351,7 @@ func TestChannel_YAML_Marshal_OnlySecureFields(t *testing.T) {
 	assert.NotContains(t, string(data), "proxy")
 }
 
-// ═══════════════════════════════════════════════════
-//  extractSecureFieldNames
-// ═══════════════════════════════════════════════════
+// extractSecureFieldNames
 
 func TestExtractSecureFieldNames(t *testing.T) {
 	t.Run("telegram extend", func(t *testing.T) {
@@ -393,9 +379,7 @@ func TestExtractSecureFieldNames(t *testing.T) {
 	})
 }
 
-// ═══════════════════════════════════════════════════
-//  mergeRawJSON
-// ═══════════════════════════════════════════════════
+// mergeRawJSON
 
 func TestMergeRawJSON(t *testing.T) {
 	t.Run("overlay overrides base", func(t *testing.T) {
@@ -429,9 +413,7 @@ func TestMergeRawJSON(t *testing.T) {
 	})
 }
 
-// ═══════════════════════════════════════════════════
-//  Full flow: extend.json + security.yml merge
-// ═══════════════════════════════════════════════════
+// Full flow: extend.json + security.yml merge
 
 func TestChannel_FullFlow_JSON_YAML_Merge(t *testing.T) {
 	// Step 1: Load from extend.json
@@ -456,13 +438,7 @@ func TestChannel_FullFlow_JSON_YAML_Merge(t *testing.T) {
 settings:
   token: "123456:REAL-TOKEN"
 `
-	//var yamlOverlay struct {
-	//	Settings RawNode `yaml:"settings"`
-	//}
 	require.NoError(t, yaml.Unmarshal([]byte(yamlData), &ch))
-
-	// Step 3: Merge
-	// require.NoError(t, ch.MergeSecure(yamlOverlay.Settings))
 
 	// Step 4: Decode merged result
 	var cfg testTelegramConfig
@@ -488,9 +464,7 @@ settings:
 	assert.NotContains(t, string(outYAML), "base_url")
 }
 
-// ═══════════════════════════════════════════════════
-//  Multiple channels in a list
-// ═══════════════════════════════════════════════════
+// Multiple channels in a list
 
 func TestChannel_MultipleChannels(t *testing.T) {
 	type ChannelsWrapper struct {
@@ -521,7 +495,6 @@ func TestChannel_MultipleChannels(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(jsonData), &wrapper))
 	require.Len(t, wrapper.Channels, 3)
 
-	// Decode each channel to register secure field names
 	for name, ch := range wrapper.Channels {
 		ch.SetName(name) // Set channel name
 		switch ch.Type {
@@ -551,7 +524,6 @@ channels:
 `
 	require.NoError(t, yaml.Unmarshal([]byte(yamlData), &wrapper))
 
-	// Verify first telegram
 	var tg1 testTelegramConfig
 	require.NoError(t, wrapper.Channels["tg1"].Decode(&tg1))
 	assert.Equal(t, "https://api.telegram.org", tg1.BaseURL)
@@ -564,7 +536,6 @@ channels:
 	assert.Equal(t, "socks5://proxy:1080", tg2.Proxy)
 	assert.Equal(t, "TOKEN_2", tg2.Token.String())
 
-	// Verify discord
 	var disc testDiscordConfig
 	require.NoError(t, wrapper.Channels["discord1"].Decode(&disc))
 	assert.True(t, disc.MentionOnly)
@@ -588,9 +559,7 @@ channels:
 	assert.NotContains(t, string(outYAML), "NOT_HERE")
 }
 
-// ═══════════════════════════════════════════════════
-//  Empty/missing settings
-// ═══════════════════════════════════════════════════
+// Empty/missing settings
 
 func TestChannel_EmptySettings(t *testing.T) {
 	// Flat format with only common fields: enabled and type are extracted to Channel,
@@ -631,9 +600,7 @@ func TestChannel_NestedEmptySettings(t *testing.T) {
 	assert.Equal(t, "", cfg.Token.String())
 }
 
-// ═══════════════════════════════════════════════════
-//  YAML merge with fewer channels than JSON
-// ═══════════════════════════════════════════════════
+// YAML merge with fewer channels than JSON
 
 func TestChannel_MultipleChannels_PartialYAMLMerge(t *testing.T) {
 	type ChannelsWrapper struct {
@@ -663,11 +630,6 @@ channels:
     settings:
       token: "DISCORD_TOKEN"
 `
-	//var yamlWrapper struct {
-	//	Channels map[string]struct {
-	//		Settings RawNode `yaml:"settings"`
-	//	} `yaml:"channels"`
-	//}
 	assert.True(t, wrapper.Channels["tg1"].Enabled)
 	assert.Equal(t, "telegram", wrapper.Channels["tg1"].Type)
 
@@ -678,13 +640,6 @@ channels:
 	assert.True(t, wrapper.Channels["tg1"].Enabled)
 
 	t.Logf("wrapper: %v", string(wrapper.Channels["tg1"].Settings))
-	//// Merge by name; missing keys are simply absent from the YAML map (no-op)
-	//for name, ch := range wrapper.Channels {
-	//	if overlay, ok := yamlWrapper.Channels[name]; ok {
-	//		require.NoError(t, ch.MergeSecure(overlay.Settings))
-	//	}
-	//}
-
 	// tg1: merged from YAML
 	var tg1 TelegramSettings
 	require.NoError(t, wrapper.Channels["tg1"].Decode(&tg1))
@@ -703,9 +658,7 @@ channels:
 	assert.True(t, disc.MentionOnly)
 }
 
-// ═══════════════════════════════════════════════════
-//  YAML list: channels with secure data
-// ═══════════════════════════════════════════════════
+// YAML list: channels with secure data
 
 func TestChannel_YAML_ListWithSecure(t *testing.T) {
 	yamlData := `
@@ -739,9 +692,7 @@ channels:
 	assert.Equal(t, "DISCORD_TOKEN_FROM_YAML", disc.Token.String())
 }
 
-// ═══════════════════════════════════════════════════
-//  removeSecureFields / filterSecureFields unit tests
-// ═══════════════════════════════════════════════════
+// removeSecureFields / filterSecureFields unit tests
 
 func TestRemoveSecureFields(t *testing.T) {
 	t.Run("removes known secure fields", func(t *testing.T) {
@@ -791,9 +742,7 @@ func TestFilterSecureFields(t *testing.T) {
 	})
 }
 
-// ═══════════════════════════════════════════════════
-//  SecureStrings (ApiKeys) full flow
-// ═══════════════════════════════════════════════════
+// SecureStrings (ApiKeys) full flow
 
 func TestChannel_SecureStrings_ApiKeys(t *testing.T) {
 	// Step 1: Load from extend.json
@@ -900,9 +849,7 @@ func TestChannel_SecureStrings_ApiKeys_NoMerge(t *testing.T) {
 	assert.Nil(t, cfg.ApiKeys)
 }
 
-// ═══════════════════════════════════════════════════
-//  enc:// token: encrypt → store → merge → decrypt
-// ═══════════════════════════════════════════════════
+// enc:// token: encrypt → store → merge → decrypt
 
 func TestChannel_EncryptedToken(t *testing.T) {
 	mustSetupSSHKey(t)
@@ -934,7 +881,6 @@ func TestChannel_EncryptedToken(t *testing.T) {
 	var ch Channel
 	require.NoError(t, json.Unmarshal([]byte(jsonData), &ch))
 
-	// ── Scenario: security.yml stores enc:// token ──
 	yamlData := `
 settings:
   token: ` + encrypted + `
@@ -968,9 +914,7 @@ settings:
 	assert.NotContains(t, string(outYAML), "base_url")
 }
 
-// ═══════════════════════════════════════════════════
-//  enc:// token directly in extend.json (edge case)
-// ═══════════════════════════════════════════════════
+// enc:// token directly in extend.json (edge case)
 
 func TestChannel_EncryptedTokenInJSON(t *testing.T) {
 	mustSetupSSHKey(t)
@@ -1031,9 +975,7 @@ func TestChannel_EncryptedTokenInJSON(t *testing.T) {
 	assert.Equal(t, plainToken2, cfg2.Token.String())
 }
 
-// ═══════════════════════════════════════════════════
-//  enc:// token with missing passphrase → error
-// ═══════════════════════════════════════════════════
+// enc:// token with missing passphrase → error
 
 func TestChannel_EncryptedToken_NoPassphrase(t *testing.T) {
 	mustSetupSSHKey(t)
@@ -1065,7 +1007,7 @@ func TestChannel_EncryptedToken_NoPassphrase(t *testing.T) {
 	assert.Contains(t, err.Error(), "passphrase required")
 }
 
-// ─── helper ───
+// helper
 
 func mustParseRawNode(s string) RawNode {
 	return RawNode(s)

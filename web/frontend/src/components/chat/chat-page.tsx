@@ -683,7 +683,6 @@ export function ChatPage() {
             </div>
           )}
 
-          {/* Main chat stream container */}
           <div
             ref={scrollRef}
             onScroll={handleScroll}

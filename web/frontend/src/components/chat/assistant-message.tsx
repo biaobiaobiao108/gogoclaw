@@ -84,7 +84,6 @@ export const AssistantMessage = memo(function AssistantMessage({
     : t("chat.toolCallsLabel")
   return (
     <div className="group relative flex w-full flex-col gap-2 py-2">
-      {/* Main Content Area */}
       {(hasText || isCollapsedBlock || hasToolCalls) && (
         <div
           className={cn(
@@ -94,7 +93,6 @@ export const AssistantMessage = memo(function AssistantMessage({
               : "text-foreground leading-relaxed",
           )}
         >
-          {/* Thought or Tool calls collapsible trigger */}
           {isCollapsedBlock && (
             <button
               type="button"
@@ -124,7 +122,6 @@ export const AssistantMessage = memo(function AssistantMessage({
             </button>
           )}
 
-          {/* Tool Calls Content */}
           {isCollapsedBlock && isExpanded && isToolCalls && hasToolCalls && (
             <div className="border-border/60 bg-muted/20 mt-2.5 space-y-2.5 rounded-2xl border p-3.5">
               {toolCalls.map((toolCall, index) => {
@@ -163,14 +160,12 @@ export const AssistantMessage = memo(function AssistantMessage({
             </div>
           )}
 
-          {/* Thought Content */}
           {isCollapsedBlock && isExpanded && isThought && hasText && (
             <div className="border-border/60 bg-muted/20 text-muted-foreground mt-2.5 rounded-2xl border p-4 text-xs leading-relaxed whitespace-pre-wrap">
               {visibleContent}
             </div>
           )}
 
-          {/* Normal Assistant Markdown Text */}
           {!isCollapsedBlock && hasVisibleText && (
             <div className="prose dark:prose-invert max-w-none text-base leading-7 [overflow-wrap:anywhere] break-words">
               <StreamingMarkdown content={content} isStreaming={isStreaming} />
@@ -179,7 +174,6 @@ export const AssistantMessage = memo(function AssistantMessage({
         </div>
       )}
 
-      {/* Image Attachments */}
       {imageAttachments.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-2">
           {imageAttachments.map((attachment, index) => (
@@ -200,7 +194,6 @@ export const AssistantMessage = memo(function AssistantMessage({
         </div>
       )}
 
-      {/* File Attachments */}
       {fileAttachments.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-2">
           {fileAttachments.map((attachment, index) => (

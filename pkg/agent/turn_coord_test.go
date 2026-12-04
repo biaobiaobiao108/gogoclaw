@@ -18,9 +18,7 @@ import (
 	"github.com/biaobiaobiao108/gogoclaw/pkg/tools"
 )
 
-// =============================================================================
 // Mock Providers for turn_coord Tests
-// =============================================================================
 
 // simpleConvProvider returns a simple text response without tools
 type simpleConvProvider struct{}
@@ -369,9 +367,7 @@ func (p *failOnceLLMProvider) GetDefaultModel() string {
 	return "fail-once-model"
 }
 
-// =============================================================================
 // Test Helper Functions
-// =============================================================================
 
 func newTurnCoordTestLoop(t *testing.T, provider providers.LLMProvider) (*AgentLoop, *AgentInstance, func()) {
 	t.Helper()
@@ -455,9 +451,7 @@ func (s *saveFailingSessionStore) Save(_ string) error {
 	return s.err
 }
 
-// =============================================================================
 // Pipeline Method Tests: SetupTurn
-// =============================================================================
 
 func TestPipeline_SetupTurn_BasicInitialization(t *testing.T) {
 	al, agent, cleanup := newTurnCoordTestLoop(t, &simpleConvProvider{})
@@ -484,9 +478,7 @@ func TestPipeline_SetupTurn_BasicInitialization(t *testing.T) {
 	}
 }
 
-// =============================================================================
 // Pipeline Method Tests: CallLLM
-// =============================================================================
 
 func TestPipeline_CallLLM_SimpleResponse(t *testing.T) {
 	al, agent, cleanup := newTurnCoordTestLoop(t, &simpleConvProvider{})
@@ -1057,9 +1049,7 @@ func (p *countingErrorProvider) GetDefaultModel() string {
 	return "counting-error-model"
 }
 
-// =============================================================================
 // Pipeline Method Tests: ExecuteTools
-// =============================================================================
 
 func TestPipeline_ExecuteTools_NoTools(t *testing.T) {
 	// Provider returns no tool calls, so ExecuteTools should not be called
@@ -1091,9 +1081,7 @@ func TestPipeline_ExecuteTools_NoTools(t *testing.T) {
 	// No tools to execute, Finalize should be called directly
 }
 
-// =============================================================================
 // runTurn Integration Tests
-// =============================================================================
 
 func TestRunTurn_SimpleConversation(t *testing.T) {
 	provider := &simpleConvProvider{}
@@ -1328,7 +1316,6 @@ func TestRunTurn_HardAbort(t *testing.T) {
 	// Request hard abort
 	ts.requestHardAbort()
 
-	// Wait for runTurn to complete
 	select {
 	case <-done:
 	case <-time.After(3 * time.Second):
@@ -1431,9 +1418,7 @@ func TestRunTurn_GracefulInterrupt(t *testing.T) {
 	}
 }
 
-// =============================================================================
 // turnState Tests
-// =============================================================================
 
 func TestTurnState_GracefulInterruptRequested(t *testing.T) {
 	ts := &turnState{

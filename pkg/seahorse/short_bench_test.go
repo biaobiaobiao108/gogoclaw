@@ -24,7 +24,7 @@ func newBenchStore(b *testing.B) (*Store, func()) {
 	return &Store{db: db}, func() { db.Close() }
 }
 
-// --- Ingest benchmarks ---
+// Ingest benchmarks
 
 func BenchmarkIngest_SingleMessage(b *testing.B) {
 	s, cleanup := newBenchStore(b)
@@ -63,7 +63,7 @@ func BenchmarkIngest_BatchMessages(b *testing.B) {
 	}
 }
 
-// --- Assemble benchmarks ---
+// Assemble benchmarks
 
 func BenchmarkAssemble_MessagesOnly(b *testing.B) {
 	s, cleanup := newBenchStore(b)
@@ -72,7 +72,6 @@ func BenchmarkAssemble_MessagesOnly(b *testing.B) {
 	conv, _ := s.GetOrCreateConversation(ctx, "bench:assemble-msgs")
 	convID := conv.ConversationID
 
-	// Add 100 messages
 	for i := 0; i < 100; i++ {
 		m, _ := s.AddMessage(ctx, convID, "user",
 			fmt.Sprintf("Message content %d with some text", i), 10)
@@ -100,7 +99,6 @@ func BenchmarkAssemble_WithSummaries(b *testing.B) {
 
 	now := time.Now().UTC()
 
-	// Add 10 leaf summaries
 	for i := 0; i < 10; i++ {
 		sum, _ := s.CreateSummary(ctx, CreateSummaryInput{
 			ConversationID: convID,
@@ -114,7 +112,6 @@ func BenchmarkAssemble_WithSummaries(b *testing.B) {
 		s.AppendContextSummary(ctx, convID, sum.SummaryID)
 	}
 
-	// Add 20 fresh messages
 	for i := 0; i < 20; i++ {
 		m, _ := s.AddMessage(ctx, convID, "user", fmt.Sprintf("Fresh message %d", i), 10)
 		s.AppendContextMessage(ctx, convID, m.ID)
@@ -141,7 +138,6 @@ func BenchmarkAssemble_BudgetEviction(b *testing.B) {
 
 	now := time.Now().UTC()
 
-	// Add 50 leaf summaries (more than budget can hold)
 	for i := 0; i < 50; i++ {
 		sum, _ := s.CreateSummary(ctx, CreateSummaryInput{
 			ConversationID: convID,
@@ -155,7 +151,6 @@ func BenchmarkAssemble_BudgetEviction(b *testing.B) {
 		s.AppendContextSummary(ctx, convID, sum.SummaryID)
 	}
 
-	// Add fresh tail
 	for i := 0; i < FreshTailCount; i++ {
 		m, _ := s.AddMessage(ctx, convID, "user", "fresh", 10)
 		s.AppendContextMessage(ctx, convID, m.ID)
@@ -173,7 +168,7 @@ func BenchmarkAssemble_BudgetEviction(b *testing.B) {
 	}
 }
 
-// --- Search (FTS5) benchmarks ---
+// Search (FTS5) benchmarks
 
 // benchSeedSummaries adds n summaries to a conversation for search benchmarks.
 func benchSeedSummaries(b *testing.B, s *Store, convID int64, n int, contentTpl string) {
@@ -247,7 +242,6 @@ func BenchmarkSearchMessages_FTS5(b *testing.B) {
 	conv, _ := s.GetOrCreateConversation(ctx, "bench:search-msg-fts")
 	convID := conv.ConversationID
 
-	// Add 500 messages
 	for i := 0; i < 500; i++ {
 		m, _ := s.AddMessage(ctx, convID, "user",
 			fmt.Sprintf("User message about API and database integration %d", i), 20)
@@ -267,7 +261,7 @@ func BenchmarkSearchMessages_FTS5(b *testing.B) {
 	}
 }
 
-// --- Bootstrap benchmarks ---
+// Bootstrap benchmarks
 
 func BenchmarkBootstrap_Empty(b *testing.B) {
 	s, cleanup := newBenchStore(b)
@@ -287,7 +281,6 @@ func BenchmarkBootstrap_100Messages(b *testing.B) {
 	defer cleanup()
 	ctx := context.Background()
 
-	// Prepare 100 messages
 	msgs := make([]Message, 100)
 	for i := 0; i < 100; i++ {
 		msgs[i] = Message{

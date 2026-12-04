@@ -11,9 +11,7 @@ func init() {
 	Init(true)
 }
 
-// ---------------------------------------------------------------------------
 // showErrHint
-// ---------------------------------------------------------------------------
 
 func TestShowErrHint(t *testing.T) {
 	cases := []struct {
@@ -49,9 +47,7 @@ func TestShowErrHint(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------------------
 // styleUsageTokens
-// ---------------------------------------------------------------------------
 
 func TestStyleUsageTokensContainsTokens(t *testing.T) {
 	cases := []struct {
@@ -102,9 +98,7 @@ func findSubstring(s, sub string) bool {
 	return false
 }
 
-// ---------------------------------------------------------------------------
 // collectFlagRows
-// ---------------------------------------------------------------------------
 
 func TestCollectFlagRows_Empty(t *testing.T) {
 	fs := flag.NewFlagSet("test", flag.ContinueOnError)

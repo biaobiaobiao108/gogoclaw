@@ -97,11 +97,6 @@ func (tr *ToolResult) ContentForLLM() string {
 }
 
 // NewToolResult creates a basic ToolResult with content for the LLM.
-// Use this when you need a simple result with default behavior.
-//
-// Example:
-//
-//	result := NewToolResult("File updated successfully")
 func NewToolResult(forLLM string) *ToolResult {
 	return &ToolResult{
 		ForLLM: forLLM,
@@ -110,15 +105,6 @@ func NewToolResult(forLLM string) *ToolResult {
 
 // SilentResult creates a ToolResult that is silent (no user message).
 // The content is only sent to the LLM for context.
-//
-// Use this for operations that should not spam the user, such as:
-// - File reads/writes
-// - Status updates
-// - Background operations
-//
-// Example:
-//
-//	result := SilentResult("Config file saved")
 func SilentResult(forLLM string) *ToolResult {
 	return &ToolResult{
 		ForLLM:  forLLM,
@@ -130,15 +116,6 @@ func SilentResult(forLLM string) *ToolResult {
 
 // AsyncResult creates a ToolResult for async operations.
 // The task will run in the background and complete later.
-//
-// Use this for long-running operations like:
-// - Subagent spawns
-// - Background processing
-// - External API calls with callbacks
-//
-// Example:
-//
-//	result := AsyncResult("Subagent spawned, will report back")
 func AsyncResult(forLLM string) *ToolResult {
 	return &ToolResult{
 		ForLLM:  forLLM,
@@ -150,10 +127,6 @@ func AsyncResult(forLLM string) *ToolResult {
 
 // ErrorResult creates a ToolResult representing an error.
 // Sets IsError=true and includes the error message.
-//
-// Example:
-//
-//	result := ErrorResult("Failed to connect to database: connection refused")
 func ErrorResult(message string) *ToolResult {
 	return &ToolResult{
 		ForLLM:  message,
@@ -165,15 +138,6 @@ func ErrorResult(message string) *ToolResult {
 
 // UserResult creates a ToolResult with content for both LLM and user.
 // Both ForLLM and ForUser are set to the same content.
-//
-// Use this when the user needs to see the result directly:
-// - Command execution output
-// - Fetched web content
-// - Query results
-//
-// Example:
-//
-//	result := UserResult("Total files found: 42")
 func UserResult(content string) *ToolResult {
 	return &ToolResult{
 		ForLLM:  content,
@@ -186,10 +150,6 @@ func UserResult(content string) *ToolResult {
 
 // MediaResult creates a ToolResult with media refs for the user.
 // The agent will publish these refs as OutboundMediaMessage.
-//
-// Example:
-//
-//	result := MediaResult("Image generated successfully", []string{"media://abc123"})
 func MediaResult(forLLM string, mediaRefs []string) *ToolResult {
 	return &ToolResult{
 		ForLLM: forLLM,
@@ -210,10 +170,6 @@ func (tr *ToolResult) MarshalJSON() ([]byte, error) {
 
 // WithError sets the Err field and returns the result for chaining.
 // This preserves the error for logging while keeping it out of JSON.
-//
-// Example:
-//
-//	result := ErrorResult("Operation failed").WithError(err)
 func (tr *ToolResult) WithError(err error) *ToolResult {
 	tr.Err = err
 	return tr

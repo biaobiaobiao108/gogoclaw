@@ -245,7 +245,6 @@ func TestToolResultJSONStructure(t *testing.T) {
 		t.Fatalf("Failed to parse JSON: %v", err)
 	}
 
-	// Check expected keys exist
 	if _, ok := parsed["for_llm"]; !ok {
 		t.Error("Expected 'for_llm' key in JSON")
 	}
@@ -267,7 +266,6 @@ func TestToolResultJSONStructure(t *testing.T) {
 		t.Error("Expected 'err' key to be excluded from JSON")
 	}
 
-	// Verify values
 	if parsed["for_llm"] != "test content" {
 		t.Errorf("Expected for_llm 'test content', got %v", parsed["for_llm"])
 	}

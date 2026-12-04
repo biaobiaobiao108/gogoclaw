@@ -97,7 +97,6 @@ func TestDynamicServeMuxUnhandle(t *testing.T) {
 		t.Fatalf("before unhandle: expected 200, got %d", rec.Code)
 	}
 
-	// Remove and verify 404
 	dm.Unhandle("/test")
 	rec = httptest.NewRecorder()
 	dm.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/test", nil))

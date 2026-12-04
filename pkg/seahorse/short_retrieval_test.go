@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// --- Retrieval Tests ---
+// Retrieval Tests
 
 func newTestRetrieval(t *testing.T) (*RetrievalEngine, *Store, int64) {
 	t.Helper()
@@ -154,10 +154,8 @@ func TestRetrievalGrepAllConversations(t *testing.T) {
 	r, s, _ := newTestRetrieval(t)
 	ctx := context.Background()
 
-	// Create another conversation
 	conv2, _ := s.GetOrCreateConversation(ctx, "test:retrieval2")
 
-	// Add messages to both
 	s.AddMessage(ctx, conv2.ConversationID, "user", "unique keyword xyz", 5)
 
 	// Search all conversations
@@ -173,7 +171,7 @@ func TestRetrievalGrepAllConversations(t *testing.T) {
 	}
 }
 
-// --- Last Duration Parsing Tests ---
+// Last Duration Parsing Tests
 
 func TestParseLastDuration(t *testing.T) {
 	tests := []struct {
@@ -211,7 +209,7 @@ func TestParseLastDuration(t *testing.T) {
 	}
 }
 
-// --- Role Filter Tests ---
+// Role Filter Tests
 
 func TestRetrievalGrepRoleFilter(t *testing.T) {
 	r, s, convID := newTestRetrieval(t)
@@ -260,7 +258,7 @@ func TestRetrievalGrepRoleFilter(t *testing.T) {
 	}
 }
 
-// --- Last Parameter Tests ---
+// Last Parameter Tests
 
 func TestRetrievalGrepWithLast(t *testing.T) {
 	r, s, convID := newTestRetrieval(t)
@@ -290,7 +288,6 @@ func TestRetrievalGrepRoleFilterWithSummaries(t *testing.T) {
 	r, s, convID := newTestRetrieval(t)
 	ctx := context.Background()
 
-	// Create a summary (no role column)
 	s.CreateSummary(ctx, CreateSummaryInput{
 		ConversationID: convID,
 		Kind:           SummaryKindLeaf,
@@ -331,7 +328,6 @@ func TestRetrievalGrepTotalCounts(t *testing.T) {
 	r, s, convID := newTestRetrieval(t)
 	ctx := context.Background()
 
-	// Create 3 summaries
 	for i := 0; i < 3; i++ {
 		s.CreateSummary(ctx, CreateSummaryInput{
 			ConversationID: convID,
@@ -342,7 +338,6 @@ func TestRetrievalGrepTotalCounts(t *testing.T) {
 		})
 	}
 
-	// Add 5 messages
 	for i := 0; i < 5; i++ {
 		s.AddMessage(ctx, convID, "user", fmt.Sprintf("message about testing %d", i), 5)
 	}

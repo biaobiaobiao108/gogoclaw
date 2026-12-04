@@ -569,7 +569,7 @@ func (al *AgentLoop) InterruptHard() error {
 	return nil
 }
 
-// ====================== SubTurn Result Polling ======================
+// SubTurn Result Polling
 
 // dequeuePendingSubTurnResults drains async completions for a session.
 // It is retained for tools and tests that inspect pending background work;
@@ -597,7 +597,7 @@ func (al *AgentLoop) dequeuePendingSubTurnResults(sessionKey string) []*tools.To
 	return results
 }
 
-// ====================== Hard Abort ======================
+// Hard Abort
 
 // HardAbort immediately cancels the running agent loop for the given session,
 // cascading the cancellation to all child SubTurns. This is a destructive operation
@@ -642,7 +642,7 @@ func (al *AgentLoop) HardAbort(sessionKey string) error {
 	return nil
 }
 
-// ====================== Follow-Up Injection ======================
+// Follow-Up Injection
 
 // InjectFollowUp enqueues a message to be automatically processed after the current
 // turn completes. Unlike Steer(), which interrupts the current execution, InjectFollowUp
@@ -688,7 +688,7 @@ func (al *AgentLoop) enqueueFollowUp(scope string, msg providers.Message) error 
 	return nil
 }
 
-// ====================== API Aliases for Design Document Compatibility ======================
+// API Aliases for Design Document Compatibility
 
 // InjectSteering is an alias for Steer() to match the design document naming.
 // It injects a steering message into the currently running agent loop.

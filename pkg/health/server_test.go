@@ -90,7 +90,6 @@ func TestReadyHandler_FailedCheck(t *testing.T) {
 	s := newTestServer()
 	s.SetReady(true)
 
-	// Register a failing check
 	s.RegisterCheck("database", func() (bool, string) {
 		return false, "connection refused"
 	})
@@ -325,7 +324,6 @@ func TestStartContext_Cancellation(t *testing.T) {
 		errCh <- s.StartContext(ctx)
 	}()
 
-	// Give server time to start
 	time.Sleep(50 * time.Millisecond)
 
 	// Cancel context should trigger shutdown

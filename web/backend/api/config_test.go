@@ -1319,7 +1319,6 @@ func TestApplyConfigSecretsFromMap_TelegramToken(t *testing.T) {
 func TestApplyConfigSecretsFromMap_MultipleChannels(t *testing.T) {
 	cfg := config.DefaultConfig()
 
-	// Setup telegram
 	bc := cfg.Channels["telegram"]
 	bc.Enabled = true
 	decoded, err := bc.GetDecoded()
@@ -1329,7 +1328,6 @@ func TestApplyConfigSecretsFromMap_MultipleChannels(t *testing.T) {
 	tgCfg := decoded.(*config.TelegramSettings)
 	tgCfg.Token = *config.NewSecureString("old-telegram-token")
 
-	// Setup discord
 	bc = cfg.Channels["discord"]
 	bc.Enabled = true
 	decoded, err = bc.GetDecoded()

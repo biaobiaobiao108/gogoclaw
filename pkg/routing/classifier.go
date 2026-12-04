@@ -11,28 +11,9 @@ type Classifier interface {
 	Score(f Features) float64
 }
 
-// RuleClassifier is the v1 implementation.
-// It uses a weighted sum of structural signals with no external dependencies,
-// no API calls, and sub-microsecond latency. The raw sum is capped at 1.0 so
-// that the returned score always falls within the [0, 1] contract.
-//
-// Individual weights (multiple signals can fire simultaneously):
-//
-//	token > 200 (≈600 chars): 0.35  — very long prompts are almost always complex
-//	token 50-200:             0.15  — medium length; may or may not be complex
-//	code block present:       0.40  — coding tasks need the heavy model
-//	tool calls > 3 (recent):  0.25  — dense tool usage signals an agentic workflow
-//	tool calls 1-3 (recent):  0.10  — some tool activity
-//	conversation depth > 10:  0.10  — long sessions carry implicit complexity
-//	attachments present:      1.00  — hard gate; multi-modal always needs heavy model
-//
-// Default threshold is 0.35, so:
-//   - Pure greetings / trivial Q&A:                 0.00 → light  ✓
-//   - Medium prose message (50–200 tokens):          0.15 → light  ✓
-//   - Message with code block:                       0.40 → heavy  ✓
-//   - Long message (>200 tokens):                    0.35 → heavy  ✓
-//   - Active tool session + medium message:          0.25 → light  (acceptable)
-//   - Any message with an image/audio attachment:    1.00 → heavy  ✓
+// RuleClassifier scores structural signals without external calls. The score
+// is capped at 1.0. With the default 0.35 threshold, code blocks, long prompts,
+// and attachments route to the heavy model; tool activity alone usually does not.
 type RuleClassifier struct{}
 
 // Score computes the complexity score for the given feature set.

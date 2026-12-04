@@ -440,12 +440,12 @@ type GroupTriggerConfig struct {
 	Prefixes    []string `json:"prefixes,omitempty"`
 }
 
-// TypingConfig controls typing indicator behavior (Phase 10).
+// TypingConfig controls typing indicator behavior.
 type TypingConfig struct {
 	Enabled bool `json:"enabled,omitempty"`
 }
 
-// PlaceholderConfig controls placeholder message behavior (Phase 10).
+// PlaceholderConfig controls placeholder message behavior.
 type PlaceholderConfig struct {
 	Enabled bool                `json:"enabled"`
 	Text    FlexibleStringSlice `json:"text,omitempty"`

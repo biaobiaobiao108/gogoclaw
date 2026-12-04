@@ -46,7 +46,7 @@ func PrintMCPShow(w io.Writer, server MCPShowServer, tools []MCPShowTool, disabl
 	printMCPShowFancy(w, server, tools, disabled)
 }
 
-// ── plain (narrow / non-TTY) ────────────────────────────────────────────────
+// Plain output (narrow / non-TTY)
 
 func printMCPShowPlain(w io.Writer, server MCPShowServer, tools []MCPShowTool, disabled bool) {
 	fmt.Fprintf(w, "Server: %s\n", server.Name)
@@ -107,7 +107,7 @@ func printMCPShowPlain(w io.Writer, server MCPShowServer, tools []MCPShowTool, d
 	}
 }
 
-// ── fancy (wide TTY) ────────────────────────────────────────────────────────
+// Fancy output (wide TTY)
 
 var (
 	mcpToolNameStyle = func() lipgloss.Style {
@@ -136,7 +136,7 @@ func printMCPShowFancy(w io.Writer, server MCPShowServer, tools []MCPShowTool, d
 
 	var b strings.Builder
 
-	// ── server header ──
+	// Server header
 	b.WriteString(titleBarStyle().Render("⬡  " + server.Name))
 	b.WriteString("\n\n")
 
@@ -178,7 +178,7 @@ func printMCPShowFancy(w io.Writer, server MCPShowServer, tools []MCPShowTool, d
 		return
 	}
 
-	// ── tools section ──
+	// Tools section
 	b.WriteString("\n")
 	b.WriteString(kvKeyStyle().Render(fmt.Sprintf("Tools (%d)", len(tools))))
 	b.WriteString("\n")
@@ -237,7 +237,7 @@ func printMCPShowFancy(w io.Writer, server MCPShowServer, tools []MCPShowTool, d
 	fmt.Fprintln(w, box.Render(b.String()))
 }
 
-// ── mcp list ────────────────────────────────────────────────────────────────
+// MCP list output
 
 // MCPListRow is one row in the mcp list output.
 type MCPListRow struct {
@@ -352,7 +352,7 @@ func mcpListStatusStyle(status string) lipgloss.Style {
 	}
 }
 
-// ── helpers ─────────────────────────────────────────────────────────────────
+// MCP list helpers
 
 func boolWord(v bool) string {
 	if v {

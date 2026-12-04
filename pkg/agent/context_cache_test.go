@@ -232,7 +232,6 @@ func TestMtimeAutoInvalidation(t *testing.T) {
 			future := time.Now().Add(2 * time.Second)
 			os.Chtimes(fullPath, future, future)
 
-			// Verify sourceFilesChangedLocked detects the mtime change
 			cb.systemPromptMutex.RLock()
 			changed := cb.sourceFilesChangedLocked()
 			cb.systemPromptMutex.RUnlock()
@@ -293,7 +292,6 @@ func TestExplicitInvalidateCache(t *testing.T) {
 		t.Error("prompt should be identical after invalidate+rebuild when files unchanged")
 	}
 
-	// Verify cachedAt was reset
 	cb.InvalidateCache()
 	cb.systemPromptMutex.RLock()
 	if !cb.cachedAt.IsZero() {
@@ -427,7 +425,6 @@ Updated content.`
 	future := time.Now().Add(2 * time.Second)
 	os.Chtimes(skillPath, future, future)
 
-	// Verify that sourceFilesChangedLocked detects the content change
 	cb.systemPromptMutex.RLock()
 	changed := cb.sourceFilesChangedLocked()
 	cb.systemPromptMutex.RUnlock()

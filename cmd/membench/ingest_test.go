@@ -27,7 +27,6 @@ func TestIngestSeahorseIdempotent(t *testing.T) {
 		},
 	}
 
-	// First ingestion
 	result1, err := IngestSeahorse(ctx, samples, dbPath)
 	if err != nil {
 		t.Fatalf("first ingest failed: %v", err)

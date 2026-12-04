@@ -17,7 +17,6 @@ func TestToChannelHashes(t *testing.T) {
 	assert.Equal(t, 0, len(results))
 	logger.Debugf("results: %v", results)
 
-	// Add discord channel via map
 	cfg2 := config.DefaultConfig()
 	cfg2.Channels["discord"] = &config.Channel{
 		Enabled:  true,
@@ -31,7 +30,6 @@ func TestToChannelHashes(t *testing.T) {
 	assert.EqualValues(t, []string{"discord"}, added)
 	assert.EqualValues(t, []string(nil), removed)
 
-	// Add telegram channel
 	cfg3 := config.DefaultConfig()
 	cfg3.Channels["telegram"] = &config.Channel{
 		Enabled:  true,

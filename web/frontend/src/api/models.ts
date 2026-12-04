@@ -1,8 +1,6 @@
 import { launcherFetch } from "@/api/http"
 import { refreshGatewayState } from "@/store/gateway"
 
-// API client for model list management.
-
 export interface ModelInfo {
   index: number
   model_name: string
@@ -12,7 +10,6 @@ export interface ModelInfo {
   api_key: string
   proxy?: string
   auth_method?: string
-  // Advanced fields
   connect_mode?: string
   workspace?: string
   rpm?: number
@@ -27,7 +24,6 @@ export interface ModelInfo {
   }
   extra_body?: Record<string, unknown>
   custom_headers?: Record<string, string>
-  // Meta
   enabled: boolean
   available: boolean
   status: "available" | "unconfigured" | "unreachable"
@@ -212,8 +208,6 @@ export async function fetchUpstreamModels(
     body: JSON.stringify(req),
   })
 }
-
-// --- Model Catalog API ---
 
 export interface CatalogModel {
   id: string

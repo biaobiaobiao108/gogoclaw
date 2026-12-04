@@ -1107,7 +1107,6 @@ func TestValidateSingletonChannels_AllowsMultiInstanceTypes(t *testing.T) {
 func TestDefaultConfig_WebTools(t *testing.T) {
 	cfg := DefaultConfig()
 
-	// Verify web tools defaults
 	if cfg.Tools.Web.Brave.MaxResults != 5 {
 		t.Error("Expected Brave MaxResults 5, got ", cfg.Tools.Web.Brave.MaxResults)
 	}
@@ -2509,7 +2508,6 @@ func TestSaveConfig_MixedKeys(t *testing.T) {
 		t.Error("file:// reference must be preserved unchanged")
 	}
 
-	// Now load and verify all three decrypt/resolve correctly.
 	cfg2, err := LoadConfig(cfgPath)
 	if err != nil {
 		t.Fatalf("LoadConfig after SaveConfig: %v", err)
@@ -3092,9 +3090,7 @@ func TestFilterSensitiveData_AllTokenTypes(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------------------
 // MakeBackup tests
-// ---------------------------------------------------------------------------
 
 // TestMakeBackup_WithDateSuffix verifies backup files include a date suffix.
 func TestMakeBackup_WithDateSuffix(t *testing.T) {
@@ -3117,7 +3113,6 @@ func TestMakeBackup_WithDateSuffix(t *testing.T) {
 	for _, e := range entries {
 		if matched, _ := filepath.Match("config.json.20*.bak", e.Name()); matched {
 			hasDatedBackup = true
-			// Verify backup content matches original
 			bakPath := filepath.Join(dir, e.Name())
 			data, err := os.ReadFile(bakPath)
 			if err != nil {
@@ -3273,7 +3268,6 @@ func testChannelsConfigWithTokens() ChannelsConfig {
 		{"weixin", WeixinSettings{Token: *NewSecureString("weixin-token")}},
 	}
 	for _, def := range defs {
-		// Create Channel directly with settings to preserve SecureString values
 		bc := &Channel{Type: def.name}
 		bc.Decode(def.cfg)
 		channels[def.name] = bc

@@ -9,7 +9,6 @@ import (
 )
 
 func TestAtomicSave(t *testing.T) {
-	// Create temp workspace
 	tmpDir, err := os.MkdirTemp("", "state-test-*")
 	if err != nil {
 		t.Fatalf("Failed to create temp dir: %v", err)
@@ -24,13 +23,11 @@ func TestAtomicSave(t *testing.T) {
 		t.Fatalf("SetLastChannel failed: %v", err)
 	}
 
-	// Verify the channel was saved
 	lastChannel := sm.GetLastChannel()
 	if lastChannel != "test-channel" {
 		t.Errorf("Expected channel 'test-channel', got '%s'", lastChannel)
 	}
 
-	// Verify timestamp was updated
 	if sm.GetTimestamp().IsZero() {
 		t.Error("Expected timestamp to be updated")
 	}
@@ -41,7 +38,6 @@ func TestAtomicSave(t *testing.T) {
 		t.Error("Expected state file to exist")
 	}
 
-	// Create a new manager to verify persistence
 	sm2 := NewManager(tmpDir)
 	if sm2.GetLastChannel() != "test-channel" {
 		t.Errorf("Expected persistent channel 'test-channel', got '%s'", sm2.GetLastChannel())
@@ -63,18 +59,15 @@ func TestSetLastChatID(t *testing.T) {
 		t.Fatalf("SetLastChatID failed: %v", err)
 	}
 
-	// Verify the chat ID was saved
 	lastChatID := sm.GetLastChatID()
 	if lastChatID != "test-chat-id" {
 		t.Errorf("Expected chat ID 'test-chat-id', got '%s'", lastChatID)
 	}
 
-	// Verify timestamp was updated
 	if sm.GetTimestamp().IsZero() {
 		t.Error("Expected timestamp to be updated")
 	}
 
-	// Create a new manager to verify persistence
 	sm2 := NewManager(tmpDir)
 	if sm2.GetLastChatID() != "test-chat-id" {
 		t.Errorf("Expected persistent chat ID 'test-chat-id', got '%s'", sm2.GetLastChatID())
@@ -100,12 +93,10 @@ func TestConcurrentAccess(t *testing.T) {
 		}(i)
 	}
 
-	// Wait for all goroutines to complete
 	for range 10 {
 		<-done
 	}
 
-	// Verify the final state is consistent
 	lastChannel := sm.GetLastChannel()
 	if lastChannel == "" {
 		t.Error("Expected non-empty channel after concurrent writes")
@@ -124,7 +115,6 @@ func TestNewManager_ExistingState(t *testing.T) {
 	}
 	defer os.RemoveAll(tmpDir)
 
-	// Create initial state
 	sm1 := NewManager(tmpDir)
 	sm1.SetLastChannel("existing-channel")
 	sm1.SetLastChatID("existing-chat-id")
@@ -132,7 +122,6 @@ func TestNewManager_ExistingState(t *testing.T) {
 	// Create new manager with same workspace
 	sm2 := NewManager(tmpDir)
 
-	// Verify state was loaded
 	if sm2.GetLastChannel() != "existing-channel" {
 		t.Errorf("Expected channel 'existing-channel', got '%s'", sm2.GetLastChannel())
 	}

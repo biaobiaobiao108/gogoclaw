@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// --- Test Helpers ---
+// Test Helpers
 
 // waitForCondensed blocks until the async condensed goroutine for convID finishes.
 // Returns false if timeout is reached.
@@ -25,7 +25,7 @@ func waitForCondensed(ce *CompactionEngine, convID int64, timeout time.Duration)
 	return false
 }
 
-// --- Compaction Tests ---
+// Compaction Tests
 
 func newTestCompactionEngine(t *testing.T) (*CompactionEngine, *Store, int64) {
 	t.Helper()
@@ -292,7 +292,6 @@ func TestCompactCondensedDoesNotOrphanSummaryWhenCandidatesRemovedConcurrently(t
 		time.Sleep(100 * time.Millisecond)
 	})
 
-	// Run compactCondensed in background
 	type compactResult struct {
 		summaryID *string
 		err       error
@@ -303,7 +302,6 @@ func TestCompactCondensedDoesNotOrphanSummaryWhenCandidatesRemovedConcurrently(t
 		resultCh <- compactResult{summaryID: sid, err: err}
 	}()
 
-	// Wait for CompleteFn to be called (candidates selected)
 	barrier1.Wait()
 
 	// Remove leaf summaries from context_items (simulating concurrent replacement)
@@ -323,10 +321,8 @@ func TestCompactCondensedDoesNotOrphanSummaryWhenCandidatesRemovedConcurrently(t
 	}
 	s.UpsertContextItems(ctx, convID, preserved)
 
-	// Let CompleteFn return
 	barrier2.Done()
 
-	// Get result
 	res := <-resultCh
 	if res.err != nil {
 		t.Fatalf("compactCondensed: %v", res.err)
@@ -337,7 +333,6 @@ func TestCompactCondensedDoesNotOrphanSummaryWhenCandidatesRemovedConcurrently(t
 	if res.summaryID != nil {
 		t.Errorf("compactCondensed returned summaryID=%s, want nil (orphan created)", *res.summaryID)
 
-		// Verify the orphan exists in DB
 		summary, _ := s.GetSummary(context.Background(), *res.summaryID)
 		if summary != nil && summary.Kind == SummaryKindCondensed {
 			// Check it's NOT in context_items (orphan)
@@ -360,7 +355,6 @@ func TestCompactUntilUnder(t *testing.T) {
 	ce, s, convID := newTestCompactionEngine(t)
 	ctx := context.Background()
 
-	// Create many leaf summaries to ensure we can condense
 	for i := 0; i < 8; i++ {
 		now := time.Now().UTC()
 		summary, _ := s.CreateSummary(ctx, CreateSummaryInput{
@@ -462,7 +456,6 @@ func TestCompactCondensedUsesSelectOldestChunk(t *testing.T) {
 	msg, _ := s.AddMessage(ctx, convID, "user", "interrupting message", 5)
 	s.AppendContextMessage(ctx, convID, msg.ID)
 
-	// Run compactCondensed
 	result, err := ce.compactCondensed(ctx, convID)
 	if err != nil {
 		t.Fatalf("compactCondensed: %v", err)
@@ -492,7 +485,6 @@ func TestCompactCondensedUsesOrdinalAwareSelection(t *testing.T) {
 	ce, s, convID := newTestCompactionEngine(t)
 	ctx := context.Background()
 
-	// Create leaf summaries at depth 0 (total tokens >= CondensedTargetTokens)
 	for i := 0; i < 5; i++ {
 		summary, _ := s.CreateSummary(ctx, CreateSummaryInput{
 			ConversationID: convID,
@@ -504,7 +496,6 @@ func TestCompactCondensedUsesOrdinalAwareSelection(t *testing.T) {
 		s.AppendContextSummary(ctx, convID, summary.SummaryID)
 	}
 
-	// Add fresh tail
 	for i := 0; i < FreshTailCount+1; i++ {
 		m, _ := s.AddMessage(ctx, convID, "user", "fresh", 5)
 		s.AppendContextMessage(ctx, convID, m.ID)
@@ -578,7 +569,6 @@ func TestSelectOldestChunkAtDepthMinTokens(t *testing.T) {
 		s.AppendContextSummary(ctx, convID, summary.SummaryID)
 	}
 
-	// Add fresh tail to protect from compaction
 	for i := 0; i < FreshTailCount+1; i++ {
 		m, _ := s.AddMessage(ctx, convID, "user", fmt.Sprintf("tail %d", i), 10)
 		s.AppendContextMessage(ctx, convID, m.ID)
@@ -613,7 +603,6 @@ func TestSelectOldestChunkAtDepthPassesMinTokens(t *testing.T) {
 		s.AppendContextSummary(ctx, convID, summary.SummaryID)
 	}
 
-	// Add fresh tail
 	for i := 0; i < FreshTailCount+1; i++ {
 		m, _ := s.AddMessage(ctx, convID, "user", fmt.Sprintf("tail %d", i), 10)
 		s.AppendContextMessage(ctx, convID, m.ID)
@@ -830,7 +819,7 @@ func TestGenerateCondensedSummaryEscalation(t *testing.T) {
 	}
 }
 
-// --- Async Condensed Compaction (Phase 2) ---
+// Async Condensed Compaction (Phase 2)
 
 func TestCompactAsyncReturnsBeforeCondensed(t *testing.T) {
 	// Use a slow CompleteFn to verify Compact returns before condensed finishes
@@ -888,7 +877,6 @@ func TestCompactAsyncReturnsBeforeCondensed(t *testing.T) {
 		t.Errorf("Compact took %v, should return before async condensed finishes", elapsed)
 	}
 
-	// Wait for async to complete
 	time.Sleep(800 * time.Millisecond)
 
 	// Verify condensed summary was created by background goroutine
@@ -943,11 +931,9 @@ func TestCompactAsyncDedup(t *testing.T) {
 		s.AppendContextMessage(ctx, convID, m.ID)
 	}
 
-	// Call Compact twice rapidly
 	ce.Compact(ctx, convID, CompactInput{Force: true})
 	ce.Compact(ctx, convID, CompactInput{Force: true})
 
-	// Wait for async to finish
 	time.Sleep(600 * time.Millisecond)
 
 	// LLM should only be called once for condensed (dedup)

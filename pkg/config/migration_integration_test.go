@@ -66,7 +66,6 @@ func TestMigration_Integration_LegacyConfigWithoutWorkspace(t *testing.T) {
 		t.Fatalf("LoadConfig failed: %v", err)
 	}
 
-	// Verify version is updated
 	if cfg.Version != CurrentVersion {
 		t.Errorf("Version = %d, want %d", cfg.Version, CurrentVersion)
 	}
@@ -177,7 +176,6 @@ func TestMigration_Integration_LegacyConfigWithWorkspace(t *testing.T) {
 		t.Errorf("MaxTokens = %d, want %d", cfg.Agents.Defaults.MaxTokens, 16384)
 	}
 
-	// Verify other settings
 	if cfg.Gateway.Port != 8080 {
 		t.Errorf("Gateway.Port = %d, want %d", cfg.Gateway.Port, 8080)
 	}
@@ -245,7 +243,6 @@ func TestMigration_Integration_PreservesAllAgentsFields(t *testing.T) {
 		t.Fatalf("LoadConfig failed: %v", err)
 	}
 
-	// Verify ALL defaults fields are preserved
 	d := cfg.Agents.Defaults
 
 	if d.RestrictToWorkspace != false {
@@ -297,7 +294,6 @@ func TestMigration_Integration_PreservesAllAgentsFields(t *testing.T) {
 		t.Errorf("MaxMediaSize = %d, want %d", d.MaxMediaSize, 10485760)
 	}
 
-	// Verify agent list is preserved
 	if len(cfg.Agents.List) != 1 {
 		t.Fatalf("len(Agents.List) = %d, want 1", len(cfg.Agents.List))
 	}
@@ -417,7 +413,6 @@ func TestMigration_Integration_RoundTrip_SerializeAndLoad(t *testing.T) {
 		t.Fatalf("Failed to write legacy config: %v", err)
 	}
 
-	// First load - triggers migration and saves
 	cfg1, err := LoadConfig(configPath)
 	if err != nil {
 		t.Fatalf("First LoadConfig failed: %v", err)
@@ -429,7 +424,6 @@ func TestMigration_Integration_RoundTrip_SerializeAndLoad(t *testing.T) {
 		t.Fatalf("Failed to read migrated config: %v", err)
 	}
 
-	// Verify it has the current version
 	var versionCheck struct {
 		Version int `json:"version"`
 	}
@@ -446,7 +440,6 @@ func TestMigration_Integration_RoundTrip_SerializeAndLoad(t *testing.T) {
 		t.Fatalf("Second LoadConfig failed: %v", err)
 	}
 
-	// Verify configs are identical
 	if cfg2.Agents.Defaults.Provider != cfg1.Agents.Defaults.Provider {
 		t.Errorf("Provider changed from %q to %q", cfg1.Agents.Defaults.Provider, cfg2.Agents.Defaults.Provider)
 	}
@@ -720,179 +713,6 @@ web:
 	}
 }
 
-// ---------------------------------------------------------------------------
-// V1 → V2 migration tests
-// ---------------------------------------------------------------------------
-
-//// TestMigrateModelEnabled_APIKeysInferredEnabled verifies that models with API keys
-//// are marked as enabled during V1→V2 migration.
-//func TestMigrateModelEnabled_APIKeysInferredEnabled(t *testing.T) {
-//	v1 := &configV1{Config: Config{
-//		ModelList: []*ModelConfig{
-//			{ModelName: "gpt-4", Model: "openai/gpt-4", APIKeys: SimpleSecureStrings("sk-test")},
-//			{ModelName: "claude", Model: "anthropic/claude", APIKeys: SimpleSecureStrings("sk-ant")},
-//		},
-//	}}
-//	v1.migrateModelEnabled()
-//	for _, m := range v1.ModelList {
-//		if !m.Enabled {
-//			t.Errorf("model %q with API key should be enabled", m.ModelName)
-//		}
-//	}
-//}
-//
-//// TestMigrateModelEnabled_LocalModelInferredEnabled verifies that the reserved
-//// "local-model" entry is enabled even without API keys.
-//func TestMigrateModelEnabled_LocalModelInferredEnabled(t *testing.T) {
-//	v1 := &configV1{
-//		ModelList: []*ModelConfig{
-//			{ModelName: "local-model", Model: "vllm/custom-model", APIBase: "http://localhost:8000/v1"},
-//		},
-//	}
-//	v1.migrateModelEnabled()
-//	if !v1.ModelList[0].Enabled {
-//		t.Error("local-model should be enabled")
-//	}
-//}
-//
-//// TestMigrateModelEnabled_NoKeyStaysDisabled verifies that models without API keys
-//// and not named "local-model" remain disabled.
-//func TestMigrateModelEnabled_NoKeyStaysDisabled(t *testing.T) {
-//	v1 := &configV1{
-//		ModelList: []*ModelConfig{
-//			{ModelName: "gpt-4", Model: "openai/gpt-4"},
-//			{ModelName: "claude", Model: "anthropic/claude"},
-//		},
-//	}
-//	v1.migrateModelEnabled()
-//	for _, m := range v1.ModelList {
-//		if m.Enabled {
-//			t.Errorf("model %q without API key should stay disabled", m.ModelName)
-//		}
-//	}
-//}
-//
-//// TestMigrateModelEnabled_ExplicitEnabledPreserved verifies that a model with
-//// explicitly enabled=true is NOT overridden by the migration.
-//func TestMigrateModelEnabled_ExplicitEnabledPreserved(t *testing.T) {
-//	v1 := &configV1{Config: Config{
-//		ModelList: []*ModelConfig{
-//			{ModelName: "gpt-4", Model: "openai/gpt-4", APIKeys: SimpleSecureStrings("sk-test"), Enabled: true},
-//		},
-//	}}
-//	v1.migrateModelEnabled()
-//	if !v1.ModelList[0].Enabled {
-//		t.Error("explicitly enabled model should remain enabled")
-//	}
-//}
-//
-//// TestMigrateModelEnabled_ExplicitDisabledNotOverridden verifies that a model with
-//// explicitly enabled=false and API keys gets enabled during migration.
-//// Note: since Go's zero value for bool is false and JSON omitempty omits false,
-//// migration cannot distinguish "explicitly false" from "field absent". Both cases
-//// get the same inference treatment.
-//func TestMigrateModelEnabled_ExplicitDisabledNotOverridden(t *testing.T) {
-//	v1 := &configV1{Config: Config{
-//		ModelList: []*ModelConfig{
-//			{ModelName: "gpt-4", Model: "openai/gpt-4", APIKeys: SimpleSecureStrings("sk-test"), Enabled: false},
-//		},
-//	}}
-//	v1.migrateModelEnabled()
-//	// Even though Enabled was set to false, migration infers it as true because
-//	// the migration cannot distinguish from a missing field (both are zero value).
-//	if !v1.ModelList[0].Enabled {
-//		t.Error("model with API key should be enabled by migration inference")
-//	}
-//}
-//
-//// TestMigrateModelEnabled_Mixed verifies a mix of models.
-//func TestMigrateModelEnabled_Mixed(t *testing.T) {
-//	v1 := &configV1{Config: Config{
-//		ModelList: []*ModelConfig{
-//			{ModelName: "with-key", Model: "openai/gpt-4", APIKeys: SimpleSecureStrings("sk-test")},
-//			{ModelName: "no-key", Model: "openai/gpt-4"},
-//			{ModelName: "local-model", Model: "vllm/custom"},
-//			{
-//				ModelName: "disabled-explicit",
-//				Model:     "openai/gpt-4",
-//				APIKeys:   SimpleSecureStrings("sk-test"),
-//				Enabled:   false,
-//			},
-//		},
-//	}}
-//	v1.migrateModelEnabled()
-//
-//	assertEnabled := func(name string, want bool) {
-//		for _, m := range v1.ModelList {
-//			if m.ModelName == name {
-//				if m.Enabled != want {
-//					t.Errorf("model %q: Enabled=%v, want %v", name, m.Enabled, want)
-//				}
-//				return
-//			}
-//		}
-//		t.Errorf("model %q not found", name)
-//	}
-//
-//	assertEnabled("with-key", true)
-//	assertEnabled("no-key", false)
-//	assertEnabled("local-model", true)
-//	assertEnabled("disabled-explicit", true) // false is zero value, migration infers from API key
-//}
-//
-//// TestMigrateChannelConfigs_DiscordMentionOnly verifies Discord mention_only migration.
-//func TestMigrateChannelConfigs_DiscordMentionOnly(t *testing.T) {
-//	channels := ChannelsConfig{"discord": makeBaseChannelFromConfig(DiscordSettings{MentionOnly: true})}
-//	v1 := &configV1{Config: Config{Channels: channels}}
-//	v1.migrateChannelConfigs()
-//	bc := v1.Channels.Get("discord")
-//	if !bc.GroupTrigger.MentionOnly {
-//		t.Error("Discord GroupTrigger.MentionOnly should be set to true")
-//	}
-//}
-//
-//// TestMigrateChannelConfigs_DiscordAlreadyMigrated is a no-op test.
-//func TestMigrateChannelConfigs_DiscordAlreadyMigrated(t *testing.T) {
-//	channels := ChannelsConfig{"discord": makeBaseChannelFromConfig(map[string]any{
-//		"group_trigger": map[string]any{"mention_only": true},
-//	})}
-//	v1 := &configV1{Config: Config{Channels: channels}}
-//	v1.migrateChannelConfigs()
-//}
-//
-//// TestMigrateChannelConfigs_OneBotPrefix verifies OneBot prefix migration.
-//func TestMigrateChannelConfigs_OneBotPrefix(t *testing.T) {
-//	channels := ChannelsConfig{"onebot": makeBaseChannelFromConfig(OneBotSettings{GroupTriggerPrefix: []string{"/"}})}
-//	v1 := &configV1{Config: Config{Channels: channels}}
-//	v1.migrateChannelConfigs()
-//	bc := v1.Channels.Get("onebot")
-//	if len(bc.GroupTrigger.Prefixes) != 1 || bc.GroupTrigger.Prefixes[0] != "/" {
-//		t.Errorf("OneBot GroupTrigger.Prefixes = %v, want [\"/\"]", bc.GroupTrigger.Prefixes)
-//	}
-//}
-//
-//// TestMigrateConfigV1_Combined verifies that configV1.Migrate applies both migrations.
-//func TestMigrateConfigV1_Combined(t *testing.T) {
-//	v1 := &configV1{Config: Config{
-//		ModelList: []*ModelConfig{
-//			{ModelName: "gpt-4", Model: "openai/gpt-4", APIKeys: SimpleSecureStrings("sk-test")},
-//		},
-//		Channels: ChannelsConfig{"discord": makeBaseChannelFromConfig(DiscordSettings{MentionOnly: true})},
-//	}}
-//	result, err := v1.Migrate()
-//	if err != nil {
-//		t.Fatalf("Migrate: %v", err)
-//	}
-//
-//	if !result.ModelList[0].Enabled {
-//		t.Error("model with API key should be enabled after V1→V2 migration")
-//	}
-//	dcResultBC := result.Channels.Get("discord")
-//	if !dcResultBC.GroupTrigger.MentionOnly {
-//		t.Error("Discord mention_only should be migrated after V1→V2 migration")
-//	}
-//}
-
 // TestLoadConfig_V1ToV2Migration verifies end-to-end V1→V2 config migration
 // through LoadConfig, including Enabled field inference and version bump.
 func TestLoadConfig_V1ToV2Migration(t *testing.T) {
@@ -959,7 +779,6 @@ func TestLoadConfig_V1ToV2Migration(t *testing.T) {
 		t.Error("Discord mention_only should be migrated to group_trigger.mention_only")
 	}
 
-	// Verify backup was created with date suffix
 	entries, err := os.ReadDir(tmpDir)
 	if err != nil {
 		t.Fatalf("ReadDir: %v", err)

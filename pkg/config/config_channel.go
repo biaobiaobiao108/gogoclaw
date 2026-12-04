@@ -125,33 +125,26 @@ func (r *RawNode) UnmarshalYAML(value *yaml.Node) error {
 // src: override map (same keys overwrite dst, nested maps are merged recursively)
 // Returns a new map without modifying the originals.
 func mergeMap(dst, src map[string]any) map[string]any {
-	// logger.Infof("mergeMap: dst: %v, src: %v", dst, src)
-	// Create result map to avoid modifying originals
 	result := make(map[string]any)
 
-	// Copy all content from base map
 	for k, v := range dst {
 		result[k] = v
 	}
 
-	// Merge override map
 	for k, srcVal := range src {
 		dstVal, exists := result[k]
 
 		if !exists {
-			// Key doesn't exist in base, add directly
 			result[k] = srcVal
 			continue
 		}
 
-		// Both are maps → recursive merge
 		dstMap, dstIsMap := toMap(dstVal)
 		srcMap, srcIsMap := toMap(srcVal)
 
 		if dstIsMap && srcIsMap {
 			result[k] = mergeMap(dstMap, srcMap)
 		} else {
-			// Not both maps → override
 			result[k] = srcVal
 		}
 	}
@@ -590,7 +583,7 @@ var BaseFieldNames = map[string]struct{}{
 	"placeholder":          {},
 }
 
-// ─── Internal helpers ───
+// Internal helpers
 
 // extractSecureFieldNames uses reflection to find exported fields of type
 // SecureString or SecureStrings and returns their JSON field names.

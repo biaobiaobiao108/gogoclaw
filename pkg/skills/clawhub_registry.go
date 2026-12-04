@@ -141,7 +141,7 @@ func (c ClawHubConfig) BuildRegistry() SkillRegistry {
 	return NewClawHubRegistry(c)
 }
 
-// --- Search ---
+// Search
 
 type clawhubSearchResponse struct {
 	Results []clawhubSearchResult `json:"results"`
@@ -208,7 +208,7 @@ func (c *ClawHubRegistry) Search(ctx context.Context, query string, limit int) (
 	return results, nil
 }
 
-// --- GetSkillMeta ---
+// GetSkillMeta
 
 type clawhubSkillResponse struct {
 	Slug          string                 `json:"slug"`
@@ -262,7 +262,7 @@ func (c *ClawHubRegistry) GetSkillMeta(ctx context.Context, slug string) (*Skill
 	return meta, nil
 }
 
-// --- DownloadAndInstall ---
+// DownloadAndInstall
 
 // DownloadAndInstall fetches metadata (with fallback), resolves version,
 // downloads the skill ZIP, and extracts it to targetDir.
@@ -326,7 +326,7 @@ func (c *ClawHubRegistry) DownloadAndInstall(
 	return result, nil
 }
 
-// --- HTTP helper ---
+// HTTP helper
 
 func (c *ClawHubRegistry) doGet(ctx context.Context, urlStr string) ([]byte, error) {
 	req, err := c.newGetRequest(ctx, urlStr, "application/json")

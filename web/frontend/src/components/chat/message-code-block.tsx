@@ -113,7 +113,6 @@ export function MessageCodeBlock({
         className,
       )}
     >
-      {/* Precision terminal header bar */}
       <div className="border-border/60 bg-muted/40 flex items-center justify-between gap-2 border-b px-3.5 py-1.5">
         <div className="flex items-center gap-2">
           <span className="text-muted-foreground/80 font-mono text-[11px] font-medium lowercase">

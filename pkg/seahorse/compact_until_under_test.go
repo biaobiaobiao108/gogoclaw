@@ -5,9 +5,7 @@ import (
 	"testing"
 )
 
-// =============================================================================
 // CompactUntilUnder iteration cap
-// =============================================================================
 
 func TestCompactUntilUnderIterationCap(t *testing.T) {
 	// Setup: create a conversation with so many tokens that compaction
@@ -26,7 +24,6 @@ func TestCompactUntilUnderIterationCap(t *testing.T) {
 	conv, _ := s.GetOrCreateConversation(context.Background(), "agent:iter-cap")
 	convID := conv.ConversationID
 
-	// Add many messages to ensure there's plenty to compact
 	for i := 0; i < 40; i++ {
 		m, _ := s.AddMessage(context.Background(), convID, "user",
 			"this is a long message with lots of tokens to push context over budget", 100)

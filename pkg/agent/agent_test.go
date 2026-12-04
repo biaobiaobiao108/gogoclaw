@@ -365,8 +365,6 @@ func newTestAgentLoop(
 	return al, cfg, msgBus, provider, func() { os.RemoveAll(tmpDir) }
 }
 
-// Mock implementations for testing
-
 type simpleMockProvider struct {
 	response string
 }
@@ -1468,7 +1466,7 @@ func assertToolFeedbackNotPublishedWhenDisabled(t *testing.T, channel string) {
 	}
 }
 
-// --- Native search helper tests ---
+// Native search helper tests
 
 type nativeSearchProvider struct {
 	supported bool

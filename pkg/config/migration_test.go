@@ -40,9 +40,7 @@ func TestBuildModelWithProtocol_DifferentPrefix(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------------------
 // V0/V1/V2 → V3 migration tests
-// ---------------------------------------------------------------------------
 
 // TestLoadConfig_V0MigrateProducesV2 verifies that V0→V3 migration produces
 // correct Enabled fields and version.
@@ -82,7 +80,6 @@ func TestLoadConfig_V0MigrateProducesV2(t *testing.T) {
 		t.Errorf("Version = %d, want %d", cfg.Version, CurrentVersion)
 	}
 
-	// Check enabled status
 	modelEnabled := func(name string) bool {
 		m, err := cfg.GetModelConfig(name)
 		if err != nil {

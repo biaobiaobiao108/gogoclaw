@@ -33,12 +33,10 @@ func TestConvertMessages_SystemPrompts(t *testing.T) {
 	assert.Len(t, systemPrompts, 1)
 	assert.Len(t, bedrockMsgs, 1)
 
-	// Check system prompt
 	textBlock, ok := systemPrompts[0].(*types.SystemContentBlockMemberText)
 	require.True(t, ok)
 	assert.Equal(t, "You are a helpful assistant.", textBlock.Value)
 
-	// Check user message
 	assert.Equal(t, types.ConversationRoleUser, bedrockMsgs[0].Role)
 }
 
@@ -110,17 +108,14 @@ func TestConvertMessages_MultipleToolResultsMerged(t *testing.T) {
 	// Should be: user message, assistant message, merged tool results (single user message)
 	assert.Len(t, bedrockMsgs, 3)
 
-	// First message: user
 	assert.Equal(t, types.ConversationRoleUser, bedrockMsgs[0].Role)
 
 	// Second message: assistant with tool calls
 	assert.Equal(t, types.ConversationRoleAssistant, bedrockMsgs[1].Role)
 
-	// Third message: merged tool results in single user message
 	assert.Equal(t, types.ConversationRoleUser, bedrockMsgs[2].Role)
 	assert.Len(t, bedrockMsgs[2].Content, 2) // Both tool results in one message
 
-	// Verify both tool results are present
 	result1, ok := bedrockMsgs[2].Content[0].(*types.ContentBlockMemberToolResult)
 	require.True(t, ok)
 	assert.Equal(t, "call_nyc", aws.ToString(result1.Value.ToolUseId))
@@ -150,12 +145,10 @@ func TestConvertMessages_AssistantWithToolCalls(t *testing.T) {
 	assert.Len(t, bedrockMsgs, 1)
 	assert.Len(t, bedrockMsgs[0].Content, 2) // text + tool use
 
-	// Check text content
 	textBlock, ok := bedrockMsgs[0].Content[0].(*types.ContentBlockMemberText)
 	require.True(t, ok)
 	assert.Equal(t, "Let me calculate that.", textBlock.Value)
 
-	// Check tool use
 	toolUse, ok := bedrockMsgs[0].Content[1].(*types.ContentBlockMemberToolUse)
 	require.True(t, ok)
 	assert.Equal(t, "call_456", aws.ToString(toolUse.Value.ToolUseId))
@@ -260,12 +253,10 @@ func TestBuildUserContent_WithImage(t *testing.T) {
 
 	assert.Len(t, content, 2)
 
-	// Check text
 	textBlock, ok := content[0].(*types.ContentBlockMemberText)
 	require.True(t, ok)
 	assert.Equal(t, "Look at this image", textBlock.Value)
 
-	// Check image
 	imageBlock, ok := content[1].(*types.ContentBlockMemberImage)
 	require.True(t, ok)
 	assert.Equal(t, types.ImageFormatPng, imageBlock.Value.Format)
@@ -448,19 +439,16 @@ func TestParseResponse_WithToolCalls(t *testing.T) {
 	assert.Equal(t, "tool_calls", resp.FinishReason)
 	assert.Len(t, resp.ToolCalls, 1)
 
-	// Verify tool call ID and Name are extracted correctly
 	tc := resp.ToolCalls[0]
 	assert.Equal(t, "call_weather_123", tc.ID)
 	assert.Equal(t, "get_weather", tc.Name)
 
-	// Verify Function fields are also populated
 	require.NotNil(t, tc.Function)
 	assert.Equal(t, "get_weather", tc.Function.Name)
 
 	// Verify Arguments is not nil (content may vary due to SDK limitations in tests)
 	assert.NotNil(t, tc.Arguments)
 
-	// Verify usage
 	assert.Equal(t, 20, resp.Usage.PromptTokens)
 	assert.Equal(t, 15, resp.Usage.CompletionTokens)
 	assert.Equal(t, 35, resp.Usage.TotalTokens)
@@ -498,7 +486,6 @@ func TestParseResponse_MultipleToolCalls(t *testing.T) {
 	assert.Equal(t, "tool_calls", resp.FinishReason)
 	assert.Len(t, resp.ToolCalls, 2)
 
-	// Verify tool call structure
 	assert.Equal(t, "call_1", resp.ToolCalls[0].ID)
 	assert.Equal(t, "tool_a", resp.ToolCalls[0].Name)
 	assert.NotNil(t, resp.ToolCalls[0].Arguments)

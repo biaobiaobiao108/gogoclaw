@@ -246,7 +246,6 @@ func TestSanitizeHistoryForProvider_DuplicateToolResults(t *testing.T) {
 		t.Fatalf("expected 5 messages, got %d: %+v", len(result), roles(result))
 	}
 	assertRoles(t, result, "user", "assistant", "tool", "tool", "assistant")
-	// Verify the kept tool results have the correct IDs
 	if result[2].ToolCallID != "A" {
 		t.Errorf("expected tool result A, got %q", result[2].ToolCallID)
 	}

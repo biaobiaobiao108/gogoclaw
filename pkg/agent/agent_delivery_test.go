@@ -172,7 +172,6 @@ func TestAgentLoop_ContextExhaustionRetry(t *testing.T) {
 		t.Errorf("Expected 2 calls (1 fail + 1 success), got %d", provider.currentCall)
 	}
 
-	// Check final history length
 	finalHistory := defaultAgent.Sessions.GetHistory(sessionKey)
 	// We verify that the history has been modified (compressed)
 	// Original length: 5

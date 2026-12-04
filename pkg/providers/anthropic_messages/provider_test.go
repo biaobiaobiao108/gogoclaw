@@ -493,7 +493,6 @@ func TestBuildRequestBodyEdgeCases(t *testing.T) {
 				return
 			}
 
-			// Verify basic structure
 			if got == nil {
 				t.Error("buildRequestBody() returned nil")
 				return
@@ -852,7 +851,6 @@ func TestProviderChatErrors(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// Create provider using constructor to ensure proper initialization
 			provider := NewProvider(tt.apiKey, "https://api.example.com", "")
 
 			_, err := provider.Chat(context.Background(), tt.messages, nil, "test-model", nil)

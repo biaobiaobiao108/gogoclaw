@@ -355,7 +355,7 @@ func TestConcurrentSafety(t *testing.T) {
 	wg.Wait()
 }
 
-// --- TTL cleanup tests ---
+// TTL cleanup tests
 
 func newTestStoreWithCleanup(maxAge time.Duration) *FileMediaStore {
 	s := NewFileMediaStoreWithCleanup(MediaCleanerConfig{

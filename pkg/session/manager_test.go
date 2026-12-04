@@ -34,7 +34,6 @@ func TestSave_WithColonInKey(t *testing.T) {
 	tmpDir := t.TempDir()
 	sm := NewSessionManager(tmpDir)
 
-	// Create a session with a key containing colon (typical channel session key).
 	key := "telegram:123456"
 	sm.GetOrCreate(key)
 	sm.AddMessage(key, "user", "hello")
@@ -50,7 +49,6 @@ func TestSave_WithColonInKey(t *testing.T) {
 		t.Fatalf("expected session file %s to exist", expectedFile)
 	}
 
-	// Load into a fresh manager and verify the session round-trips.
 	sm2 := NewSessionManager(tmpDir)
 	history := sm2.GetHistory(key)
 	if len(history) != 1 {

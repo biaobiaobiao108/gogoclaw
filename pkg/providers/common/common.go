@@ -65,7 +65,7 @@ func NewHTTPClient(proxy string) *http.Client {
 	return client
 }
 
-// --- Message serialization ---
+// Message serialization
 
 // openaiMessage is the wire-format message for OpenAI-compatible APIs.
 // It mirrors protocoltypes.Message but omits SystemParts, which is an
@@ -227,7 +227,7 @@ func ParseDataAudioURL(mediaURL string) (format, data string, ok bool) {
 	return format, data, true
 }
 
-// --- Response parsing ---
+// Response parsing
 
 // ParseResponse parses a JSON chat completion response body into an LLMResponse.
 func ParseResponse(body io.Reader) (*LLMResponse, error) {
@@ -370,7 +370,7 @@ func DecodeToolCallArguments(raw json.RawMessage, name string) map[string]any {
 	}
 }
 
-// --- HTTP response helpers ---
+// HTTP response helpers
 
 // HTTPError captures structured details for non-OK provider HTTP responses.
 // Error preserves the previous user/log-facing text format for compatibility.
@@ -510,7 +510,7 @@ func leadingTrimmedPrefix(body []byte, maxLen int) []byte {
 	return nil
 }
 
-// --- Numeric helpers ---
+// Numeric helpers
 
 // AsInt converts various numeric types to int.
 func AsInt(v any) (int, bool) {

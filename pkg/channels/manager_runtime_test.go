@@ -136,7 +136,7 @@ func TestRecordTypingStop_ReplacesExistingStop(t *testing.T) {
 	}
 }
 
-// --- Dispatcher exit tests (Step 1) ---
+// Dispatcher exit tests (Step 1)
 
 func TestDispatcherExitsOnCancel(t *testing.T) {
 	mb := bus.NewMessageBus()
@@ -297,7 +297,7 @@ func TestDispatcherMediaExitsOnCancel(t *testing.T) {
 	}
 }
 
-// --- TTL Janitor tests (Step 2) ---
+// TTL Janitor tests (Step 2)
 
 func TestTypingStopJanitorEviction(t *testing.T) {
 	m := newTestManager()
@@ -335,7 +335,6 @@ func TestTypingStopJanitorEviction(t *testing.T) {
 		t.Fatal("expected typing stop function to be called by janitor eviction")
 	}
 
-	// Verify entry was deleted
 	if _, loaded := m.typingStops.Load("test:123"); loaded {
 		t.Fatal("expected typing entry to be deleted after eviction")
 	}
@@ -361,13 +360,12 @@ func TestPlaceholderJanitorEviction(t *testing.T) {
 		return true
 	})
 
-	// Verify entry was deleted
 	if _, loaded := m.placeholders.Load("test:456"); loaded {
 		t.Fatal("expected placeholder entry to be deleted after eviction")
 	}
 }
 
-// --- Lazy worker creation tests (Step 6) ---
+// Lazy worker creation tests (Step 6)
 
 func TestLazyWorkerCreation(t *testing.T) {
 	m := newTestManager()
@@ -394,7 +392,7 @@ func TestLazyWorkerCreation(t *testing.T) {
 	}
 }
 
-// --- FastID uniqueness test (Step 5) ---
+// FastID uniqueness test (Step 5)
 
 func TestBuildMediaScope_FastIDUniqueness(t *testing.T) {
 	seen := make(map[string]bool)

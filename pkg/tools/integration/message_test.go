@@ -43,7 +43,6 @@ func TestMessageTool_Execute_Success(t *testing.T) {
 
 	result := tool.Execute(ctx, args)
 
-	// Verify message was sent with correct parameters
 	if sentChannel != "test-channel" {
 		t.Errorf("Expected channel 'test-channel', got '%s'", sentChannel)
 	}
@@ -102,7 +101,6 @@ func TestMessageTool_Execute_WithCustomChannel(t *testing.T) {
 
 	result := tool.Execute(ctx, args)
 
-	// Verify custom channel/chatID were used instead of defaults
 	if sentChannel != "custom-channel" {
 		t.Errorf("Expected channel 'custom-channel', got '%s'", sentChannel)
 	}
@@ -301,7 +299,6 @@ func TestMessageTool_Parameters(t *testing.T) {
 	tool := NewMessageTool()
 	params := tool.Parameters()
 
-	// Verify parameters structure
 	typ, ok := params["type"].(string)
 	if !ok || typ != "object" {
 		t.Error("Expected type 'object'")
@@ -318,7 +315,6 @@ func TestMessageTool_Parameters(t *testing.T) {
 		t.Fatal("Expected content-only required schema when local media is disabled")
 	}
 
-	// Check content property
 	contentProp, ok := props["content"].(map[string]any)
 	if !ok {
 		t.Error("Expected 'content' property")
@@ -331,7 +327,6 @@ func TestMessageTool_Parameters(t *testing.T) {
 		t.Fatal("did not expect 'media' property when local media is disabled")
 	}
 
-	// Check channel property (optional)
 	channelProp, ok := props["channel"].(map[string]any)
 	if !ok {
 		t.Error("Expected 'channel' property")
@@ -340,7 +335,6 @@ func TestMessageTool_Parameters(t *testing.T) {
 		t.Error("Expected channel type to be 'string'")
 	}
 
-	// Check chat_id property (optional)
 	chatIDProp, ok := props["chat_id"].(map[string]any)
 	if !ok {
 		t.Error("Expected 'chat_id' property")
@@ -349,7 +343,6 @@ func TestMessageTool_Parameters(t *testing.T) {
 		t.Error("Expected chat_id type to be 'string'")
 	}
 
-	// Check reply_to_message_id property (optional)
 	replyToProp, ok := props["reply_to_message_id"].(map[string]any)
 	if !ok {
 		t.Error("Expected 'reply_to_message_id' property")

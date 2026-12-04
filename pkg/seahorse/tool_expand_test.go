@@ -64,7 +64,6 @@ func TestExpandToolWithParts(t *testing.T) {
 	ctx := context.Background()
 	conv, _ := s.GetOrCreateConversation(ctx, "test:expand-parts")
 
-	// Create message with parts
 	parts := []MessagePart{
 		{Type: "text", Text: "Hello"},
 		{Type: "tool_use", Name: "bash", Arguments: `{"command":"ls"}`, ToolCallID: "call_123"},
@@ -96,7 +95,6 @@ func TestExpandToolWithParts(t *testing.T) {
 		t.Fatalf("Messages = %d, want 1", len(output.Messages))
 	}
 
-	// Verify parts are filtered correctly
 	foundText := false
 	foundToolUse := false
 	foundToolResult := false

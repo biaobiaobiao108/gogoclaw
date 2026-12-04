@@ -211,7 +211,6 @@ func TestExpandMultiKeyModels_PreservesOtherFields(t *testing.T) {
 		}
 	}
 
-	// Check primary entry preserves all fields
 	primary := result[1]
 	if primary.APIBase != "https://api.example.com" {
 		t.Errorf("expected api_base preserved, got %q", primary.APIBase)
@@ -241,7 +240,6 @@ func TestExpandMultiKeyModels_PreservesOtherFields(t *testing.T) {
 		t.Error("expected streaming config preserved on primary")
 	}
 
-	// Check additional entry also preserves fields
 	additional := result[0]
 	if additional.Provider != "openrouter" {
 		t.Errorf("expected additional provider preserved, got %q", additional.Provider)

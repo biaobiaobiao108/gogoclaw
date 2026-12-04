@@ -490,7 +490,6 @@ func TestWorkerRateLimiter(t *testing.T) {
 		},
 	}
 
-	// Create a worker with a low rate: 2 msg/s, burst 1
 	w := &channelWorker{
 		ch:      ch,
 		queue:   make(chan bus.OutboundMessage, 10),

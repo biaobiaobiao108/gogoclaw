@@ -34,7 +34,6 @@ interface RefreshGatewayStateOptions {
   force?: boolean
 }
 
-// Global atom for gateway state
 export const gatewayAtom = atom<GatewayStoreState>(DEFAULT_GATEWAY_STATE)
 
 let gatewayPollingSubscribers = 0

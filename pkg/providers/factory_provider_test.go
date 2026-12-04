@@ -253,7 +253,6 @@ func TestCreateProviderFromConfig_DefaultAPIBase(t *testing.T) {
 				t.Fatalf("CreateProviderFromConfig() error = %v", err)
 			}
 
-			// Verify we got an HTTPProvider for all these protocols
 			if _, ok := provider.(*HTTPProvider); !ok {
 				t.Fatalf("expected *HTTPProvider, got %T", provider)
 			}
@@ -1102,7 +1101,6 @@ func TestCreateProviderFromConfig_MinimaxInjectsReasoningSplit(t *testing.T) {
 		t.Fatalf("Chat() error = %v", err)
 	}
 
-	// Verify reasoning_split is automatically injected
 	if got, ok := requestBody["reasoning_split"]; !ok || got != true {
 		t.Fatalf("reasoning_split = %v, want true", got)
 	}
@@ -1145,11 +1143,9 @@ func TestCreateProviderFromConfig_MinimaxPreservesUserExtraBody(t *testing.T) {
 		t.Fatalf("Chat() error = %v", err)
 	}
 
-	// Verify reasoning_split is automatically injected
 	if got, ok := requestBody["reasoning_split"]; !ok || got != true {
 		t.Fatalf("reasoning_split = %v, want true", got)
 	}
-	// Verify user's custom field is preserved
 	if got, ok := requestBody["custom_field"]; !ok || got != "test" {
 		t.Fatalf("custom_field = %v, want test", got)
 	}

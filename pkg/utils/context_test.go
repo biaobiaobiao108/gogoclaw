@@ -246,7 +246,6 @@ func TestTruncateContextSmart(t *testing.T) {
 					len(got), tt.wantLen)
 			}
 
-			// Check for expected content
 			allContent := ""
 			for _, msg := range got {
 				allContent += msg.Content + " "
@@ -364,13 +363,11 @@ func TestContextTruncationFlow(t *testing.T) {
 	maxRunes := 150
 	truncated := TruncateContextSmart(messages, maxRunes)
 
-	// Verify truncation occurred
 	if len(truncated) >= len(messages) {
 		t.Errorf("Expected truncation, but got %d messages (original: %d)",
 			len(truncated), len(messages))
 	}
 
-	// Verify system message is preserved
 	foundSystem := false
 	for _, msg := range truncated {
 		if msg.Role == "system" && msg.Content == "You are a helpful assistant" {
@@ -382,7 +379,6 @@ func TestContextTruncationFlow(t *testing.T) {
 		t.Error("System message was not preserved after truncation")
 	}
 
-	// Verify latest message is preserved
 	foundLatest := false
 	for _, msg := range truncated {
 		if msg.Content == "Latest question" {
@@ -394,7 +390,6 @@ func TestContextTruncationFlow(t *testing.T) {
 		t.Error("Latest message was not preserved after truncation")
 	}
 
-	// Verify truncation notice is present
 	foundNotice := false
 	for _, msg := range truncated {
 		if msg.Role == "system" && containsSubstring(msg.Content, "truncated") {
@@ -436,7 +431,6 @@ func TestContextTruncationPreservesToolCalls(t *testing.T) {
 	maxRunes := 200
 	truncated := TruncateContextSmart(messages, maxRunes)
 
-	// Verify tool call message is preserved
 	foundToolCall := false
 	for _, msg := range truncated {
 		if len(msg.ToolCalls) > 0 && msg.ToolCalls[0].Name == "important_tool" {

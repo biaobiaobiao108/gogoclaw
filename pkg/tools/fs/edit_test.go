@@ -271,7 +271,6 @@ func TestEditTool_AppendFile_Success(t *testing.T) {
 		t.Errorf("Expected ForUser to be empty for SilentResult, got: %s", result.ForUser)
 	}
 
-	// Verify content was actually appended
 	content, err := os.ReadFile(testFile)
 	if err != nil {
 		t.Fatalf("Failed to read file: %v", err)

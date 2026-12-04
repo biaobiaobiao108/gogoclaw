@@ -763,7 +763,7 @@ func TestBoundSessionSummary(t *testing.T) {
 	}
 }
 
-// --- EstimateToolDefsTokens tests ---
+// EstimateToolDefsTokens tests
 
 func TestEstimateToolDefsTokens(t *testing.T) {
 	tests := []struct {
@@ -848,7 +848,7 @@ func TestEstimateToolDefsTokens_ScalesWithCount(t *testing.T) {
 	}
 }
 
-// --- isOverContextBudget tests ---
+// isOverContextBudget tests
 
 func TestIsOverContextBudget(t *testing.T) {
 	systemMsg := providers.Message{Role: "system", Content: strings.Repeat("x", 1000)}
@@ -918,7 +918,7 @@ func TestIsOverContextBudget(t *testing.T) {
 	}
 }
 
-// --- Tests reflecting actual session data shape ---
+// Tests reflecting actual session data shape
 // Session history never contains system messages. The system prompt is
 // built dynamically by BuildMessages. These tests use realistic history
 // shapes: user/assistant/tool only, with tool chains and reasoning content.

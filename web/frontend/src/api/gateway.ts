@@ -1,7 +1,5 @@
 import { launcherFetch } from "@/api/http"
 
-// API client for gateway process management.
-
 interface GatewayStatusResponse {
   gateway_status: "running" | "starting" | "restarting" | "stopped" | "error"
   gateway_start_allowed?: boolean

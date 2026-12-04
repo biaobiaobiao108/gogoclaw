@@ -357,7 +357,6 @@ func TestWebFetchTool_PayloadTooLarge(t *testing.T) {
 	// Ensure the server is shut down at the end of the test
 	defer ts.Close()
 
-	// Initialize the tool
 	tool, err := NewWebFetchTool(50000, format, testFetchLimit)
 	if err != nil {
 		logger.ErrorCF("agent", "Failed to create web fetch tool", map[string]any{"error": err.Error()})
@@ -368,7 +367,6 @@ func TestWebFetchTool_PayloadTooLarge(t *testing.T) {
 		"url": ts.URL,
 	}
 
-	// Execute the tool
 	ctx := context.Background()
 	result := tool.Execute(ctx, args)
 
@@ -1187,7 +1185,6 @@ func TestWebTool_TavilySearch_Success(t *testing.T) {
 			t.Errorf("Expected Content-Type application/json, got %s", r.Header.Get("Content-Type"))
 		}
 
-		// Verify payload
 		var payload map[string]any
 		json.NewDecoder(r.Body).Decode(&payload)
 		if payload["api_key"] != "test-key" {
@@ -1511,7 +1508,6 @@ func TestWebFetchTool_CloudflareChallenge_RetryWithHonestUA(t *testing.T) {
 		receivedUAs = append(receivedUAs, r.Header.Get("User-Agent"))
 
 		if requestCount == 1 {
-			// First request: simulate Cloudflare challenge
 			w.Header().Set("Cf-Mitigated", "challenge")
 			w.Header().Set("Content-Type", "text/html")
 			w.WriteHeader(http.StatusForbidden)

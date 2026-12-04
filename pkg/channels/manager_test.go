@@ -254,7 +254,7 @@ func (m *mockChannelWithLength) MaxMessageLength() int {
 	return m.maxLen
 }
 
-// --- Phase 10: preSend orchestration tests ---
+// preSend orchestration tests
 
 // mockMessageEditor is a channel that supports MessageEditor.
 type mockMessageEditor struct {

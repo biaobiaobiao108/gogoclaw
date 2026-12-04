@@ -502,7 +502,6 @@ func TestNewSkillInstaller_WithProxy(t *testing.T) {
 		t.Fatal("client is nil")
 	}
 
-	// Verify the transport has proxy configured
 	transport, ok := installer.client.Transport.(*http.Transport)
 	if !ok {
 		t.Fatal("client.Transport is not *http.Transport")
@@ -543,7 +542,6 @@ func TestNewSkillInstaller_InvalidProxy(t *testing.T) {
 }
 
 func TestSkillInstaller_DownloadFile(t *testing.T) {
-	// Create a test server that serves files
 	content := "test file content for skill download"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
@@ -859,7 +857,6 @@ func TestSkillInstaller_GetGithubDirAllFiles(t *testing.T) {
 			return
 		}
 
-		// Verify SKILL.md was downloaded
 		skillMd := filepath.Join(localDir, "SKILL.md")
 		data, err := os.ReadFile(skillMd)
 		if err != nil {
@@ -960,7 +957,6 @@ func TestSkillInstaller_ContextCancellation(t *testing.T) {
 		t.Fatalf("NewSkillInstaller() error = %v", err)
 	}
 
-	// Create a slow server
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		time.Sleep(100 * time.Millisecond)
 		w.WriteHeader(http.StatusOK)

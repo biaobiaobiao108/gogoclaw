@@ -63,7 +63,7 @@ func prepareBootstrapRepairConversation(
 	}
 }
 
-// --- compileSessionPattern ---
+// compileSessionPattern
 
 func TestCompileSessionPattern(t *testing.T) {
 	tests := []struct {
@@ -105,7 +105,7 @@ func TestCompileSessionPattern(t *testing.T) {
 	}
 }
 
-// --- Session Pattern Filtering ---
+// Session Pattern Filtering
 
 func TestEngineShouldIgnoreSession(t *testing.T) {
 	eng := &Engine{
@@ -154,7 +154,7 @@ func TestEngineIsStatelessSession(t *testing.T) {
 	}
 }
 
-// --- NewEngine ---
+// NewEngine
 
 func TestNewEngine(t *testing.T) {
 	dir := t.TempDir()
@@ -292,7 +292,7 @@ func TestNewEngineWithPatterns(t *testing.T) {
 	}
 }
 
-// --- Ingest ---
+// Ingest
 
 func TestEngineIngest(t *testing.T) {
 	eng := newTestEngine(t)
@@ -314,7 +314,6 @@ func TestEngineIngest(t *testing.T) {
 		t.Errorf("TokenCount = %d, want 4", result.TokenCount)
 	}
 
-	// Verify messages were stored
 	conv, _ := eng.store.GetOrCreateConversation(ctx, "agent:test")
 	stored, _ := eng.store.GetMessages(ctx, conv.ConversationID, 10, 0)
 	if len(stored) != 2 {
@@ -324,7 +323,6 @@ func TestEngineIngest(t *testing.T) {
 		t.Errorf("stored[0].Content = %q, want 'hello'", stored[0].Content)
 	}
 
-	// Verify context_items were populated
 	items, _ := eng.store.GetContextItems(ctx, conv.ConversationID)
 	if len(items) != 2 {
 		t.Fatalf("context items = %d, want 2", len(items))
@@ -348,7 +346,6 @@ func TestEngineIngestIgnoresSession(t *testing.T) {
 		t.Error("expected nil result for ignored session")
 	}
 
-	// Verify no data was stored
 	conv, _ := eng.store.GetConversationBySessionKey(ctx, "cron:backup")
 	if conv != nil {
 		t.Error("expected no conversation for ignored session")
@@ -374,7 +371,6 @@ func TestEngineIngestIncremental(t *testing.T) {
 	eng := newTestEngine(t)
 	ctx := context.Background()
 
-	// First ingest
 	eng.Ingest(ctx, "agent:test", []Message{
 		{Role: "user", Content: "msg1", TokenCount: 1},
 	})
@@ -414,7 +410,6 @@ func TestEngineIngestWithParts(t *testing.T) {
 		t.Errorf("MessageCount = %d, want 1", result.MessageCount)
 	}
 
-	// Verify message was stored WITH parts
 	conv, _ := eng.store.GetOrCreateConversation(ctx, "agent:parts-test")
 	stored, _ := eng.store.GetMessages(ctx, conv.ConversationID, 10, 0)
 	if len(stored) != 1 {
@@ -786,7 +781,7 @@ func TestEngineIngestAssemblePreservesParts(t *testing.T) {
 	}
 }
 
-// --- Session Mutex ---
+// Session Mutex
 
 func TestEngineSessionMutex(t *testing.T) {
 	eng := newTestEngine(t)
@@ -803,7 +798,7 @@ func TestEngineSessionMutex(t *testing.T) {
 	}
 }
 
-// --- Close ---
+// Close
 
 func TestEngineClose(t *testing.T) {
 	eng := newTestEngine(t)
@@ -812,7 +807,7 @@ func TestEngineClose(t *testing.T) {
 	}
 }
 
-// --- compileSessionPatterns (batch) ---
+// compileSessionPatterns (batch)
 
 func TestCompileSessionPatterns(t *testing.T) {
 	patterns := compileSessionPatterns([]string{"cron:**", "agent:*:ro"})
@@ -851,7 +846,7 @@ func TestCompileSessionPatternsEmpty(t *testing.T) {
 	}
 }
 
-// --- Bootstrap ---
+// Bootstrap
 
 func TestEngineBootstrap(t *testing.T) {
 	eng := newTestEngine(t)
@@ -868,7 +863,6 @@ func TestEngineBootstrap(t *testing.T) {
 		t.Fatalf("Bootstrap: %v", err)
 	}
 
-	// Verify conversation was created
 	conv, err := eng.store.GetConversationBySessionKey(ctx, "agent:boot1")
 	if err != nil {
 		t.Fatalf("GetConversation: %v", err)
@@ -877,7 +871,6 @@ func TestEngineBootstrap(t *testing.T) {
 		t.Fatal("expected conversation to exist after bootstrap")
 	}
 
-	// Verify messages were stored
 	stored, err := eng.store.GetMessages(ctx, conv.ConversationID, 10, 0)
 	if err != nil {
 		t.Fatalf("GetMessages: %v", err)
@@ -889,7 +882,6 @@ func TestEngineBootstrap(t *testing.T) {
 		t.Errorf("stored[0].Content = %q, want 'hello'", stored[0].Content)
 	}
 
-	// Verify context_items were populated
 	items, err := eng.store.GetContextItems(ctx, conv.ConversationID)
 	if err != nil {
 		t.Fatalf("GetContextItems: %v", err)
@@ -1139,7 +1131,6 @@ func TestEngineBootstrapDelta(t *testing.T) {
 	eng := newTestEngine(t)
 	ctx := context.Background()
 
-	// First bootstrap with 2 messages
 	msgs1 := []Message{
 		{Role: "user", Content: "hello", TokenCount: 3},
 		{Role: "assistant", Content: "world", TokenCount: 3},
@@ -1166,7 +1157,6 @@ func TestEngineBootstrapDelta(t *testing.T) {
 }
 
 func TestBootstrapPopulatesContextItems(t *testing.T) {
-	// Bootstrap ingests messages and populates context_items
 	e := newTestEngine(t)
 	ctx := context.Background()
 
@@ -1211,7 +1201,6 @@ func TestBootstrapDeltaPreservesOrder(t *testing.T) {
 	ctx := context.Background()
 	sessionKey := "test-bootstrap-delta-order"
 
-	// First: bootstrap with 4 messages
 	initialMsgs := []Message{
 		{Role: "user", Content: "msg1", TokenCount: 5},
 		{Role: "assistant", Content: "msg2", TokenCount: 5},
@@ -1257,7 +1246,6 @@ func TestBootstrapHistoryEditFirstMessageChanged(t *testing.T) {
 	ctx := context.Background()
 	sessionKey := "test-bootstrap-history-edit"
 
-	// First: bootstrap with some messages
 	initialMsgs := []Message{
 		{Role: "user", Content: "original first", TokenCount: 5},
 		{Role: "assistant", Content: "response", TokenCount: 5},
@@ -1300,7 +1288,6 @@ func TestBootstrapSameContentDifferentTokenCountNoRebuild(t *testing.T) {
 	ctx := context.Background()
 	sessionKey := "test-bootstrap-token-diff"
 
-	// First: bootstrap with some messages
 	initialMsgs := []Message{
 		{Role: "user", Content: "hello world", TokenCount: 10},
 		{Role: "assistant", Content: "hi there", TokenCount: 5},
@@ -1340,7 +1327,7 @@ func TestBootstrapSameContentDifferentTokenCountNoRebuild(t *testing.T) {
 	}
 }
 
-// --- Session Mutex ---
+// Session Mutex
 
 func TestEngineSessionMutexSharded(t *testing.T) {
 	eng := newTestEngine(t)
@@ -1364,7 +1351,6 @@ func TestEngineSessionMutexSharded(t *testing.T) {
 }
 
 func TestEngineSessionMutexBoundedMemory(t *testing.T) {
-	// Verify that session mutexes use bounded memory (256 shards)
 	eng := newTestEngine(t)
 
 	// Get mutexes for many different sessions
@@ -1396,7 +1382,7 @@ func TestEngineSessionMutexConsistentHash(t *testing.T) {
 	}
 }
 
-// --- Summary Role ---
+// Summary Role
 
 func TestAssemblerSummaryRoleNotUser(t *testing.T) {
 	// Summaries should use "system" role, not "user"
@@ -1442,7 +1428,7 @@ func TestAssemblerSummaryRoleNotUser(t *testing.T) {
 	}
 }
 
-// --- Race Test ---
+// Race Test
 
 // newTestEngineForConcurrency creates a file-based test engine (required for concurrent SQLite access)
 func newTestEngineForConcurrency(t *testing.T) *Engine {
@@ -1462,7 +1448,6 @@ func TestEngineConcurrentIngestAndAssemble(t *testing.T) {
 	ctx := context.Background()
 	sessionKey := "agent:race-test"
 
-	// Start with some initial data
 	eng.Ingest(ctx, sessionKey, []Message{
 		{Role: "user", Content: "initial", TokenCount: 2},
 	})
@@ -1503,7 +1488,6 @@ func TestEngineConcurrentIngestAndAssemble(t *testing.T) {
 		t.Errorf("concurrent operation error: %v", err)
 	}
 
-	// Verify data is still consistent
 	conv, _ := eng.store.GetOrCreateConversation(ctx, sessionKey)
 	msgs, _ := eng.store.GetMessages(ctx, conv.ConversationID, 100, 0)
 	if len(msgs) < 6 { // 1 initial + 5 ingest
@@ -1561,7 +1545,7 @@ func TestEngineConcurrentCompactAndAssemble(t *testing.T) {
 	}
 }
 
-// --- Bootstrap Edge Cases ---
+// Bootstrap Edge Cases
 
 func TestBootstrapDuplicateContent(t *testing.T) {
 	// Bootstrap should correctly handle messages with identical content
@@ -1594,7 +1578,6 @@ func TestBootstrapOutOfOrderAppend(t *testing.T) {
 	ctx := context.Background()
 	sessionKey := "test-bootstrap-oob"
 
-	// First: normal bootstrap
 	msgs1 := []Message{
 		{Role: "user", Content: "msg1", TokenCount: 3},
 		{Role: "assistant", Content: "msg2", TokenCount: 3},
@@ -1671,7 +1654,6 @@ func TestBootstrapWithToolParts(t *testing.T) {
 		t.Errorf("expected 4 messages, got %d", len(stored))
 	}
 
-	// Verify tool_use part is preserved
 	foundToolUse := false
 	for _, msg := range stored {
 		for _, part := range msg.Parts {
@@ -1685,7 +1667,6 @@ func TestBootstrapWithToolParts(t *testing.T) {
 		t.Error("expected to find tool_use part in stored messages")
 	}
 
-	// Verify tool_result part is preserved
 	foundToolResult := false
 	for _, msg := range stored {
 		for _, part := range msg.Parts {
@@ -1699,7 +1680,6 @@ func TestBootstrapWithToolParts(t *testing.T) {
 		t.Error("expected to find tool_result part in stored messages")
 	}
 
-	// Verify tool_result content matches
 	for _, msg := range stored {
 		if msg.Role == "tool" {
 			for _, part := range msg.Parts {
@@ -1719,7 +1699,6 @@ func TestBootstrapToolPartsDelta(t *testing.T) {
 	ctx := context.Background()
 	sessionKey := "test-bootstrap-toolparts-delta"
 
-	// First bootstrap: user + assistant (no tools)
 	msgs1 := []Message{
 		{Role: "user", Content: "hello", TokenCount: 3},
 		{Role: "assistant", Content: "hi", TokenCount: 3},
@@ -1748,7 +1727,6 @@ func TestBootstrapToolPartsDelta(t *testing.T) {
 		t.Errorf("expected 3 messages after delta, got %d", len(stored))
 	}
 
-	// Verify the third message has tool parts
 	foundToolUse := false
 	for _, msg := range stored {
 		for _, part := range msg.Parts {
@@ -1793,7 +1771,6 @@ func TestBootstrapToolPartsIdempotent(t *testing.T) {
 		},
 	}
 
-	// First bootstrap
 	e.Bootstrap(ctx, sessionKey, msgs)
 
 	// Get message count after first bootstrap
@@ -1842,7 +1819,6 @@ func TestBootstrapAnchorWithDuplicateContent(t *testing.T) {
 	ctx := context.Background()
 	sessionKey := "test-bootstrap-prefix-match"
 
-	// First: bootstrap with initial messages
 	initialMsgs := []Message{
 		{Role: "user", Content: "A", TokenCount: 2},
 		{Role: "assistant", Content: "ok", TokenCount: 1},
@@ -1886,7 +1862,6 @@ func TestBootstrapAnchorWithDuplicateContent(t *testing.T) {
 		t.Errorf("BUG: expected 6 messages after history edit, got %d (possible duplicates)", len(stored))
 	}
 
-	// Verify context_items also has 6 items
 	items2, _ := e.store.GetContextItems(ctx, conv.ConversationID)
 	if len(items2) != 6 {
 		t.Errorf("expected 6 context items, got %d", len(items2))
@@ -1899,7 +1874,6 @@ func TestBootstrapAnchorWithDuplicateContent_Simple(t *testing.T) {
 	ctx := context.Background()
 	sessionKey := "test-bootstrap-prefix-match"
 
-	// First: bootstrap with initial messages
 	initialMsgs := []Message{
 		{Role: "user", Content: "A", TokenCount: 2},
 		{Role: "assistant", Content: "ok", TokenCount: 1},
@@ -1941,7 +1915,6 @@ func TestBootstrapAnchorWithDuplicateContent_Simple(t *testing.T) {
 		t.Errorf("after normal append: expected 6 items, got %d", len(items2))
 	}
 
-	// Verify the last message is D
 	stored, _ := e.store.GetMessages(ctx, conv.ConversationID, 10, 0)
 	if len(stored) < 1 {
 		t.Fatal("expected at least 1 stored message")
@@ -1952,14 +1925,11 @@ func TestBootstrapAnchorWithDuplicateContent_Simple(t *testing.T) {
 	}
 }
 
-// --- Assembler lazy init race detection ---
+// Assembler lazy init race detection
 
 func TestAssemblerLazyInitRace(t *testing.T) {
-	// This test verifies that Assemble() lazy initialization of e.assembler
-	// is thread-safe. The original code has a data race:
-	//   if e.assembler == nil {
-	//       e.assembler = &Assembler{...}
-	//   }
+	// This verifies that Assemble's lazy initialization of e.assembler is
+	// thread-safe; the original nil-check-and-assign sequence raced.
 
 	// Run multiple iterations to increase chance of catching race
 	for i := 0; i < 30; i++ {
@@ -1990,13 +1960,12 @@ func TestAssemblerLazyInitRace(t *testing.T) {
 			}()
 		}
 
-		// Start all goroutines simultaneously
 		close(start)
 		wg.Wait()
 	}
 }
 
-// --- selectShallowestCondensationCandidate with non-consecutive depths ---
+// selectShallowestCondensationCandidate with non-consecutive depths
 
 func TestSelectShallowestCondensationWithNonConsecutiveDepths(t *testing.T) {
 	e := newTestEngineForConcurrency(t)
@@ -2004,7 +1973,6 @@ func TestSelectShallowestCondensationWithNonConsecutiveDepths(t *testing.T) {
 	ctx := context.Background()
 	sessionKey := "test-non-consecutive-depths"
 
-	// Create conversation
 	conv, err := e.store.GetOrCreateConversation(ctx, sessionKey)
 	if err != nil {
 		t.Fatalf("GetOrCreateConversation: %v", err)
@@ -2040,10 +2008,8 @@ func TestSelectShallowestCondensationWithNonConsecutiveDepths(t *testing.T) {
 		}
 	}
 
-	// Initialize compaction engine (lazy init)
 	e.initCompactionOnce()
 
-	// Call selectShallowestCondensationCandidate
 	candidates, err := e.compaction.selectShallowestCondensationCandidate(ctx, conv.ConversationID, false)
 	if err != nil {
 		t.Fatalf("selectShallowestCondensationCandidate: %v", err)

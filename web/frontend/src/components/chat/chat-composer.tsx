@@ -141,7 +141,6 @@ export function ChatComposer({
             </div>
           )}
 
-          {/* Attachments preview row */}
           {editing && (
             <div className="border-border/40 flex items-center justify-between gap-3 border-b px-4 py-2 text-xs">
               <span className="text-muted-foreground">
@@ -220,7 +219,6 @@ export function ChatComposer({
             </div>
           )}
 
-          {/* Input text area */}
           <TextareaAutosize
             ref={textareaRef}
             value={input}
@@ -243,7 +241,6 @@ export function ChatComposer({
             maxRows={8}
           />
 
-          {/* Action bar bottom */}
           <div className="flex items-center justify-between px-3 pb-2.5">
             <div className="flex items-center gap-1.5">
               <Button
@@ -347,7 +344,6 @@ export function ChatComposer({
           </div>
         </div>
 
-        {/* Minimal ChatGPT-like subtle disclaimer at the bottom */}
         <p className="text-muted-foreground pt-2 text-center text-xs select-none">
           {t("chat.composerDisclaimer")}
         </p>

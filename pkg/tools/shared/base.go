@@ -32,7 +32,7 @@ type PromptMetadataProvider interface {
 	PromptMetadata() PromptMetadata
 }
 
-// --- Request-scoped tool context (channel / chatID) ---
+// Request-scoped tool context (channel / chatID)
 //
 // Carried via context.Value so that concurrent tool calls each receive
 // their own immutable copy — no mutable state on singleton tool instances.

@@ -1,7 +1,5 @@
 import { launcherFetch } from "@/api/http"
 
-// API client for Pico Channel configuration.
-
 interface PicoInfoResponse {
   ws_url: string
   enabled: boolean

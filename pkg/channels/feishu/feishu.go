@@ -606,7 +606,7 @@ func firstMediaCaption(parts []bus.MediaPart) string {
 	return ""
 }
 
-// --- Inbound message handling ---
+// Inbound message handling
 
 func (c *FeishuChannel) handleMessageReceive(ctx context.Context, event *larkim.P2MessageReceiveV1) error {
 	if event == nil || event.Event == nil || event.Event.Message == nil {
@@ -731,7 +731,7 @@ func (c *FeishuChannel) handleMessageReceive(ctx context.Context, event *larkim.
 	return nil
 }
 
-// --- Internal helpers ---
+// Internal helpers
 
 // fetchBotOpenID calls the Feishu bot info API to retrieve and store the bot's open_id.
 func (c *FeishuChannel) fetchBotOpenID(ctx context.Context) error {

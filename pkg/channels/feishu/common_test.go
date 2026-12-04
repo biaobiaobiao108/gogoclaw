@@ -199,12 +199,10 @@ func TestBuildMarkdownCard(t *testing.T) {
 				t.Fatalf("buildMarkdownCard(%q) produced invalid JSON: %v", tt.content, err)
 			}
 
-			// Verify schema
 			if parsed["schema"] != "2.0" {
 				t.Errorf("schema = %v, want %q", parsed["schema"], "2.0")
 			}
 
-			// Verify body.elements[0].content == input
 			body, ok := parsed["body"].(map[string]any)
 			if !ok {
 				t.Fatal("missing body in card JSON")

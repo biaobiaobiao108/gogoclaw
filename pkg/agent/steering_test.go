@@ -24,7 +24,7 @@ import (
 	"github.com/biaobiaobiao108/gogoclaw/pkg/tools"
 )
 
-// --- steeringQueue unit tests ---
+// steeringQueue unit tests
 
 func TestSteeringMediaPinnedUntilTurnCompletes(t *testing.T) {
 	store := media.NewFileMediaStoreWithCleanup(media.MediaCleanerConfig{MaxAge: time.Nanosecond})
@@ -242,7 +242,7 @@ func TestParseSteeringMode(t *testing.T) {
 	}
 }
 
-// --- AgentLoop steering integration tests ---
+// AgentLoop steering integration tests
 
 func TestAgentLoop_Steer_Enqueues(t *testing.T) {
 	al, cfg, msgBus, provider, cleanup := newTestAgentLoop(t)
@@ -678,7 +678,6 @@ func TestAgentLoop_Steering_SkipsRemainingTools(t *testing.T) {
 
 	al.Steer(providers.Message{Role: "user", Content: "change course"})
 
-	// Get the result
 	select {
 	case r := <-resultCh:
 		if r.err != nil {
@@ -2047,7 +2046,6 @@ func TestAgentLoop_Steering_SkippedToolsHaveErrorResults(t *testing.T) {
 		t.Fatal("timeout")
 	}
 
-	// Check that the skipped tool result message is in the conversation
 	capMu.Lock()
 	msgs := secondCallMessages
 	capMu.Unlock()

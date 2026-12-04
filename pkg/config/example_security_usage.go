@@ -597,5 +597,3 @@ and .security.yml values.
 - Ensure the api_keys array is properly formatted in YAML
 */
 package config
-
-// This file is documentation only

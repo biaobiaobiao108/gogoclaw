@@ -35,7 +35,6 @@ export function validateModelField(
   if (!trimmed) return { level: "success", messageKey: "" }
   const knownProviderKeys = getKnownProviderKeys(backendOptions)
 
-  // Hard errors
   if (/\s/.test(trimmed)) {
     return {
       level: "error",
@@ -60,8 +59,6 @@ export function validateModelField(
 
   const slashIdx = trimmed.indexOf("/")
   if (slashIdx === -1) {
-    // No provider prefix — when a provider is already selected,
-    // the model ID is provider-local and needs no prefix.
     if (selectedProvider) {
       return {
         level: "success",
@@ -83,7 +80,6 @@ export function validateModelField(
   }
 
   if (!knownProviderKeys.has(provider)) {
-    // Check aliases
     const alias = getCanonicalProviderKey(provider, backendOptions)
     if (alias && alias !== provider) {
       return {
@@ -93,7 +89,6 @@ export function validateModelField(
         fix: `${alias}/${model}`,
       }
     }
-    // Typo check
     const closest = findClosestProvider(provider, backendOptions)
     if (closest) {
       return {

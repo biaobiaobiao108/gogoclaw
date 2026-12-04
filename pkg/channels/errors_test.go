@@ -25,7 +25,6 @@ func TestErrorsIsAllTypes(t *testing.T) {
 			t.Errorf("wrapped %v should match itself", sentinel)
 		}
 
-		// Verify it doesn't match other sentinel errors
 		for _, other := range sentinels {
 			if other == sentinel {
 				continue

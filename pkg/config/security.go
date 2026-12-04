@@ -57,7 +57,6 @@ func decodeSecurityConfig(cfg *Config, data []byte, securityPath string) error {
 	for name, bc := range cfg.Channels {
 		savedChannels[name] = bc
 	}
-	// savedModelList := cfg.ModelList
 
 	// Parse YAML into a yaml.Node tree to extract channels node
 	var rootNode yaml.Node

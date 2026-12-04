@@ -11,7 +11,7 @@ import (
 	"github.com/biaobiaobiao108/gogoclaw/pkg/providers/protocoltypes"
 )
 
-// --- TranslateMessages tests ---
+// TranslateMessages tests
 
 func TestTranslateMessages_SystemExtractedAsInstructions(t *testing.T) {
 	msgs := []protocoltypes.Message{
@@ -144,7 +144,7 @@ func TestTranslateMessages_ToolMessage(t *testing.T) {
 	}
 }
 
-// --- ResolveToolCall tests ---
+// ResolveToolCall tests
 
 func TestResolveToolCall_FromNameAndArguments(t *testing.T) {
 	tc := protocoltypes.ToolCall{
@@ -205,7 +205,7 @@ func TestResolveToolCall_NoArgsFallsBackToEmptyObject(t *testing.T) {
 	}
 }
 
-// --- TranslateTools tests ---
+// TranslateTools tests
 
 func TestTranslateTools_FunctionTools(t *testing.T) {
 	tools := []protocoltypes.ToolDefinition{
@@ -298,7 +298,7 @@ func TestTranslateTools_DescriptionOmittedWhenEmpty(t *testing.T) {
 	}
 }
 
-// --- ParseResponseBody tests ---
+// ParseResponseBody tests
 
 func TestParseResponseBody_TextOutput(t *testing.T) {
 	body := strings.NewReader(fmt.Sprintf(`{
@@ -506,7 +506,7 @@ func TestParseResponseBody_CanceledStatus(t *testing.T) {
 	}
 }
 
-// --- BuildMultipartContent tests ---
+// BuildMultipartContent tests
 
 func TestBuildMultipartContent_TextOnly(t *testing.T) {
 	parts := BuildMultipartContent("hello", nil)
@@ -551,7 +551,7 @@ func TestBuildMultipartContent_EmptyTextSkipped(t *testing.T) {
 	}
 }
 
-// --- JSON serialization sanity checks ---
+// JSON serialization sanity checks
 
 func TestTranslateTools_SerializesToJSON(t *testing.T) {
 	tools := []protocoltypes.ToolDefinition{

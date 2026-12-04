@@ -71,7 +71,6 @@ func TestSplitMessage(t *testing.T) {
 			maxLen:       2000,
 			expectChunks: 2,
 			checkContent: func(t *testing.T, chunks []string) {
-				// Check that first chunk ends with closing fence
 				if !strings.HasSuffix(chunks[0], "\n```") {
 					t.Error("First chunk should end with injected closing fence")
 				}
@@ -97,7 +96,6 @@ func TestSplitMessage(t *testing.T) {
 						t.Errorf("Chunk %d should contain unicode characters", i)
 					}
 				}
-				// Verify total rune count is preserved
 				totalRunes := 0
 				for _, chunk := range chunks {
 					totalRunes += len([]rune(chunk))
@@ -147,7 +145,7 @@ func TestSplitMessage(t *testing.T) {
 	}
 }
 
-// --- Helper function tests for index-based rune operations ---
+// Helper function tests for index-based rune operations
 
 func TestFindLastNewlineInRange(t *testing.T) {
 	runes := []rune("aaa\nbbb\nccc")

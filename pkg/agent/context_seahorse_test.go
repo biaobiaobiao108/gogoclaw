@@ -489,7 +489,7 @@ func TestSeahorseToProviderMessagesToolResult(t *testing.T) {
 	}
 }
 
-// --- providerToCompleteFn tests ---
+// providerToCompleteFn tests
 
 func TestProviderToCompleteFn(t *testing.T) {
 	var capturedMessages []providers.Message
@@ -517,7 +517,6 @@ func TestProviderToCompleteFn(t *testing.T) {
 		t.Errorf("result = %q, want 'summary of conversation'", result)
 	}
 
-	// Verify prompt passed as user message
 	if len(capturedMessages) != 1 {
 		t.Fatalf("captured messages = %d, want 1", len(capturedMessages))
 	}
@@ -528,12 +527,10 @@ func TestProviderToCompleteFn(t *testing.T) {
 		t.Errorf("message content = %q, want 'Summarize this text'", capturedMessages[0].Content)
 	}
 
-	// Verify model
 	if capturedModel != "test-model-v1" {
 		t.Errorf("model = %q, want 'test-model-v1'", capturedModel)
 	}
 
-	// Verify options
 	if capturedOptions["max_tokens"] != 500 {
 		t.Errorf("max_tokens = %v, want 500", capturedOptions["max_tokens"])
 	}
@@ -584,7 +581,6 @@ func TestProviderToCompleteFnError(t *testing.T) {
 }
 
 func TestSeahorseAdapterAssembleSubtractsMaxTokens(t *testing.T) {
-	// Create a real seahorse engine with temp DB
 	engine, err := seahorse.NewEngine(seahorse.Config{
 		DBPath: t.TempDir() + "/test.db",
 	}, nil)
@@ -727,7 +723,6 @@ func TestSeahorseRealLoopNoDuplicateMessages(t *testing.T) {
 	ctx := context.Background()
 	sessionKey := "test-real-loop-dup"
 
-	// Run a turn: user message -> LLM response
 	_, err := al.runAgentLoop(ctx, defaultAgent, processOptions{
 		SessionKey:      sessionKey,
 		Channel:         "cli",
@@ -747,7 +742,6 @@ func TestSeahorseRealLoopNoDuplicateMessages(t *testing.T) {
 		t.Fatal("expected seahorseContextManager")
 	}
 
-	// Check DB for messages via RetrievalEngine.Store()
 	store := seahorseCM.engine.GetRetrieval().Store()
 	conv, err := store.GetOrCreateConversation(ctx, sessionKey)
 	if err != nil {
@@ -790,7 +784,6 @@ func TestSeahorseRealLoopNoDuplicateMessages(t *testing.T) {
 // not just the latest one. This is important because summaries represent compressed
 // conversation history at different points in time.
 func TestSeahorseAssembleReturnsAllSummaries(t *testing.T) {
-	// Create a real seahorse engine with temp DB
 	engine, err := seahorse.NewEngine(seahorse.Config{
 		DBPath: t.TempDir() + "/test.db",
 	}, nil)
@@ -803,16 +796,13 @@ func TestSeahorseAssembleReturnsAllSummaries(t *testing.T) {
 	mgr := &seahorseContextManager{engine: engine}
 	sessionKey := "test-multi-summary"
 
-	// Get the store to directly create summaries
 	store := engine.GetRetrieval().Store()
 
-	// Get conversation ID
 	conv, err := store.GetOrCreateConversation(ctx, sessionKey)
 	if err != nil {
 		t.Fatalf("GetOrCreateConversation: %v", err)
 	}
 
-	// Create some messages first
 	for i := 0; i < 20; i++ {
 		_ = mgr.Ingest(ctx, &IngestRequest{
 			SessionKey: sessionKey,
@@ -847,7 +837,6 @@ func TestSeahorseAssembleReturnsAllSummaries(t *testing.T) {
 		}
 		summaryIDs = append(summaryIDs, summary.SummaryID)
 
-		// Add summary to context_items
 		err = store.AppendContextSummary(ctx, conv.ConversationID, summary.SummaryID)
 		if err != nil {
 			t.Fatalf("AppendContextSummary: %v", err)
@@ -866,7 +855,6 @@ func TestSeahorseAssembleReturnsAllSummaries(t *testing.T) {
 		t.Fatalf("Assemble: %v", err)
 	}
 
-	// Check seahorse engine directly for how many summaries exist
 	result, err := engine.Assemble(ctx, sessionKey, seahorse.AssembleInput{Budget: 50000})
 	if err != nil {
 		t.Fatalf("engine.Assemble: %v", err)
@@ -991,7 +979,6 @@ func TestSeahorseAssembleSummaryNotInMessages(t *testing.T) {
 	mgr := &seahorseContextManager{engine: engine}
 	sessionKey := "test-no-dup-summary"
 
-	// Get the store to directly create a summary
 	store := engine.GetRetrieval().Store()
 	conv, err := store.GetOrCreateConversation(ctx, sessionKey)
 	if err != nil {
@@ -1006,7 +993,6 @@ func TestSeahorseAssembleSummaryNotInMessages(t *testing.T) {
 		})
 	}
 
-	// Create a summary
 	input := seahorse.CreateSummaryInput{
 		ConversationID: conv.ConversationID,
 		Kind:           seahorse.SummaryKindLeaf,
@@ -1079,7 +1065,6 @@ func TestSeahorseSteeringMessageIngested(t *testing.T) {
 	ctx := context.Background()
 	sessionKey := "test-steering-ingest"
 
-	// First turn: establish conversation
 	_, err := al.runAgentLoop(ctx, defaultAgent, processOptions{
 		SessionKey:      sessionKey,
 		Channel:         "cli",
@@ -1122,7 +1107,6 @@ func TestSeahorseSteeringMessageIngested(t *testing.T) {
 		t.Fatal("expected seahorseContextManager")
 	}
 
-	// Check DB for steering message
 	store := seahorseCM.engine.GetRetrieval().Store()
 	conv, err := store.GetOrCreateConversation(ctx, sessionKey)
 	if err != nil {
@@ -1236,7 +1220,6 @@ func TestSeahorseSummarizeSkipsCondensedWhenBelowThreshold(t *testing.T) {
 	threshold := int(float64(contextWindow) * seahorse.ContextThreshold)
 	t.Logf("Tokens before: %d, threshold: %d", tokensBefore, threshold)
 
-	// Trigger Summarize
 	_, err = al.runAgentLoop(ctx, defaultAgent, processOptions{
 		SessionKey:      sessionKey,
 		Channel:         "cli",

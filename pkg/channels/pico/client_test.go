@@ -135,7 +135,6 @@ func TestClientChannel_ConnectAndSend(t *testing.T) {
 	}
 	defer ch.Stop(ctx)
 
-	// Send a message
 	_, err = ch.Send(ctx, bus.OutboundMessage{
 		ChatID:  "pico_client:sess-1",
 		Content: "hello",
@@ -371,7 +370,6 @@ func TestClientChannel_ReceivesServerMessage(t *testing.T) {
 	}
 	defer ch.Stop(ctx)
 
-	// Send a message; the echo server replies with message.create
 	_, err = ch.Send(ctx, bus.OutboundMessage{
 		ChatID:  "pico_client:sess-echo",
 		Content: "ping",

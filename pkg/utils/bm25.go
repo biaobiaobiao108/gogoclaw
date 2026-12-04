@@ -1,15 +1,4 @@
 // Package utils provides shared, reusable algorithms.
-// This file implements a generic BM25 search engine.
-//
-// Usage:
-//
-//	type MyDoc struct { ID string; Body string }
-//
-//	corpus := []MyDoc{...}
-//	engine := bm25.New(corpus, func(d MyDoc) string {
-//	    return d.ID + " " + d.Body
-//	})
-//	results := engine.Search("my query", 5)
 package utils
 
 import (
@@ -17,8 +6,6 @@ import (
 	"sort"
 	"strings"
 )
-
-// ── Tuning defaults ───────────────────────────────────────────────────────────
 
 const (
 	// DefaultBM25K1 is the term-frequency saturation factor (typical range 1.2–2.0).

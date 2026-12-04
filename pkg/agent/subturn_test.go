@@ -46,7 +46,7 @@ func TestHardAbortRootCancelsRegisteredChild(t *testing.T) {
 	}
 }
 
-// ====================== Test Helper: Event Collector ======================
+// Test Helper: Event Collector
 type eventCollector struct {
 	mu     sync.Mutex
 	events []runtimeevents.Event
@@ -92,7 +92,7 @@ func (c *eventCollector) hasEventOfKind(kind runtimeevents.Kind) bool {
 	return false
 }
 
-// ====================== Main Test Function ======================
+// Main Test Function
 func TestSpawnSubTurn(t *testing.T) {
 	tests := []struct {
 		name          string
@@ -156,7 +156,6 @@ func TestSpawnSubTurn(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// Prepare parent Turn
 			parent := &turnState{
 				ctx:          context.Background(),
 				turnID:       "parent-1",
@@ -171,7 +170,6 @@ func TestSpawnSubTurn(t *testing.T) {
 			collector, collectCleanup := newEventCollector(t, al)
 			defer collectCleanup()
 
-			// Execute spawnSubTurn
 			result, err := spawnSubTurn(context.Background(), al, parent, tt.config)
 
 			// Assert errors
@@ -186,12 +184,10 @@ func TestSpawnSubTurn(t *testing.T) {
 				return
 			}
 
-			// Verify result
 			if result == nil {
 				t.Error("expected non-nil result")
 			}
 
-			// Verify event emission
 			time.Sleep(10 * time.Millisecond) // let event goroutine flush
 			if tt.wantSpawn {
 				if !collector.hasEventOfKind(runtimeevents.KindAgentSubTurnSpawn) {
@@ -204,7 +200,6 @@ func TestSpawnSubTurn(t *testing.T) {
 				}
 			}
 
-			// Verify turn tree
 			if len(parent.childTurnIDs) == 0 && !tt.wantDepthFail {
 				t.Error("child Turn not added to parent.childTurnIDs")
 			}
@@ -216,7 +211,7 @@ func TestSpawnSubTurn(t *testing.T) {
 	}
 }
 
-// ====================== Extra Independent Test: Ephemeral Session Isolation ======================
+// Extra Independent Test: Ephemeral Session Isolation
 func TestSpawnSubTurn_EphemeralSessionIsolation(t *testing.T) {
 	al, _, _, provider, cleanup := newTestAgentLoop(t)
 	_ = provider
@@ -259,7 +254,7 @@ func TestSpawnSubTurn_EphemeralSessionIsolation(t *testing.T) {
 	})
 }
 
-// ====================== Extra Independent Test: Result Delivery Path (Async) ======================
+// Extra Independent Test: Result Delivery Path (Async)
 func TestSpawnSubTurn_ResultDelivery(t *testing.T) {
 	al, _, _, provider, cleanup := newTestAgentLoop(t)
 	_ = provider
@@ -273,19 +268,17 @@ func TestSpawnSubTurn_ResultDelivery(t *testing.T) {
 		session:    &ephemeralSessionStore{},
 	}
 
-	// Set Async=true to test async result delivery through the unified queue.
 	cfg := SubTurnConfig{Model: "gpt-4o-mini", Tools: []tools.Tool{}, Async: true}
 
 	_, _ = spawnSubTurn(context.Background(), al, parent, cfg)
 
-	// Check if the unified delivery queue received the result.
 	delivery, ok := parent.nextAsyncDelivery()
 	if !ok || delivery.Result == nil {
 		t.Error("result did not enter the async delivery queue for async call")
 	}
 }
 
-// ====================== Extra Independent Test: Result Delivery Path (Sync) ======================
+// Extra Independent Test: Result Delivery Path (Sync)
 func TestSpawnSubTurn_ResultDeliverySync(t *testing.T) {
 	al, _, _, provider, cleanup := newTestAgentLoop(t)
 	_ = provider
@@ -318,7 +311,7 @@ func TestSpawnSubTurn_ResultDeliverySync(t *testing.T) {
 	}
 }
 
-// ====================== Extra Independent Test: Orphan Result Routing ======================
+// Extra Independent Test: Orphan Result Routing
 func TestSpawnSubTurn_OrphanResultRouting(t *testing.T) {
 	al, _, _, provider, cleanup := newTestAgentLoop(t)
 	_ = provider
@@ -363,7 +356,7 @@ func TestSpawnSubTurn_OrphanResultRouting(t *testing.T) {
 	}
 }
 
-// ====================== Extra Independent Test: Result Channel Registration ======================
+// Extra Independent Test: Result Channel Registration
 func TestSubTurnResultChannelRegistration(t *testing.T) {
 	al, _, _, provider, cleanup := newTestAgentLoop(t)
 	_ = provider
@@ -387,7 +380,7 @@ func TestSubTurnResultChannelRegistration(t *testing.T) {
 	_, _ = spawnSubTurn(context.Background(), al, parent, cfg)
 }
 
-// ====================== Extra Independent Test: Dequeue Pending SubTurn Results ======================
+// Extra Independent Test: Dequeue Pending SubTurn Results
 func TestDequeuePendingSubTurnResults(t *testing.T) {
 	al, _, _, provider, cleanup := newTestAgentLoop(t)
 	_ = provider
@@ -436,7 +429,7 @@ func TestDequeuePendingSubTurnResults(t *testing.T) {
 	}
 }
 
-// ====================== Extra Independent Test: Concurrency Semaphore ======================
+// Extra Independent Test: Concurrency Semaphore
 func TestSubTurnConcurrencySemaphore(t *testing.T) {
 	al, _, _, provider, cleanup := newTestAgentLoop(t)
 	_ = provider
@@ -478,7 +471,7 @@ func TestSubTurnConcurrencySemaphore(t *testing.T) {
 	}
 }
 
-// ====================== Extra Independent Test: Hard Abort Cascading ======================
+// Extra Independent Test: Hard Abort Cascading
 func TestHardAbortCascading(t *testing.T) {
 	al, _, _, provider, cleanup := newTestAgentLoop(t)
 	_ = provider
@@ -531,7 +524,6 @@ func TestHardAbortCascading(t *testing.T) {
 	default:
 	}
 
-	// Trigger Hard Abort via al.HardAbort (goes through steering.go → Finish(true))
 	err := al.HardAbort(sessionKey)
 	if err != nil {
 		t.Fatalf("HardAbort failed: %v", err)
@@ -563,7 +555,6 @@ func TestHardAbortPreservesSessionHistory(t *testing.T) {
 	_ = provider
 	defer cleanup()
 
-	// Create a session with initial history
 	sess := &ephemeralSessionStore{
 		history: []providers.Message{
 			{Role: "user", Content: "initial message 1"},
@@ -571,7 +562,6 @@ func TestHardAbortPreservesSessionHistory(t *testing.T) {
 		},
 	}
 
-	// Create a root turnState with initialHistoryLength = 2
 	rootTS := &turnState{
 		ctx:                  context.Background(),
 		turnID:               "test-session",
@@ -582,31 +572,26 @@ func TestHardAbortPreservesSessionHistory(t *testing.T) {
 		concurrencySem:       make(chan struct{}, 5),
 	}
 
-	// Register the turn state
 	al.activeTurnStates.Store("test-session", rootTS)
 
 	// Simulate adding messages during the turn (e.g., user input + assistant response)
 	sess.AddMessage("", "user", "new user message")
 	sess.AddMessage("", "assistant", "new assistant response")
 
-	// Verify history grew to 4 messages
 	if len(sess.GetHistory("")) != 4 {
 		t.Fatalf("expected 4 messages before abort, got %d", len(sess.GetHistory("")))
 	}
 
-	// Trigger HardAbort
 	err := al.HardAbort("test-session")
 	if err != nil {
 		t.Fatalf("HardAbort failed: %v", err)
 	}
 
-	// Verify history is retained.
 	finalHistory := sess.GetHistory("")
 	if len(finalHistory) != 4 {
 		t.Errorf("expected 4 messages after abort, got %d", len(finalHistory))
 	}
 
-	// Verify the content matches the initial state
 	if finalHistory[0].Content != "initial message 1" || finalHistory[1].Content != "initial response 1" {
 		t.Error("original history was modified")
 	}
@@ -648,7 +633,6 @@ func TestNestedSubTurnHierarchy(t *testing.T) {
 		}
 	}()
 
-	// Create a root turn
 	rootSession := &ephemeralSessionStore{}
 	rootTS := &turnState{
 		ctx:            context.Background(),
@@ -659,7 +643,6 @@ func TestNestedSubTurnHierarchy(t *testing.T) {
 		concurrencySem: make(chan struct{}, 5),
 	}
 
-	// Spawn a child (depth 1)
 	childCfg := SubTurnConfig{Model: "gpt-4o-mini"}
 	_, err := spawnSubTurn(context.Background(), al, rootTS, childCfg)
 	if err != nil {
@@ -668,7 +651,6 @@ func TestNestedSubTurnHierarchy(t *testing.T) {
 
 	time.Sleep(10 * time.Millisecond) // let event goroutine flush
 
-	// Verify we captured the spawn event
 	mu.Lock()
 	if len(spawnedTurns) != 1 {
 		t.Fatalf("expected 1 spawn event, got %d", len(spawnedTurns))
@@ -678,7 +660,6 @@ func TestNestedSubTurnHierarchy(t *testing.T) {
 	}
 	mu.Unlock()
 
-	// Verify root turn has the child in its childTurnIDs
 	rootTS.mu.Lock()
 	if len(rootTS.childTurnIDs) != 1 {
 		t.Errorf("expected root to have 1 child, got %d", len(rootTS.childTurnIDs))
@@ -760,7 +741,6 @@ func TestHardAbortOrderOfOperations(t *testing.T) {
 
 	al.activeTurnStates.Store("test-session-order", rootTS)
 
-	// Trigger HardAbort
 	err := al.HardAbort("test-session-order")
 	if err != nil {
 		t.Fatalf("HardAbort failed: %v", err)
@@ -774,7 +754,6 @@ func TestHardAbortOrderOfOperations(t *testing.T) {
 		t.Error("expected context to be canceled after HardAbort")
 	}
 
-	// Verify history is retained.
 	finalHistory := sess.GetHistory("")
 	if len(finalHistory) != 3 {
 		t.Errorf("expected 3 messages after abort, got %d", len(finalHistory))
@@ -799,7 +778,6 @@ func TestFinishedChannelClosedState(t *testing.T) {
 		deliveries: newAsyncDeliveryQueue(2),
 	}
 
-	// Verify Finished channel is blocking initially
 	select {
 	case <-ts.Finished():
 		t.Fatal("finished channel should block initially")
@@ -807,10 +785,8 @@ func TestFinishedChannelClosedState(t *testing.T) {
 		// Good
 	}
 
-	// Call Finish() with graceful finish
 	ts.Finish(false)
 
-	// Verify Finished channel is closed
 	select {
 	case _, ok := <-ts.Finished():
 		if ok {
@@ -820,7 +796,6 @@ func TestFinishedChannelClosedState(t *testing.T) {
 		t.Fatal("expected <-ts.Finished() to not block")
 	}
 
-	// Verify Finish() is idempotent
 	ts.Finish(false) // Should not panic
 
 	// A finished turn must not accept new asynchronous deliveries.
@@ -842,7 +817,6 @@ func TestFinalPollCapturesLateResults(t *testing.T) {
 
 	sessionKey := "test-session-final-poll"
 
-	// Register a turnState
 	ts := &turnState{
 		ctx:        context.Background(),
 		turnID:     sessionKey,
@@ -943,7 +917,7 @@ func (m *panicMockProvider) GetDefaultModel() string {
 	return "panic-model"
 }
 
-// ====================== Public API Tests ======================
+// Public API Tests
 
 // simpleMockProviderAPI for testing public APIs
 type simpleMockProviderAPI struct {
@@ -979,7 +953,6 @@ func TestGetActiveTurn(t *testing.T) {
 	}
 	al := NewAgentLoop(cfg, nil, &simpleMockProviderAPI{response: "ok"})
 
-	// Create a root turn state
 	rootCtx := context.Background()
 	rootTS := &turnState{
 		ctx:            rootCtx,
@@ -1131,7 +1104,6 @@ func TestInjectFollowUp(t *testing.T) {
 		t.Fatalf("InjectFollowUp failed: %v", err)
 	}
 
-	// Verify message was enqueued
 	if al.followUpQueue.len() != 1 {
 		t.Errorf("Expected 1 follow-up in queue, got %d", al.followUpQueue.len())
 	}
@@ -1174,7 +1146,6 @@ func TestAPIAliases(t *testing.T) {
 		t.Errorf("Steer failed: %v", err)
 	}
 
-	// Verify both messages were enqueued
 	if al.steering.len() != 2 {
 		t.Errorf("Expected 2 messages in queue, got %d", al.steering.len())
 	}
@@ -1213,7 +1184,6 @@ func TestInterruptHard_Alias(t *testing.T) {
 		t.Errorf("InterruptHard failed: %v", err)
 	}
 
-	// Verify turn was finished (removed from activeTurnStates)
 	info := al.GetActiveTurnBySession(sessionKey)
 	_ = info // turn may still be in map briefly; hard abort sets isFinished on the state
 }
@@ -1246,7 +1216,6 @@ func TestFinish_ConcurrentCalls(t *testing.T) {
 
 	wg.Wait()
 
-	// Verify the Finished() channel is closed
 	select {
 	case _, ok := <-parentTS.Finished():
 		if ok {
@@ -1256,7 +1225,6 @@ func TestFinish_ConcurrentCalls(t *testing.T) {
 		t.Error("Expected Finished() channel to be closed and readable without blocking")
 	}
 
-	// Verify isFinished is set
 	parentTS.mu.Lock()
 	if !parentTS.isFinished.Load() {
 		t.Error("Expected isFinished to be true")
@@ -1338,7 +1306,6 @@ func TestDeliverSubTurnResult_RaceWithFinish(t *testing.T) {
 	al.flushDeferredFollowUps(parentTS)
 	time.Sleep(20 * time.Millisecond) // let event goroutine flush
 
-	// Get final counts
 	mu.Lock()
 	finalDelivered := deliveredCount
 	finalOrphan := orphanCount
@@ -1386,7 +1353,6 @@ func TestConcurrencySemaphore_Timeout(t *testing.T) {
 	parentTS.ctx, parentTS.cancelFunc = context.WithCancel(ctx)
 	defer parentTS.Finish(false)
 
-	// Fill all concurrency slots
 	for i := 0; i < testMaxConcurrentSubTurns; i++ {
 		parentTS.concurrencySem <- struct{}{}
 	}
@@ -1423,7 +1389,6 @@ func TestConcurrencySemaphore_Timeout(t *testing.T) {
 
 	t.Logf("Timeout occurred after %v with error: %v", elapsed, err)
 
-	// Clean up - drain the semaphore
 	for i := 0; i < testMaxConcurrentSubTurns; i++ {
 		<-parentTS.concurrencySem
 	}
@@ -1445,14 +1410,12 @@ func TestEphemeralSession_AutoTruncate(t *testing.T) {
 		t.Errorf("Expected history length %d, got %d", maxEphemeralHistorySize, len(history))
 	}
 
-	// Verify we kept the most recent messages
 	lastMsg := history[len(history)-1]
 	expectedContent := fmt.Sprintf("message-%d", maxEphemeralHistorySize+20-1)
 	if lastMsg.Content != expectedContent {
 		t.Errorf("Expected last message to be %q, got %q", expectedContent, lastMsg.Content)
 	}
 
-	// Verify the oldest messages were discarded
 	firstMsg := history[0]
 	expectedFirstContent := fmt.Sprintf("message-%d", 20) // First 20 were discarded
 	if firstMsg.Content != expectedFirstContent {
@@ -1487,7 +1450,6 @@ func TestContextWrapping_SingleLayer(t *testing.T) {
 	parentTS.ctx, parentTS.cancelFunc = context.WithCancel(ctx)
 	defer parentTS.Finish(false)
 
-	// Spawn a sub-turn
 	subTurnCfg := SubTurnConfig{
 		Model: "gpt-4o-mini",
 		Async: false,
@@ -1534,7 +1496,6 @@ func TestSyncSubTurn_NoChannelDelivery(t *testing.T) {
 	parentTS.ctx, parentTS.cancelFunc = context.WithCancel(ctx)
 	defer parentTS.Finish(false)
 
-	// Spawn a SYNCHRONOUS sub-turn (Async=false)
 	subTurnCfg := SubTurnConfig{
 		Model: "gpt-4o-mini",
 		Async: false, // Synchronous - should NOT deliver to channel
@@ -1582,7 +1543,6 @@ func TestAsyncSubTurn_ChannelDelivery(t *testing.T) {
 	parentTS.ctx, parentTS.cancelFunc = context.WithCancel(ctx)
 	defer parentTS.Finish(false)
 
-	// Spawn an ASYNCHRONOUS sub-turn (Async=true)
 	subTurnCfg := SubTurnConfig{
 		Model: "gpt-4o-mini",
 		Async: true, // Asynchronous - SHOULD deliver to channel
@@ -1781,7 +1741,7 @@ func TestSpawnDuringAbort_RaceCondition(t *testing.T) {
 	t.Log("Race condition handled gracefully - no panic or deadlock")
 }
 
-// ====================== Slow SubTurn Cancellation Test ======================
+// Slow SubTurn Cancellation Test
 
 // slowMockProvider simulates a slow LLM call that takes a long time to complete.
 // This is used to test the scenario where a parent turn finishes before the child SubTurn.
@@ -1878,7 +1838,6 @@ func TestAsyncSubTurn_ParentFinishesEarly(t *testing.T) {
 	t.Log("Parent finishing early...")
 	parentTS.Finish(false)
 
-	// Wait for SubTurn to complete (or be canceled)
 	wg.Wait()
 
 	if subTurnErr != nil {
@@ -1945,10 +1904,8 @@ func TestAsyncSubTurn_ParentWaitsForChild(t *testing.T) {
 	wg.Wait()
 	t.Log("SubTurn completed, parent now finishing")
 
-	// Now parent can finish safely
 	parentTS.Finish(false)
 
-	// Check the result
 	if subTurnErr != nil {
 		if errors.Is(subTurnErr, context.Canceled) {
 			t.Errorf("SubTurn should NOT have been canceled: %v", subTurnErr)
@@ -1962,13 +1919,12 @@ func TestAsyncSubTurn_ParentWaitsForChild(t *testing.T) {
 		}
 	}
 
-	// Check unified delivery queue.
 	if delivery, ok := parentTS.nextAsyncDelivery(); ok && delivery.Result != nil {
 		t.Logf("Result queued for delivery: %s", delivery.Result.ForLLM)
 	}
 }
 
-// ====================== Graceful vs Hard Finish Tests ======================
+// Graceful vs Hard Finish Tests
 
 // TestFinish_GracefulVsHard verifies the behavior difference between:
 // - Finish(false): graceful finish, signals parentEnded but doesn't cancel children
@@ -1990,7 +1946,6 @@ func TestFinish_GracefulVsHard(t *testing.T) {
 		// Finish gracefully
 		ts.Finish(false)
 
-		// Verify parentEnded is set
 		if !ts.parentEnded.Load() {
 			t.Error("parentEnded should be true after graceful finish")
 		}
@@ -2103,14 +2058,12 @@ func TestSubTurn_IndependentContext(t *testing.T) {
 		_, subTurnErr = spawnSubTurn(parentTS.ctx, al, parentTS, subTurnCfg)
 	}()
 
-	// Let SubTurn start
 	time.Sleep(50 * time.Millisecond)
 
 	// Parent finishes gracefully (should NOT cancel SubTurn)
 	parentTS.Finish(false)
 	t.Log("Parent finished gracefully, SubTurn should continue")
 
-	// Wait for SubTurn to complete
 	wg.Wait()
 
 	// SubTurn should complete without context canceled error
@@ -2127,7 +2080,7 @@ func TestSubTurn_IndependentContext(t *testing.T) {
 	}
 }
 
-// ====================== TargetAgentID Tests ======================
+// TargetAgentID Tests
 
 // modelRecordingProvider captures the model passed to Chat for test assertions.
 type modelRecordingProvider struct {

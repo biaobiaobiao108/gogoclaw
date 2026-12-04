@@ -35,7 +35,7 @@ type CreateSummaryInput struct {
 	ParentIDs            []string // For condensed: child summary IDs being condensed
 }
 
-// --- Conversation Operations ---
+// Conversation Operations
 
 // GetOrCreateConversation returns the conversation for a sessionKey, creating if needed.
 func (s *Store) GetOrCreateConversation(ctx context.Context, sessionKey string) (*Conversation, error) {
@@ -187,7 +187,7 @@ func (s *Store) getMessageTimeRange(ctx context.Context, convID int64) (time.Tim
 	return oldest, newest, nil
 }
 
-// --- Message Operations ---
+// Message Operations
 
 // AddMessage appends a message to a conversation.
 func (s *Store) AddMessage(ctx context.Context, convID int64, role, content string, tokenCount int) (*Message, error) {
@@ -539,7 +539,7 @@ func (s *Store) loadMessageParts(ctx context.Context, msgID int64) ([]MessagePar
 	return parts, nil
 }
 
-// --- Summary Operations ---
+// Summary Operations
 
 // CreateSummary creates a new summary and indexes it in FTS5.
 func (s *Store) CreateSummary(ctx context.Context, input CreateSummaryInput) (*Summary, error) {
@@ -757,7 +757,7 @@ func (s *Store) GetRootSummaries(ctx context.Context, convID int64) ([]Summary, 
 	return s.scanSummaries(rows)
 }
 
-// --- Context Item Operations ---
+// Context Item Operations
 
 // GetContextItems retrieves context items for a conversation, ordered by ordinal.
 func (s *Store) GetContextItems(ctx context.Context, convID int64) ([]ContextItem, error) {
@@ -1350,7 +1350,7 @@ func (s *Store) GetSummarySubtree(ctx context.Context, summaryID string) ([]Summ
 	return nodes, nil
 }
 
-// --- Search Operations ---
+// Search Operations
 
 // SearchSummaries performs full-text search on summaries.
 func (s *Store) SearchSummaries(ctx context.Context, input SearchInput) ([]SearchResult, error) {
@@ -1627,7 +1627,7 @@ func (s *Store) scanMessageSearchResults(rows *sql.Rows, withRank bool) ([]Searc
 	return results, nil
 }
 
-// --- Helpers ---
+// Helpers
 
 func (s *Store) scanSummary(ctx context.Context, where string, args ...any) (*Summary, error) {
 	row := s.db.QueryRowContext(ctx,

@@ -99,7 +99,6 @@ func TestMCPToolStructuredContentEncodingFailure(t *testing.T) {
 	}
 }
 
-// MockMCPManager is a mock implementation of MCPManager interface for testing
 type MockMCPManager struct {
 	callToolFunc func(ctx context.Context, serverName, toolName string, arguments map[string]any) (*mcp.CallToolResult, error)
 }
@@ -142,7 +141,6 @@ func TestNewMCPTool(t *testing.T) {
 	if mcpTool == nil {
 		t.Fatal("NewMCPTool should not return nil")
 	}
-	// Verify tool properties we can access
 	if mcpTool.Name() != "mcp_test_server_test_tool" {
 		t.Errorf("Expected tool name with prefix, got '%s'", mcpTool.Name())
 	}
@@ -374,7 +372,6 @@ func TestMCPTool_Parameters(t *testing.T) {
 func TestMCPTool_Execute_Success(t *testing.T) {
 	manager := &MockMCPManager{
 		callToolFunc: func(ctx context.Context, serverName, toolName string, arguments map[string]any) (*mcp.CallToolResult, error) {
-			// Verify correct parameters passed
 			if serverName != "github" {
 				t.Errorf("Expected serverName 'github', got '%s'", serverName)
 			}

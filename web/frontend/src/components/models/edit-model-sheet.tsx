@@ -170,7 +170,6 @@ export function EditModelSheet({
       setModelValidation(null)
       setFetchedModels([])
       setCatalogModels([])
-      // Load matching catalog models
       const providerKey = getCanonicalProviderKey(
         model.provider,
         providerOptions,

@@ -16,7 +16,7 @@ func openTestStore(t *testing.T) *Store {
 	return &Store{db: db}
 }
 
-// --- Conversation Operations ---
+// Conversation Operations
 
 func TestStoreGetOrCreateConversation(t *testing.T) {
 	s := openTestStore(t)
@@ -79,7 +79,7 @@ func TestStoreGetConversationBySessionKey(t *testing.T) {
 	}
 }
 
-// --- Conversation Clear ---
+// Conversation Clear
 
 func TestStoreClearConversation(t *testing.T) {
 	s := openTestStore(t)
@@ -90,7 +90,6 @@ func TestStoreClearConversation(t *testing.T) {
 		t.Fatalf("create conversation: %v", err)
 	}
 
-	// Add messages
 	msg1, err := s.AddMessage(ctx, conv.ConversationID, "user", "hello", 5)
 	if err != nil {
 		t.Fatalf("add message 1: %v", err)
@@ -100,7 +99,6 @@ func TestStoreClearConversation(t *testing.T) {
 		t.Fatalf("add message 2: %v", err)
 	}
 
-	// Add a summary
 	_, err = s.CreateSummary(ctx, CreateSummaryInput{
 		ConversationID: conv.ConversationID,
 		Content:        "test summary",
@@ -111,7 +109,6 @@ func TestStoreClearConversation(t *testing.T) {
 		t.Fatalf("create summary: %v", err)
 	}
 
-	// Verify data exists
 	msgs, err := s.GetMessages(ctx, conv.ConversationID, 0, 0)
 	if err != nil {
 		t.Fatalf("get messages before clear: %v", err)
@@ -133,7 +130,6 @@ func TestStoreClearConversation(t *testing.T) {
 		t.Fatalf("clear conversation: %v", err)
 	}
 
-	// Verify all data is gone
 	msgs, err = s.GetMessages(ctx, conv.ConversationID, 0, 0)
 	if err != nil {
 		t.Fatalf("get messages after clear: %v", err)
@@ -406,7 +402,7 @@ func TestStoreUpdateMessageReasoningContent(t *testing.T) {
 	}
 }
 
-// --- Summary Operations ---
+// Summary Operations
 
 func TestStoreCreateAndGetSummary(t *testing.T) {
 	s := openTestStore(t)
@@ -457,7 +453,6 @@ func TestStoreSummaryDAG(t *testing.T) {
 
 	conv, _ := s.GetOrCreateConversation(ctx, "agent:test")
 
-	// Create leaf summaries
 	leaf1, _ := s.CreateSummary(ctx, CreateSummaryInput{
 		ConversationID: conv.ConversationID,
 		Kind:           SummaryKindLeaf,
@@ -473,7 +468,6 @@ func TestStoreSummaryDAG(t *testing.T) {
 		TokenCount:     100,
 	})
 
-	// Create condensed summary with parents (the children being condensed)
 	condensed, _ := s.CreateSummary(ctx, CreateSummaryInput{
 		ConversationID:       conv.ConversationID,
 		Kind:                 SummaryKindCondensed,
@@ -508,7 +502,6 @@ func TestStoreSummaryDAG(t *testing.T) {
 		t.Errorf("parent IDs = %v, want both %s and %s", parentIDs, leaf1.SummaryID, leaf2.SummaryID)
 	}
 
-	// Get children (summaries that have this one as parent)
 	children, err := s.GetSummaryChildren(ctx, condensed.SummaryID)
 	if err != nil {
 		t.Fatalf("GetSummaryChildren: %v", err)
@@ -563,7 +556,6 @@ func TestStoreGetRootSummaries(t *testing.T) {
 
 	conv, _ := s.GetOrCreateConversation(ctx, "agent:test")
 
-	// Create 2 leaf summaries
 	leaf1, _ := s.CreateSummary(ctx, CreateSummaryInput{
 		ConversationID: conv.ConversationID, Kind: SummaryKindLeaf, Depth: 0, Content: "l1", TokenCount: 10,
 	})
@@ -593,7 +585,7 @@ func TestStoreGetRootSummaries(t *testing.T) {
 	}
 }
 
-// --- Context Item Operations ---
+// Context Item Operations
 
 func TestStoreContextItems(t *testing.T) {
 	s := openTestStore(t)
@@ -678,7 +670,6 @@ func TestStoreReplaceContextRangeWithSummary(t *testing.T) {
 	}
 	s.UpsertContextItems(ctx, conv.ConversationID, items)
 
-	// Create a summary
 	summary, _ := s.CreateSummary(ctx, CreateSummaryInput{
 		ConversationID: conv.ConversationID, Kind: SummaryKindLeaf, Depth: 0,
 		Content: "summary", TokenCount: 5,
@@ -727,7 +718,6 @@ func TestStoreReplaceContextRangeResequenceOrdinals(t *testing.T) {
 
 	conv, _ := s.GetOrCreateConversation(ctx, "agent:test-resequence")
 
-	// Create 5 messages with DENSE ordinals (no gaps) to trigger conflict
 	msgs := make([]int64, 5)
 	for i := 0; i < 5; i++ {
 		m, _ := s.AddMessage(ctx, conv.ConversationID, "user", fmt.Sprintf("msg%d", i), 2)
@@ -762,7 +752,6 @@ func TestStoreReplaceContextRangeResequenceOrdinals(t *testing.T) {
 	}
 	s.UpsertContextItems(ctx, conv.ConversationID, items)
 
-	// Create a summary
 	summary, _ := s.CreateSummary(ctx, CreateSummaryInput{
 		ConversationID: conv.ConversationID, Kind: SummaryKindLeaf, Depth: 0,
 		Content: "summary", TokenCount: 5,
@@ -842,7 +831,6 @@ func TestResequenceContextItemsTxAssignsUniqueOrdinals(t *testing.T) {
 
 	conv, _ := s.GetOrCreateConversation(ctx, "agent:test-resequence-direct")
 
-	// Create messages
 	msgs := make([]int64, 5)
 	for i := 0; i < 5; i++ {
 		m, _ := s.AddMessage(ctx, conv.ConversationID, "user", fmt.Sprintf("msg%d", i), 2)
@@ -871,13 +859,11 @@ func TestResequenceContextItemsTxAssignsUniqueOrdinals(t *testing.T) {
 	}
 	s.UpsertContextItems(ctx, conv.ConversationID, items)
 
-	// Create a summary
 	summary, _ := s.CreateSummary(ctx, CreateSummaryInput{
 		ConversationID: conv.ConversationID, Kind: SummaryKindLeaf, Depth: 0,
 		Content: "summary", TokenCount: 5,
 	})
 
-	// Call resequenceContextItemsTx directly via a transaction
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		t.Fatalf("BeginTx: %v", err)
@@ -890,7 +876,6 @@ func TestResequenceContextItemsTxAssignsUniqueOrdinals(t *testing.T) {
 	}
 	tx.Commit()
 
-	// Verify ordinals are unique and properly spaced
 	result, _ := s.GetContextItems(ctx, conv.ConversationID)
 	// Should have 6 items: 5 original messages + 1 new summary
 	if len(result) != 6 {
@@ -966,7 +951,6 @@ func TestStoreGetMaxOrdinal(t *testing.T) {
 		t.Errorf("max ordinal (empty) = %d, want 0", maxOrd)
 	}
 
-	// Add items
 	msg1, _ := s.AddMessage(ctx, conv.ConversationID, "user", "a", 1)
 	msg2, _ := s.AddMessage(ctx, conv.ConversationID, "user", "b", 1)
 	s.UpsertContextItems(ctx, conv.ConversationID, []ContextItem{
@@ -980,7 +964,7 @@ func TestStoreGetMaxOrdinal(t *testing.T) {
 	}
 }
 
-// --- GetDistinctDepthsInContext ---
+// GetDistinctDepthsInContext
 
 func TestStoreGetDistinctDepthsInContext(t *testing.T) {
 	s := openTestStore(t)
@@ -997,7 +981,6 @@ func TestStoreGetDistinctDepthsInContext(t *testing.T) {
 		t.Errorf("empty context: depths = %v, want []", depths)
 	}
 
-	// Add leaf summaries at depth 0
 	now := time.Now().UTC()
 	s1, _ := s.CreateSummary(ctx, CreateSummaryInput{
 		ConversationID: conv.ConversationID, Kind: SummaryKindLeaf, Depth: 0,
@@ -1023,7 +1006,6 @@ func TestStoreGetDistinctDepthsInContext(t *testing.T) {
 		t.Errorf("depths = %v, want [0]", depths)
 	}
 
-	// Add condensed at depth 1
 	c1, _ := s.CreateSummary(ctx, CreateSummaryInput{
 		ConversationID: conv.ConversationID, Kind: SummaryKindCondensed, Depth: 1,
 		Content: "condensed1", TokenCount: 15, ParentIDs: []string{s1.SummaryID, s2.SummaryID},
@@ -1044,7 +1026,7 @@ func TestStoreGetDistinctDepthsInContext(t *testing.T) {
 	}
 }
 
-// --- GetSummarySubtree ---
+// GetSummarySubtree
 
 func TestStoreGetSummarySubtree(t *testing.T) {
 	s := openTestStore(t)
@@ -1052,7 +1034,6 @@ func TestStoreGetSummarySubtree(t *testing.T) {
 
 	conv, _ := s.GetOrCreateConversation(ctx, "agent:test")
 
-	// Create leaf summaries
 	now := time.Now().UTC()
 	l1, _ := s.CreateSummary(ctx, CreateSummaryInput{
 		ConversationID: conv.ConversationID, Kind: SummaryKindLeaf, Depth: 0,
@@ -1073,7 +1054,6 @@ func TestStoreGetSummarySubtree(t *testing.T) {
 		Content: "condensed1", TokenCount: 15, ParentIDs: []string{l1.SummaryID, l2.SummaryID},
 	})
 
-	// Get subtree from c1
 	nodes, err := s.GetSummarySubtree(ctx, c1.SummaryID)
 	if err != nil {
 		t.Fatalf("GetSummarySubtree: %v", err)
@@ -1091,7 +1071,6 @@ func TestStoreGetSummarySubtree(t *testing.T) {
 		}
 	}
 
-	// Verify c1 has depth-from-root 0
 	for _, n := range nodes {
 		if n.SummaryID == c1.SummaryID && n.DepthFromRoot != 0 {
 			t.Errorf("c1 depth-from-root = %d, want 0", n.DepthFromRoot)
@@ -1099,7 +1078,7 @@ func TestStoreGetSummarySubtree(t *testing.T) {
 	}
 }
 
-// --- Search with Rank and Time Filters ---
+// Search with Rank and Time Filters
 
 func TestStoreSearchSummariesWithRank(t *testing.T) {
 	s := openTestStore(t)
@@ -1143,7 +1122,6 @@ func TestStoreSearchSummariesWithTimeFilter(t *testing.T) {
 
 	conv, _ := s.GetOrCreateConversation(ctx, "agent:test")
 
-	// Create a summary
 	s.CreateSummary(ctx, CreateSummaryInput{
 		ConversationID: conv.ConversationID, Kind: SummaryKindLeaf, Depth: 0,
 		Content: "important meeting notes", TokenCount: 10,
@@ -1202,7 +1180,6 @@ func TestSearchMessagesUsesFTS5(t *testing.T) {
 	conv, _ := s.GetOrCreateConversation(ctx, "test:fts5-messages")
 	convID := conv.ConversationID
 
-	// Add messages with searchable content
 	s.AddMessage(ctx, convID, "user", "The quick brown fox jumps over the lazy dog", 10)
 	s.AddMessage(ctx, convID, "assistant", "A response about something else entirely", 10)
 	s.AddMessage(ctx, convID, "user", "Five boxing wizards jump quickly at dawn", 10)
@@ -1239,13 +1216,11 @@ func TestMessagesFTSTriggers(t *testing.T) {
 	conv, _ := s.GetOrCreateConversation(ctx, "test:fts-triggers")
 	convID := conv.ConversationID
 
-	// Insert a message
 	_, err := s.AddMessage(ctx, convID, "user", "database migration completed successfully", 10)
 	if err != nil {
 		t.Fatalf("AddMessage: %v", err)
 	}
 
-	// Verify FTS table was populated by INSERT trigger
 	var count int
 	err = s.db.QueryRowContext(ctx,
 		"SELECT count(*) FROM messages_fts WHERE messages_fts MATCH 'migration'",
@@ -1257,7 +1232,6 @@ func TestMessagesFTSTriggers(t *testing.T) {
 		t.Errorf("messages_fts should have 1 row after INSERT, got %d", count)
 	}
 
-	// Verify the content column has the right text
 	var content string
 	err = s.db.QueryRowContext(ctx,
 		"SELECT content FROM messages_fts WHERE messages_fts MATCH 'migration'",
@@ -1277,7 +1251,6 @@ func TestSearchMessagesWithTimeFilter(t *testing.T) {
 	conv, _ := s.GetOrCreateConversation(ctx, "test:msg-time")
 	convID := conv.ConversationID
 
-	// Add messages
 	s.AddMessage(ctx, convID, "user", "important deployment notes", 10)
 
 	// Search with Since filter (1 hour ago → should match)
@@ -1367,14 +1340,12 @@ func TestStoreReplaceContextItemsWithSummary(t *testing.T) {
 
 	conv, _ := s.GetOrCreateConversation(ctx, "agent:test-replace-items")
 
-	// Create messages
 	msgs := make([]int64, 5)
 	for i := 0; i < 5; i++ {
 		m, _ := s.AddMessage(ctx, conv.ConversationID, "user", fmt.Sprintf("msg%d", i), 2)
 		msgs[i] = m.ID
 	}
 
-	// Create summaries
 	summaries := make([]string, 3)
 	for i := 0; i < 3; i++ {
 		sum, _ := s.CreateSummary(ctx, CreateSummaryInput{
@@ -1397,7 +1368,6 @@ func TestStoreReplaceContextItemsWithSummary(t *testing.T) {
 	}
 	s.UpsertContextItems(ctx, conv.ConversationID, items)
 
-	// Create a new summary to replace with
 	newSummary, _ := s.CreateSummary(ctx, CreateSummaryInput{
 		ConversationID: conv.ConversationID,
 		Kind:           SummaryKindCondensed,
@@ -1422,7 +1392,6 @@ func TestStoreReplaceContextItemsWithSummary(t *testing.T) {
 		t.Fatalf("expected 3 items after replace, got %d", len(result))
 	}
 
-	// Verify message at ordinal 200 is preserved
 	messagePreserved := false
 	for _, item := range result {
 		if item.ItemType == "message" && item.MessageID == msgs[1] {
@@ -1434,7 +1403,6 @@ func TestStoreReplaceContextItemsWithSummary(t *testing.T) {
 		t.Error("message at ordinal 200 should have been preserved")
 	}
 
-	// Verify summary2 at ordinal 400 is preserved
 	summary2Preserved := false
 	for _, item := range result {
 		if item.ItemType == "summary" && item.SummaryID == summaries[2] {
@@ -1446,7 +1414,6 @@ func TestStoreReplaceContextItemsWithSummary(t *testing.T) {
 		t.Error("summary2 at ordinal 400 should have been preserved")
 	}
 
-	// Verify new summary exists
 	newSummaryFound := false
 	for _, item := range result {
 		if item.ItemType == "summary" && item.SummaryID == newSummary.SummaryID {

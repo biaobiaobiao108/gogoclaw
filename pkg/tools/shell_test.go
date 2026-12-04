@@ -1234,7 +1234,6 @@ func TestShellTool_PTY_AllowedCommands(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEmpty(t, resp.SessionID)
 
-	// Clean up
 	tool.Execute(ctx, map[string]any{
 		"action":    "kill",
 		"sessionId": resp.SessionID,
@@ -1269,7 +1268,6 @@ func TestShellTool_PTY_WriteRead(t *testing.T) {
 	err = json.Unmarshal([]byte(result.ForLLM), &resp)
 	require.NoError(t, err)
 
-	// Write some input to cat
 	writeResult := tool.Execute(ctx, map[string]any{
 		"action":    "write",
 		"sessionId": resp.SessionID,
@@ -1277,10 +1275,8 @@ func TestShellTool_PTY_WriteRead(t *testing.T) {
 	})
 	require.False(t, writeResult.IsError, "write should succeed: %s", writeResult.ForLLM)
 
-	// Give cat time to process and output
 	time.Sleep(200 * time.Millisecond)
 
-	// Read the output
 	readResult := tool.Execute(ctx, map[string]any{
 		"action":    "read",
 		"sessionId": resp.SessionID,
@@ -1294,7 +1290,6 @@ func TestShellTool_PTY_WriteRead(t *testing.T) {
 	// PTY output should contain "hello"
 	require.Contains(t, readResp.Output, "hello")
 
-	// Clean up
 	tool.Execute(ctx, map[string]any{
 		"action":    "kill",
 		"sessionId": resp.SessionID,
@@ -1340,7 +1335,6 @@ func TestShellTool_PTY_Poll(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "running", pollResp.Status)
 
-	// Wait for sleep to complete
 	time.Sleep(2500 * time.Millisecond)
 
 	// Poll should show done
@@ -1389,7 +1383,6 @@ func TestShellTool_PTY_Kill(t *testing.T) {
 	})
 	require.False(t, killResult.IsError, "kill should succeed: %s", killResult.ForLLM)
 
-	// Verify kill response shows done status
 	var killResp ExecResponse
 	err = json.Unmarshal([]byte(killResult.ForLLM), &killResp)
 	require.NoError(t, err)
@@ -1430,7 +1423,6 @@ func TestShellTool_Write_Read_NonPTY(t *testing.T) {
 	err = json.Unmarshal([]byte(result.ForLLM), &resp)
 	require.NoError(t, err)
 
-	// Write some input to cat
 	writeResult := tool.Execute(ctx, map[string]any{
 		"action":    "write",
 		"sessionId": resp.SessionID,
@@ -1438,10 +1430,8 @@ func TestShellTool_Write_Read_NonPTY(t *testing.T) {
 	})
 	require.False(t, writeResult.IsError, "write should succeed: %s", writeResult.ForLLM)
 
-	// Give cat time to process and output
 	time.Sleep(200 * time.Millisecond)
 
-	// Read the output
 	readResult := tool.Execute(ctx, map[string]any{
 		"action":    "read",
 		"sessionId": resp.SessionID,
@@ -1453,7 +1443,6 @@ func TestShellTool_Write_Read_NonPTY(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, readResp.Output, "hello world")
 
-	// Clean up
 	tool.Execute(ctx, map[string]any{
 		"action":    "kill",
 		"sessionId": resp.SessionID,
@@ -1545,7 +1534,6 @@ func TestShellTool_ProcessGroupKill(t *testing.T) {
 	err = json.Unmarshal([]byte(result.ForLLM), &resp)
 	require.NoError(t, err)
 
-	// Give time for child processes to spawn
 	time.Sleep(500 * time.Millisecond)
 
 	// Kill the session - should kill the entire process group
@@ -1555,7 +1543,6 @@ func TestShellTool_ProcessGroupKill(t *testing.T) {
 	})
 	require.False(t, killResult.IsError, "kill should succeed: %s", killResult.ForLLM)
 
-	// Verify kill response shows done status
 	var killResp ExecResponse
 	err = json.Unmarshal([]byte(killResult.ForLLM), &killResp)
 	require.NoError(t, err)
@@ -1606,7 +1593,6 @@ func TestShellTool_PTY_ProcessGroupKill(t *testing.T) {
 	err = json.Unmarshal([]byte(result.ForLLM), &resp)
 	require.NoError(t, err)
 
-	// Give time for child processes to spawn
 	time.Sleep(500 * time.Millisecond)
 
 	// Kill the session - should kill the entire process group
@@ -1616,7 +1602,6 @@ func TestShellTool_PTY_ProcessGroupKill(t *testing.T) {
 	})
 	require.False(t, killResult.IsError, "kill should succeed: %s", killResult.ForLLM)
 
-	// Verify kill response shows done status
 	var killResp ExecResponse
 	err = json.Unmarshal([]byte(killResult.ForLLM), &killResp)
 	require.NoError(t, err)
@@ -1809,10 +1794,8 @@ func TestShellTool_Background_ReadAfterExit(t *testing.T) {
 	require.NotEmpty(t, resp.SessionID)
 	sessionID := resp.SessionID
 
-	// Wait for process to exit (sleep 1 + some buffer)
 	time.Sleep(1500 * time.Millisecond)
 
-	// Poll to verify process is done
 	pollResult := tool.Execute(ctx, map[string]any{
 		"action":    "poll",
 		"sessionId": sessionID,

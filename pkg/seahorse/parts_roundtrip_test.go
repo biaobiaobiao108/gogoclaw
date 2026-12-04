@@ -6,11 +6,9 @@ import (
 	"time"
 )
 
-// =============================================================================
 // Bug 1: formatMessagesForSummary ignores Parts
 // - formatMessagesForSummary only reads m.Content, empty for Part-based messages
 // - truncateSummary has same issue
-// =============================================================================
 
 func TestFormatMessagesForSummaryIncludesParts(t *testing.T) {
 	ts := time.Date(2025, 1, 1, 12, 0, 0, 0, time.UTC)
@@ -97,10 +95,8 @@ func TestTruncateSummaryIncludesParts(t *testing.T) {
 	}
 }
 
-// =============================================================================
 // Bug 2: SearchMessages cannot find Part-based messages
 // - FTS5 indexes empty content, LIKE queries empty content
-// =============================================================================
 
 func TestSearchMessagesFindsPartBasedMessages(t *testing.T) {
 	s := openTestStore(t)
@@ -109,7 +105,6 @@ func TestSearchMessagesFindsPartBasedMessages(t *testing.T) {
 	conv, _ := s.GetOrCreateConversation(ctx, "agent:search-parts")
 	convID := conv.ConversationID
 
-	// Add a plain message (searchable)
 	s.AddMessage(ctx, convID, "user", "list the files please", 5)
 
 	// Add a Part-based message (tool_use) — currently NOT searchable

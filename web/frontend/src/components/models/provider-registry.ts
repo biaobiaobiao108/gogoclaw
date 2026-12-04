@@ -17,10 +17,8 @@ export interface ProviderCatalogEntry {
   aliases: string[]
 }
 
-// Frontend still needs the same trim/lower normalization as the backend
-// NormalizeProvider before it can look up canonical IDs in provider_options.
-// This helper does not define provider semantics; aliases and canonical IDs
-// still come entirely from the backend payload.
+// Normalization must match the backend before frontend code can look up
+// canonical provider IDs; aliases and provider semantics come from the API.
 function normalizeProvider(provider?: string): string {
   return provider?.trim().toLowerCase() || ""
 }

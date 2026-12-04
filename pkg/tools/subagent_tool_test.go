@@ -8,7 +8,6 @@ import (
 	"github.com/biaobiaobiao108/gogoclaw/pkg/providers"
 )
 
-// MockLLMProvider is a test implementation of LLMProvider
 type MockLLMProvider struct {
 	lastOptions map[string]any
 }
@@ -49,7 +48,6 @@ func TestSubagentManager_SetLLMOptions_AppliesToRunToolLoop(t *testing.T) {
 	manager := NewSubagentManager(provider, "test-model", "/tmp/test")
 	manager.SetLLMOptions(2048, 0.6)
 
-	// Verify options are set on manager
 	if manager.maxTokens != 2048 {
 		t.Errorf("manager.maxTokens = %d, want 2048", manager.maxTokens)
 	}
@@ -101,18 +99,15 @@ func TestSubagentTool_Parameters(t *testing.T) {
 		t.Error("Parameters should not be nil")
 	}
 
-	// Check type
 	if params["type"] != "object" {
 		t.Errorf("Expected type 'object', got: %v", params["type"])
 	}
 
-	// Check properties
 	props, ok := params["properties"].(map[string]any)
 	if !ok {
 		t.Fatal("Properties should be a map")
 	}
 
-	// Verify task parameter
 	task, ok := props["task"].(map[string]any)
 	if !ok {
 		t.Fatal("Task parameter should exist")
@@ -121,7 +116,6 @@ func TestSubagentTool_Parameters(t *testing.T) {
 		t.Errorf("Task type should be 'string', got: %v", task["type"])
 	}
 
-	// Verify label parameter
 	label, ok := props["label"].(map[string]any)
 	if !ok {
 		t.Fatal("Label parameter should exist")
@@ -155,7 +149,6 @@ func TestSubagentTool_Execute_Success(t *testing.T) {
 
 	result := tool.Execute(ctx, args)
 
-	// Verify basic ToolResult structure
 	if result == nil {
 		t.Fatal("Result should not be nil")
 	}
@@ -183,7 +176,6 @@ func TestSubagentTool_Execute_Success(t *testing.T) {
 		t.Errorf("ForUser should contain task completion, got: %s", result.ForUser)
 	}
 
-	// Verify ForLLM contains full details
 	if result.ForLLM == "" {
 		t.Error("ForLLM should contain full details")
 	}
@@ -304,7 +296,6 @@ func TestSubagentTool_ForUserTruncation(t *testing.T) {
 
 	ctx := context.Background()
 
-	// Create a task that will generate long response
 	longTask := strings.Repeat("This is a very long task description. ", 100)
 	args := map[string]any{
 		"task":  longTask,

@@ -156,7 +156,6 @@ func TestSearchBM25_ZeroMaxResults(t *testing.T) {
 func TestToolRegistry_SearchLimitsAndCoreFiltering(t *testing.T) {
 	reg := NewToolRegistry()
 
-	// Add 1 Core and 10 Hidden, all containing the word "match"
 	reg.Register(&mockSearchableTool{"core_match", "I am core with match"})
 	for i := 0; i < 10; i++ {
 		reg.RegisterHidden(&mockSearchableTool{
@@ -228,7 +227,6 @@ func TestBM25CacheInvalidation(t *testing.T) {
 		t.Fatalf("Expected 'tool_alpha' in first search, got: %v", res.ForLLM)
 	}
 
-	// Register a new hidden tool
 	reg.RegisterHidden(&mockSearchableTool{name: "tool_beta", desc: "beta functionality"})
 
 	// Cache should be invalidated; new tool should be findable

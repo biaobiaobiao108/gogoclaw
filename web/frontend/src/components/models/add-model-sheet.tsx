@@ -150,7 +150,6 @@ export function AddModelSheet({
     }
   }, [hasDefaultModel, open])
 
-  // Load catalog models when provider or apiBase changes
   useEffect(() => {
     const providerKey = getCanonicalProviderKey(form.provider, providerOptions)
     const apiBase = getEffectiveAPIBase(
@@ -260,11 +259,9 @@ export function AddModelSheet({
         apiBase,
       }
     })
-    // Re-validate model with new provider context
     if (form.model) {
       debouncedValidateModel(form.model, provider)
     }
-    // Clear setAsDefault if the new provider doesn't support being default
     const allowed =
       getProviderCatalogEntry(provider, providerOptions)?.defaultModelAllowed ??
       false

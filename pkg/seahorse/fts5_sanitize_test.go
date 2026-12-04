@@ -24,7 +24,6 @@ func TestSanitizeFTS5Query(t *testing.T) {
 		{"NOT excluded", `"NOT" "excluded"`},
 		{"(grouped)", `"(grouped)"`},
 
-		// User-quoted phrases preserved
 		{`"exact phrase" other`, `"exact phrase" "other"`},
 		{`before "middle phrase" after`, `"before" "middle phrase" "after"`},
 
