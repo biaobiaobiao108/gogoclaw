@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -218,6 +219,48 @@ func TestListSkillsMultipleDistinctSkills(t *testing.T) {
 	assert.Equal(t, "workspace", names["skill-a"])
 	assert.Equal(t, "global", names["skill-b"])
 	assert.Equal(t, "builtin", names["skill-c"])
+}
+
+func TestListSkillsCacheInvalidatesOnFileAndDirectoryChanges(t *testing.T) {
+	workspace := t.TempDir()
+	loader := NewSkillsLoader(workspace, "", "")
+	createSkillDir(t, filepath.Join(workspace, "skills"), "alpha", "alpha", "version one")
+
+	skills := loader.ListSkills()
+	if len(skills) != 1 || skills[0].Description != "version one" {
+		t.Fatalf("initial skills = %+v", skills)
+	}
+	skills[0].Description = "mutated caller copy"
+	if got := loader.ListSkills(); len(got) != 1 || got[0].Description != "version one" {
+		t.Fatalf("cached caller mutation leaked: %+v", got)
+	}
+
+	alphaPath := filepath.Join(workspace, "skills", "alpha", "SKILL.md")
+	if err := os.WriteFile(alphaPath, []byte("---\nname: alpha\ndescription: version two\n---\n# Alpha"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	future := time.Now().Add(2 * time.Second)
+	if err := os.Chtimes(alphaPath, future, future); err != nil {
+		t.Fatal(err)
+	}
+	skills = loader.ListSkills()
+	if len(skills) != 1 || skills[0].Description != "version two" {
+		t.Fatalf("skills after file change = %+v", skills)
+	}
+
+	createSkillDir(t, filepath.Join(workspace, "skills"), "beta", "beta", "beta description")
+	skills = loader.ListSkills()
+	if len(skills) != 2 || skills[1].Name != "beta" {
+		t.Fatalf("skills after directory creation = %+v", skills)
+	}
+
+	if err := os.RemoveAll(filepath.Join(workspace, "skills", "beta")); err != nil {
+		t.Fatal(err)
+	}
+	skills = loader.ListSkills()
+	if len(skills) != 1 || skills[0].Name != "alpha" {
+		t.Fatalf("skills after directory deletion = %+v", skills)
+	}
 }
 
 func TestListSkillsInvalidSkillSkipped(t *testing.T) {

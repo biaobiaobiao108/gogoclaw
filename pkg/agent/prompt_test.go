@@ -346,6 +346,10 @@ func TestResolveActiveSkillsForContextUsesSingleCatalogScan(t *testing.T) {
 	if strings.Join(got, ",") != "Alpha,beta" {
 		t.Fatalf("resolved skills = %v, want [Alpha beta]", got)
 	}
+	got = cb.ResolveSkillNames([]string{"Alpha", "missing", "MISSING", "beta"})
+	if strings.Join(got, ",") != "Alpha,missing,beta" {
+		t.Fatalf("resolved names = %v, want [Alpha missing beta]", got)
+	}
 }
 
 func TestContextBuilder_CustomToolAllowListSuppressesReadFileSkillInstruction(t *testing.T) {

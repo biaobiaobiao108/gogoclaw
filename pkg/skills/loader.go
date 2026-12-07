@@ -4,11 +4,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 
 	"github.com/gomarkdown/markdown"
 	"github.com/gomarkdown/markdown/ast"
@@ -60,6 +62,11 @@ type SkillsLoader struct {
 	workspaceSkills string // workspace skills (project-level)
 	globalSkills    string // global skills (~/.gogoclaw/skills)
 	builtinSkills   string // builtin skills
+
+	catalogMu    sync.RWMutex
+	catalogValid bool
+	catalogKey   uint64
+	catalog      []SkillInfo
 }
 
 // SkillRoots returns all unique skill root directories used by this loader.
@@ -95,44 +102,64 @@ func NewSkillsLoader(workspace string, globalSkills string, builtinSkills string
 }
 
 func (sl *SkillsLoader) ListSkills() []SkillInfo {
-	skills := make([]SkillInfo, 0)
-	seen := make(map[string]bool)
+	candidates, key := sl.skillCandidates()
 
+	sl.catalogMu.RLock()
+	if sl.catalogValid && sl.catalogKey == key {
+		skills := copySkillInfos(sl.catalog)
+		sl.catalogMu.RUnlock()
+		return skills
+	}
+	sl.catalogMu.RUnlock()
+
+	skills := sl.scanSkills(candidates)
+
+	sl.catalogMu.Lock()
+	defer sl.catalogMu.Unlock()
+	if sl.catalogValid && sl.catalogKey == key {
+		return copySkillInfos(sl.catalog)
+	}
+	sl.catalog = copySkillInfos(skills)
+	sl.catalogKey = key
+	sl.catalogValid = true
+	return skills
+}
+
+type skillCandidate struct {
+	dirName string
+	path    string
+	source  string
+}
+
+func (sl *SkillsLoader) skillCandidates() ([]skillCandidate, uint64) {
+	hasher := fnv.New64a()
+	candidates := make([]skillCandidate, 0)
 	addSkills := func(dir, source string) {
 		if dir == "" {
 			return
 		}
-		dirs, err := os.ReadDir(dir)
+		fmt.Fprintf(hasher, "%s\x00%s\x00", source, filepath.Clean(dir))
+		entries, err := os.ReadDir(dir)
 		if err != nil {
+			fmt.Fprintf(hasher, "error:%v\x00", err)
 			return
 		}
-		for _, d := range dirs {
-			if !d.IsDir() {
+		for _, entry := range entries {
+			if !entry.IsDir() {
 				continue
 			}
-			skillFile := filepath.Join(dir, d.Name(), "SKILL.md")
-			if _, err := os.Stat(skillFile); err != nil {
+			skillFile := filepath.Join(dir, entry.Name(), "SKILL.md")
+			info, err := os.Stat(skillFile)
+			if err != nil {
+				fmt.Fprintf(hasher, "%s:missing\x00", skillFile)
 				continue
 			}
-			info := SkillInfo{
-				Name:   d.Name(),
-				Path:   skillFile,
-				Source: source,
-			}
-			metadata := sl.getSkillMetadata(skillFile)
-			if metadata != nil {
-				info.Description = metadata.Description
-				info.Name = metadata.Name
-			}
-			if err := info.validate(); err != nil {
-				slog.Warn("invalid skill from "+source, "name", info.Name, "error", err)
-				continue
-			}
-			if seen[info.Name] {
-				continue
-			}
-			seen[info.Name] = true
-			skills = append(skills, info)
+			fmt.Fprintf(hasher, "%s\x00%d\x00%d\x00", skillFile, info.Size(), info.ModTime().UnixNano())
+			candidates = append(candidates, skillCandidate{
+				dirName: entry.Name(),
+				path:    skillFile,
+				source:  source,
+			})
 		}
 	}
 
@@ -140,8 +167,40 @@ func (sl *SkillsLoader) ListSkills() []SkillInfo {
 	addSkills(sl.workspaceSkills, "workspace")
 	addSkills(sl.globalSkills, "global")
 	addSkills(sl.builtinSkills, "builtin")
+	return candidates, hasher.Sum64()
+}
+
+func (sl *SkillsLoader) scanSkills(candidates []skillCandidate) []SkillInfo {
+	skills := make([]SkillInfo, 0)
+	seen := make(map[string]bool)
+
+	for _, candidate := range candidates {
+		info := SkillInfo{
+			Name:   candidate.dirName,
+			Path:   candidate.path,
+			Source: candidate.source,
+		}
+		metadata := sl.getSkillMetadata(candidate.path)
+		if metadata != nil {
+			info.Description = metadata.Description
+			info.Name = metadata.Name
+		}
+		if err := info.validate(); err != nil {
+			slog.Warn("invalid skill from "+candidate.source, "name", info.Name, "error", err)
+			continue
+		}
+		if seen[info.Name] {
+			continue
+		}
+		seen[info.Name] = true
+		skills = append(skills, info)
+	}
 
 	return skills
+}
+
+func copySkillInfos(skills []SkillInfo) []SkillInfo {
+	return append([]SkillInfo(nil), skills...)
 }
 
 func (sl *SkillsLoader) LoadSkill(name string) (string, bool) {

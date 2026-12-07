@@ -16,6 +16,21 @@ func sanitizeHistoryForProvider(history []providers.Message) []providers.Message
 		return history
 	}
 
+	safe := true
+	for _, msg := range history {
+		if msg.Role == "user" {
+			continue
+		}
+		if msg.Role == "assistant" && len(msg.ToolCalls) == 0 {
+			continue
+		}
+		safe = false
+		break
+	}
+	if safe {
+		return history
+	}
+
 	sanitized := make([]providers.Message, 0, len(history))
 	for _, msg := range history {
 		switch msg.Role {
@@ -198,10 +213,13 @@ func sanitizeHistoryForProvider(history []providers.Message) []providers.Message
 const defaultHistoricalToolOutputLimit = 800
 
 func (cb *ContextBuilder) pruneHistoricalToolOutputs(history []providers.Message) []providers.Message {
-	withArtifacts := append([]providers.Message(nil), history...)
-	for i, msg := range withArtifacts {
+	var withArtifacts []providers.Message
+	for i, msg := range history {
 		if msg.Role != "tool" || len(msg.Content) <= defaultHistoricalToolOutputLimit || strings.Contains(msg.Content, "[file:") {
 			continue
+		}
+		if withArtifacts == nil {
+			withArtifacts = append([]providers.Message(nil), history...)
 		}
 		hash := sha256.Sum256([]byte(msg.Content))
 		path := filepath.Join(cb.workspace, "state", "tool_outputs", fmt.Sprintf("history-%x.txt", hash[:16]))
@@ -211,6 +229,9 @@ func (cb *ContextBuilder) pruneHistoricalToolOutputs(history []providers.Message
 			return history
 		}
 		withArtifacts[i].Content = msg.Content + "\n[file:" + path + "]"
+	}
+	if withArtifacts == nil {
+		return pruneHistoricalToolOutputs(history)
 	}
 	return pruneHistoricalToolOutputs(withArtifacts)
 }
@@ -224,10 +245,21 @@ func pruneHistoricalToolOutputs(history []providers.Message) []providers.Message
 		return history
 	}
 
-	pruned := make([]providers.Message, len(history))
+	first := -1
 	for i, msg := range history {
+		if msg.Role == "tool" && len(msg.Content) > defaultHistoricalToolOutputLimit {
+			first = i
+			break
+		}
+	}
+	if first < 0 {
+		return history
+	}
+
+	pruned := append([]providers.Message(nil), history...)
+	for i := first; i < len(pruned); i++ {
+		msg := pruned[i]
 		if msg.Role != "tool" || len(msg.Content) <= defaultHistoricalToolOutputLimit {
-			pruned[i] = msg
 			continue
 		}
 

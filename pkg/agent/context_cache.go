@@ -73,12 +73,17 @@ func (cb *ContextBuilder) skillRoots() []string {
 func skillWatchPaths(roots []string) []string {
 	paths := append([]string(nil), roots...)
 	for _, root := range roots {
-		_ = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
-			if err == nil && path != root {
-				paths = append(paths, path)
+		entries, err := os.ReadDir(root)
+		if err != nil {
+			continue
+		}
+		for _, entry := range entries {
+			if !entry.IsDir() {
+				continue
 			}
-			return nil
-		})
+			skillDir := filepath.Join(root, entry.Name())
+			paths = append(paths, skillDir, filepath.Join(skillDir, "SKILL.md"))
+		}
 	}
 	return paths
 }

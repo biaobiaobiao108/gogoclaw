@@ -1651,6 +1651,56 @@ func TestHandleGetSession_FallsBackToLegacyToolArgumentsWhenExplanationMissing(t
 	}
 }
 
+func TestHandleGetSession_PrefersNewestSQLiteSessionForLegacyID(t *testing.T) {
+	configPath, cleanup := setupModelTestEnv(t)
+	defer cleanup()
+
+	dir := sessionsTestDir(t, configPath)
+	store, err := memory.NewSQLiteStore(dir)
+	if err != nil {
+		t.Fatalf("NewSQLiteStore() error = %v", err)
+	}
+
+	legacyKey := legacyPicoSessionPrefix + "duplicate-id"
+	if err := store.AddFullMessage(nil, legacyKey, providers.Message{
+		Role: "user", Content: "legacy message",
+	}); err != nil {
+		t.Fatalf("AddFullMessage(legacy) error = %v", err)
+	}
+	aliasKey := "agent:main:alternate"
+	if err := store.AddFullMessage(nil, aliasKey, providers.Message{
+		Role: "user", Content: "newer message",
+	}); err != nil {
+		t.Fatalf("AddFullMessage(alias) error = %v", err)
+	}
+	if err := store.UpsertSessionMeta(nil, aliasKey, nil, []string{legacyKey}); err != nil {
+		t.Fatalf("UpsertSessionMeta() error = %v", err)
+	}
+
+	h := NewHandler(configPath)
+	mux := http.NewServeMux()
+	h.RegisterRoutes(mux)
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/sessions/duplicate-id", nil)
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d, body=%s", rec.Code, http.StatusOK, rec.Body.String())
+	}
+	var resp struct {
+		Messages []struct {
+			Content string `json:"content"`
+		} `json:"messages"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("Unmarshal() error = %v", err)
+	}
+	if len(resp.Messages) != 1 || resp.Messages[0].Content != "newer message" {
+		t.Fatalf("messages = %+v, want newer aliased session", resp.Messages)
+	}
+}
+
 func TestHandleGetSession_IncludesMediaOnlyMessages(t *testing.T) {
 	configPath, cleanup := setupModelTestEnv(t)
 	defer cleanup()
@@ -2221,6 +2271,51 @@ func TestHandlerSessionsDirCacheInvalidatesOnConfigChange(t *testing.T) {
 	if want := filepath.Join(secondWorkspace, "sessions"); second != want {
 		t.Fatalf("second sessions dir = %q, want %q", second, want)
 	}
+}
+
+func BenchmarkSQLiteFindPicoSession(b *testing.B) {
+	root := b.TempDir()
+	cfg := config.DefaultConfig()
+	cfg.Agents.Defaults.Workspace = root
+	configPath := filepath.Join(root, "config.json")
+	if err := config.SaveConfig(configPath, cfg); err != nil {
+		b.Fatal(err)
+	}
+	dir := filepath.Join(root, "sessions")
+	store, err := memory.NewSQLiteStore(dir)
+	if err != nil {
+		b.Fatal(err)
+	}
+	ctx := context.Background()
+	for i := range 300 {
+		sessionID := strconv.Itoa(i)
+		if err := store.AddFullMessage(ctx, legacyPicoSessionPrefix+sessionID, providers.Message{
+			Role: "user", Content: "benchmark message",
+		}); err != nil {
+			b.Fatal(err)
+		}
+	}
+	if err := store.Close(); err != nil {
+		b.Fatal(err)
+	}
+	h := NewHandler(configPath)
+
+	b.Run("ScanAll", func(b *testing.B) {
+		for range b.N {
+			refs, err := h.scanPicoJSONLSessions(dir)
+			if err != nil || len(refs) != 300 {
+				b.Fatalf("refs=%d error=%v", len(refs), err)
+			}
+		}
+	})
+	b.Run("Direct", func(b *testing.B) {
+		for range b.N {
+			ref, err := h.findPicoJSONLSession(dir, "150")
+			if err != nil || ref.ID != "150" || ref.Storage != "sqlite" {
+				b.Fatalf("ref=%+v error=%v", ref, err)
+			}
+		}
+	})
 }
 
 func BenchmarkSQLiteSessionListPage(b *testing.B) {

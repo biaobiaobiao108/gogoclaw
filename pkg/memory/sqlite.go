@@ -840,10 +840,12 @@ func (s *SQLiteStore) getSessionMeta(ctx context.Context, q sqliteQueryer, sessi
 	var scope, turn, turnHistory []byte
 	meta := SessionMeta{Key: sessionKey}
 	err := q.QueryRowContext(ctx, `
-		SELECT summary, skip_count, created_at, updated_at,
-		       scope_json, turn_json, turn_history_json
-		FROM session_meta WHERE session_key = ?`, sessionKey,
-	).Scan(&meta.Summary, &meta.Skip, &createdAt, &updatedAt, &scope, &turn, &turnHistory)
+		SELECT m.summary, m.skip_count, m.created_at, m.updated_at,
+		       m.scope_json, m.turn_json, m.turn_history_json, coalesce(stats.row_count, 0)
+		FROM session_meta m
+		LEFT JOIN session_list_stats stats ON stats.session_key = m.session_key
+		WHERE m.session_key = ?`, sessionKey,
+	).Scan(&meta.Summary, &meta.Skip, &createdAt, &updatedAt, &scope, &turn, &turnHistory, &meta.Count)
 	if errors.Is(err, sql.ErrNoRows) {
 		return meta, nil
 	}
@@ -858,11 +860,6 @@ func (s *SQLiteStore) getSessionMeta(ctx context.Context, q sqliteQueryer, sessi
 		if err := json.Unmarshal(turnHistory, &meta.TurnHistory); err != nil {
 			return SessionMeta{}, fmt.Errorf("memory: decode turn history: %w", err)
 		}
-	}
-	if err := q.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM session_messages WHERE session_key = ?`, sessionKey,
-	).Scan(&meta.Count); err != nil {
-		return SessionMeta{}, fmt.Errorf("memory: count session messages: %w", err)
 	}
 	aliases, err := sqliteAliases(ctx, q, sessionKey)
 	if err != nil {
@@ -896,8 +893,9 @@ func (s *SQLiteStore) ListSessionMeta(ctx context.Context) ([]SessionMeta, error
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT m.session_key, m.summary, m.skip_count, m.created_at, m.updated_at,
 		       m.scope_json, m.turn_json, m.turn_history_json,
-		       (SELECT COUNT(*) FROM session_messages msg WHERE msg.session_key = m.session_key)
+		       coalesce(stats.row_count, 0)
 		FROM session_meta m
+		LEFT JOIN session_list_stats stats ON stats.session_key = m.session_key
 		ORDER BY m.updated_at DESC, m.session_key`)
 	if err != nil {
 		return nil, fmt.Errorf("memory: list sessions: %w", err)
@@ -942,13 +940,144 @@ func (s *SQLiteStore) ListSessionMeta(ctx context.Context) ([]SessionMeta, error
 	if len(metas) == 0 {
 		return metas, nil
 	}
+	if err := sqliteAliasesForSessions(ctx, s.db, metas); err != nil {
+		return nil, err
+	}
+	return metas, nil
+}
 
-	rows, err = s.db.QueryContext(ctx, `
+// ListSessionRefMeta returns only the fields needed to identify non-empty
+// sessions and their browser-facing IDs, without decoding checkpoint history.
+func (s *SQLiteStore) ListSessionRefMeta(ctx context.Context) ([]SessionMeta, error) {
+	ctx = sqliteContext(ctx)
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT m.session_key, m.summary, m.skip_count, m.scope_json, coalesce(stats.row_count, 0)
+		FROM session_meta m
+		LEFT JOIN session_list_stats stats ON stats.session_key = m.session_key
+		WHERE m.summary != '' OR m.skip_count < coalesce(stats.row_count, 0)
+		ORDER BY m.updated_at DESC, m.session_key`)
+	if err != nil {
+		return nil, fmt.Errorf("memory: list session refs: %w", err)
+	}
+	metas := make([]SessionMeta, 0)
+	for rows.Next() {
+		var meta SessionMeta
+		var scope []byte
+		if err := rows.Scan(&meta.Key, &meta.Summary, &meta.Skip, &scope, &meta.Count); err != nil {
+			rows.Close()
+			return nil, fmt.Errorf("memory: scan session ref: %w", err)
+		}
+		meta.Scope = cloneRawJSON(scope)
+		metas = append(metas, meta)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("memory: iterate session refs: %w", err)
+	}
+	if err := sqliteAliasesForSessions(ctx, s.db, metas); err != nil {
+		return nil, err
+	}
+	return metas, nil
+}
+
+// ListPicoSessionRefCandidates returns readable sessions that can map to one
+// Pico session ID, newest first. Callers apply the full ID mapping rules.
+func (s *SQLiteStore) ListPicoSessionRefCandidates(ctx context.Context, legacyPrefix, sessionID string) ([]SessionMeta, error) {
+	ctx = sqliteContext(ctx)
+	key := legacyPrefix + sessionID
+	rows, err := s.db.QueryContext(ctx, `
+		WITH readable AS (
+			SELECT m.session_key, m.summary, m.skip_count, m.scope_json, m.updated_at,
+			       coalesce(stats.row_count, 0) AS row_count
+			FROM session_meta m
+			LEFT JOIN session_list_stats stats ON stats.session_key = m.session_key
+			WHERE m.summary != '' OR m.skip_count < coalesce(stats.row_count, 0)
+		), candidates AS (
+			SELECT m.session_key, m.summary, m.skip_count, m.scope_json, m.updated_at,
+			       m.row_count,
+			       CASE WHEN json_valid(CAST(m.scope_json AS TEXT))
+				   THEN json_extract(CAST(m.scope_json AS TEXT), '$.channel') END AS channel,
+			       CASE WHEN json_valid(CAST(m.scope_json AS TEXT))
+				   THEN json_extract(CAST(m.scope_json AS TEXT), '$.values.sender') END AS sender,
+			       CASE WHEN json_valid(CAST(m.scope_json AS TEXT))
+				   THEN json_extract(CAST(m.scope_json AS TEXT), '$.values.chat') END AS chat,
+			       EXISTS(
+				   SELECT 1 FROM session_aliases a
+				   WHERE a.session_key = m.session_key AND a.alias = ?1
+			       ) AS alias_match
+			FROM readable m
+		)
+		SELECT session_key, summary, skip_count, scope_json, row_count, updated_at, alias_match
+		FROM candidates
+		WHERE session_key = ?1
+		   OR alias_match = 1
+		   OR (
+			   lower(trim(channel)) = 'pico'
+			   AND (
+				   (
+					   instr(sender, 'pico:') > 0
+					   AND trim(substr(
+						   sender,
+						   instr(sender, 'pico:') + 5
+					   )) = ?2
+				   )
+				   OR (
+					   instr(chat, 'pico:') > 0
+					   AND trim(substr(
+						   chat,
+						   instr(chat, 'pico:') + 5
+					   )) = ?2
+				   )
+			   )
+		   )
+		ORDER BY updated_at DESC, session_key`, key, sessionID)
+	if err != nil {
+		return nil, fmt.Errorf("memory: list pico session ref candidates: %w", err)
+	}
+	defer rows.Close()
+
+	metas := make([]SessionMeta, 0, 2)
+	for rows.Next() {
+		var meta SessionMeta
+		var scope []byte
+		var updatedAt int64
+		var aliasMatch int
+		if err := rows.Scan(
+			&meta.Key,
+			&meta.Summary,
+			&meta.Skip,
+			&scope,
+			&meta.Count,
+			&updatedAt,
+			&aliasMatch,
+		); err != nil {
+			return nil, fmt.Errorf("memory: scan pico session ref candidate: %w", err)
+		}
+		meta.UpdatedAt = time.Unix(0, updatedAt)
+		meta.Scope = cloneRawJSON(scope)
+		if aliasMatch == 1 {
+			meta.Aliases = []string{key}
+		}
+		metas = append(metas, meta)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("memory: iterate pico session ref candidates: %w", err)
+	}
+	return metas, nil
+}
+
+func sqliteAliasesForSessions(ctx context.Context, q sqliteQueryer, metas []SessionMeta) error {
+	if len(metas) == 0 {
+		return nil
+	}
+	rows, err := q.QueryContext(ctx, `
 		SELECT session_key, alias
 		FROM session_aliases
 		ORDER BY session_key, alias`)
 	if err != nil {
-		return nil, fmt.Errorf("memory: list session aliases: %w", err)
+		return fmt.Errorf("memory: list session aliases: %w", err)
 	}
 	defer rows.Close()
 	aliasIndex := make(map[string]int, len(metas))
@@ -958,16 +1087,16 @@ func (s *SQLiteStore) ListSessionMeta(ctx context.Context) ([]SessionMeta, error
 	for rows.Next() {
 		var sessionKey, alias string
 		if err := rows.Scan(&sessionKey, &alias); err != nil {
-			return nil, fmt.Errorf("memory: scan session alias: %w", err)
+			return fmt.Errorf("memory: scan session alias: %w", err)
 		}
 		if index, ok := aliasIndex[sessionKey]; ok {
 			metas[index].Aliases = append(metas[index].Aliases, alias)
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("memory: iterate session aliases: %w", err)
+		return fmt.Errorf("memory: iterate session aliases: %w", err)
 	}
-	return metas, nil
+	return nil
 }
 
 func (s *SQLiteStore) SessionExists(ctx context.Context, sessionKey string) (bool, error) {

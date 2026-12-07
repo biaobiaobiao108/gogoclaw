@@ -57,7 +57,7 @@ func (h *Handler) scanSQLiteSessionRefs(dir string) ([]picoJSONLSessionRef, erro
 	}
 	defer store.Close()
 
-	metas, err := store.ListSessionMeta(context.Background())
+	metas, err := store.ListSessionRefMeta(context.Background())
 	if err != nil {
 		return nil, err
 	}

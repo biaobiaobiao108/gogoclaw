@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -790,4 +791,50 @@ func BenchmarkBuildMessagesWithCache(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		_ = cb.BuildMessages(history, "summary", "new message", nil, "cli", "test", "", "")
 	}
+}
+
+func BenchmarkResolveSkillNamesBulk(b *testing.B) {
+	cb, names := benchmarkSkillResolutionWorkspace(b)
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if got := cb.ResolveSkillNames(names); len(got) != len(names) {
+			b.Fatalf("resolved %d skills, want %d", len(got), len(names))
+		}
+	}
+}
+
+func BenchmarkResolveSkillNameEach(b *testing.B) {
+	cb, names := benchmarkSkillResolutionWorkspace(b)
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		for _, name := range names {
+			if _, ok := cb.ResolveSkillName(name); !ok {
+				b.Fatalf("skill %q not found", name)
+			}
+		}
+	}
+}
+
+func benchmarkSkillResolutionWorkspace(b *testing.B) (*ContextBuilder, []string) {
+	b.Helper()
+	workspace := b.TempDir()
+	b.Setenv("GOGOCLAW_HOME", b.TempDir())
+	b.Setenv("GOGOCLAW_BUILTIN_SKILLS", b.TempDir())
+
+	names := make([]string, 10)
+	for i := 0; i < 50; i++ {
+		name := fmt.Sprintf("skill-%02d", i)
+		dir := filepath.Join(workspace, "skills", name)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			b.Fatal(err)
+		}
+		content := fmt.Sprintf("---\nname: %s\ndescription: benchmark skill %d\n---\n# Skill\n", name, i)
+		if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(content), 0o644); err != nil {
+			b.Fatal(err)
+		}
+		if i < len(names) {
+			names[i] = name
+		}
+	}
+	return NewContextBuilder(workspace), names
 }

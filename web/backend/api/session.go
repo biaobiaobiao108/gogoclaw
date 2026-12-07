@@ -564,6 +564,12 @@ func (h *Handler) scanPicoJSONLSessions(dir string) ([]picoJSONLSessionRef, erro
 }
 
 func (h *Handler) findPicoJSONLSession(dir, sessionID string) (picoJSONLSessionRef, error) {
+	if ref, found, err := h.findDirectSQLitePicoSession(dir, sessionID); err != nil {
+		return picoJSONLSessionRef{}, err
+	} else if found {
+		return ref, nil
+	}
+
 	refs, err := h.findPicoJSONLSessions(dir)
 	if err != nil {
 		return picoJSONLSessionRef{}, err
@@ -574,6 +580,34 @@ func (h *Handler) findPicoJSONLSession(dir, sessionID string) (picoJSONLSessionR
 		}
 	}
 	return picoJSONLSessionRef{}, os.ErrNotExist
+}
+
+func (h *Handler) findDirectSQLitePicoSession(dir, sessionID string) (picoJSONLSessionRef, bool, error) {
+	if strings.TrimSpace(sessionID) == "" {
+		return picoJSONLSessionRef{}, false, nil
+	}
+	store, err := memory.OpenSQLiteStoreReadOnly(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return picoJSONLSessionRef{}, false, nil
+	}
+	if err != nil {
+		return picoJSONLSessionRef{}, false, err
+	}
+	defer store.Close()
+
+	metas, err := store.ListPicoSessionRefCandidates(context.Background(), legacyPicoSessionPrefix, sessionID)
+	if err != nil {
+		return picoJSONLSessionRef{}, false, err
+	}
+	for _, meta := range metas {
+		ref, ok := sessionRefFromMeta(meta)
+		if !ok || ref.ID != sessionID {
+			continue
+		}
+		ref.Storage = "sqlite"
+		return ref, true, nil
+	}
+	return picoJSONLSessionRef{}, false, nil
 }
 
 func (h *Handler) findLegacyPicoSessions(dir string) ([]picoLegacySessionRef, error) {

@@ -120,6 +120,37 @@ func TestSQLiteSessionListStatsBackfillAndHistoryReplacement(t *testing.T) {
 	assertPage(map[string]int{"first": 1}, map[string]string{"first": "replacement"})
 }
 
+func TestSQLiteListPicoSessionRefCandidates(t *testing.T) {
+	ctx := t.Context()
+	store := newSQLiteTestStore(t)
+	legacyPrefix := "agent:main:pico:direct:pico:"
+	sessionID := "shared-id"
+
+	if err := store.AddMessage(ctx, legacyPrefix+sessionID, "user", "legacy"); err != nil {
+		t.Fatal(err)
+	}
+	scopeKey := "scope-session"
+	if err := store.AddMessage(ctx, scopeKey, "user", "newer"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.UpsertSessionMeta(
+		ctx,
+		scopeKey,
+		json.RawMessage(`{"channel":"pico","values":{"sender":"pico:shared-id"}}`),
+		nil,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	metas, err := store.ListPicoSessionRefCandidates(ctx, legacyPrefix, sessionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(metas) != 2 || metas[0].Key != scopeKey || metas[1].Key != legacyPrefix+sessionID {
+		t.Fatalf("candidates = %+v, want scope session before legacy session", metas)
+	}
+}
+
 func TestSQLiteDeliveryScheduleBackfillsAndTracksCheckpoints(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()

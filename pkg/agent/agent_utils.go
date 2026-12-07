@@ -516,24 +516,25 @@ func activeSkillNames(agent *AgentInstance, opts processOptions) []string {
 		return nil
 	}
 
-	var resolved []string
-	seen := make(map[string]struct{}, len(combined))
-	for _, name := range combined {
-		name = strings.TrimSpace(name)
-		if name == "" {
-			continue
-		}
-		if agent.ContextBuilder != nil {
-			if canonical, ok := agent.ContextBuilder.ResolveSkillName(name); ok {
-				name = canonical
+	resolved := combined
+	if agent.ContextBuilder != nil {
+		resolved = agent.ContextBuilder.ResolveSkillNames(combined)
+	} else {
+		seen := make(map[string]struct{}, len(combined))
+		deduped := make([]string, 0, len(combined))
+		for _, name := range combined {
+			name = strings.TrimSpace(name)
+			if name == "" {
+				continue
 			}
+			key := strings.ToLower(name)
+			if _, ok := seen[key]; ok {
+				continue
+			}
+			seen[key] = struct{}{}
+			deduped = append(deduped, name)
 		}
-		key := strings.ToLower(name)
-		if _, ok := seen[key]; ok {
-			continue
-		}
-		seen[key] = struct{}{}
-		resolved = append(resolved, name)
+		resolved = deduped
 	}
 
 	if agent.SkillsFilter != nil {

@@ -77,10 +77,7 @@ func (cb *ContextBuilder) ResolveActiveSkillsForContext(skillNames []string) []s
 		return nil
 	}
 
-	canonicalByName := make(map[string]string)
-	for _, skill := range cb.skillsLoader.ListSkills() {
-		canonicalByName[strings.ToLower(skill.Name)] = skill.Name
-	}
+	canonicalByName := cb.canonicalSkillNames()
 	var ordered []string
 	seen := make(map[string]struct{}, len(skillNames))
 	for _, name := range skillNames {
@@ -99,6 +96,44 @@ func (cb *ContextBuilder) ResolveActiveSkillsForContext(skillNames []string) []s
 		return nil
 	}
 	return ordered
+}
+
+// ResolveSkillNames canonicalizes known skills with one catalog scan while
+// preserving unknown names for callers that defer validation.
+func (cb *ContextBuilder) ResolveSkillNames(skillNames []string) []string {
+	if len(skillNames) == 0 {
+		return nil
+	}
+	canonicalByName := cb.canonicalSkillNames()
+	ordered := make([]string, 0, len(skillNames))
+	seen := make(map[string]struct{}, len(skillNames))
+	for _, name := range skillNames {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			continue
+		}
+		if canonical, ok := canonicalByName[strings.ToLower(name)]; ok {
+			name = canonical
+		}
+		key := strings.ToLower(name)
+		if _, exists := seen[key]; exists {
+			continue
+		}
+		seen[key] = struct{}{}
+		ordered = append(ordered, name)
+	}
+	return ordered
+}
+
+func (cb *ContextBuilder) canonicalSkillNames() map[string]string {
+	if cb.skillsLoader == nil {
+		return nil
+	}
+	canonicalByName := make(map[string]string)
+	for _, skill := range cb.skillsLoader.ListSkills() {
+		canonicalByName[strings.ToLower(skill.Name)] = skill.Name
+	}
+	return canonicalByName
 }
 
 func (cb *ContextBuilder) buildActiveSkillsPromptParts(skillNames []string) []PromptPart {

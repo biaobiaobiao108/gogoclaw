@@ -66,6 +66,52 @@ func BenchmarkSQLiteListSessionMeta(b *testing.B) {
 	const sessions = 1000
 	const messagesPerSession = 10
 	ctx := context.Background()
+	seedSessionMetaBenchmark(b, ctx, store, sessions, messagesPerSession)
+
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		metas, err := store.ListSessionMeta(ctx)
+		if err != nil {
+			b.Fatal(err)
+		}
+		if len(metas) != sessions {
+			b.Fatalf("len(metas) = %d, want %d", len(metas), sessions)
+		}
+	}
+}
+
+func BenchmarkSQLiteListSessionRefMeta(b *testing.B) {
+	store, err := NewSQLiteStore(b.TempDir())
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer store.Close()
+
+	const sessions = 1000
+	const messagesPerSession = 10
+	ctx := context.Background()
+	seedSessionMetaBenchmark(b, ctx, store, sessions, messagesPerSession)
+
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		metas, err := store.ListSessionRefMeta(ctx)
+		if err != nil {
+			b.Fatal(err)
+		}
+		if len(metas) != sessions {
+			b.Fatalf("len(metas) = %d, want %d", len(metas), sessions)
+		}
+	}
+}
+
+func seedSessionMetaBenchmark(
+	b *testing.B,
+	ctx context.Context,
+	store *SQLiteStore,
+	sessions int,
+	messagesPerSession int,
+) {
+	b.Helper()
 	for sessionIndex := 0; sessionIndex < sessions; sessionIndex++ {
 		key := fmt.Sprintf("session-%04d", sessionIndex)
 		messages := make([]providers.Message, messagesPerSession)
@@ -80,17 +126,6 @@ func BenchmarkSQLiteListSessionMeta(b *testing.B) {
 		}
 		if err := store.UpsertSessionMeta(ctx, key, nil, []string{key + "-alias"}); err != nil {
 			b.Fatal(err)
-		}
-	}
-
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		metas, err := store.ListSessionMeta(ctx)
-		if err != nil {
-			b.Fatal(err)
-		}
-		if len(metas) != sessions {
-			b.Fatalf("len(metas) = %d, want %d", len(metas), sessions)
 		}
 	}
 }

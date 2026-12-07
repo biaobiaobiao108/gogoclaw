@@ -38,9 +38,10 @@ func (s *SQLiteStore) ListManagedSessionPage(ctx context.Context, search string,
 		args = append(args, search, search)
 	}
 	query += ` ORDER BY updated_at DESC, session_key DESC LIMIT ?)
-		SELECT session_key, updated_at, scope_json,
-			(SELECT count(*) FROM session_messages WHERE session_key = page.session_key)
-		FROM page ORDER BY updated_at DESC, session_key DESC`
+		SELECT page.session_key, page.updated_at, page.scope_json, coalesce(stats.row_count, 0)
+		FROM page
+		LEFT JOIN session_list_stats stats ON stats.session_key = page.session_key
+		ORDER BY page.updated_at DESC, page.session_key DESC`
 	rows, err := s.db.QueryContext(sqliteContext(ctx), query, append(args, limit)...)
 	if err != nil {
 		return nil, err
