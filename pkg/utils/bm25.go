@@ -112,7 +112,8 @@ func (e *BM25Engine[T]) Search(query string, topK int) []BM25Result[T] {
 	// Deduplicate query terms to avoid double-weighting the same term.
 	unique := bm25Dedupe(queryTerms)
 
-	scores := make(map[int32]float32)
+	scores := make([]float32, len(e.index.entries))
+	matched := make([]int32, 0, len(scores))
 	for _, term := range unique {
 		termIDF, ok := e.index.idf[term]
 		if !ok {
@@ -122,18 +123,22 @@ func (e *BM25Engine[T]) Search(query string, topK int) []BM25Result[T] {
 			freq := float32(e.index.entries[docID].tf[term])
 			// TF_norm = freq * (k1+1) / (freq + docLenNorm)
 			tfNorm := freq * float32(e.k1+1) / (freq + e.index.docLenNorm[docID])
+			if scores[docID] == 0 {
+				matched = append(matched, docID)
+			}
 			scores[docID] += termIDF * tfNorm
 		}
 	}
 
-	if len(scores) == 0 {
+	if len(matched) == 0 {
 		return []BM25Result[T]{}
 	}
 
 	// Step 5: top-K via fixed-size min-heap
 	heap := make([]bm25ScoredDoc, 0, topK)
 
-	for docID, sc := range scores {
+	for _, docID := range matched {
+		sc := scores[docID]
 		switch {
 		case len(heap) < topK:
 			heap = append(heap, bm25ScoredDoc{docID: docID, score: sc})

@@ -335,6 +335,19 @@ func TestContextBuilder_SuppressesToolReferencesWhenToolsUnavailable(t *testing.
 	}
 }
 
+func TestResolveActiveSkillsForContextUsesSingleCatalogScan(t *testing.T) {
+	workspace := t.TempDir()
+	t.Setenv("GOGOCLAW_BUILTIN_SKILLS", t.TempDir())
+	writeTurnProfileSkill(t, workspace, "alpha", "---\nname: Alpha\ndescription: alpha skill\n---\n# Alpha\n")
+	writeTurnProfileSkill(t, workspace, "beta", "---\nname: beta\ndescription: beta skill\n---\n# Beta\n")
+	cb := NewContextBuilder(workspace)
+
+	got := cb.ResolveActiveSkillsForContext([]string{"Alpha", "alpha", "BETA", "missing"})
+	if strings.Join(got, ",") != "Alpha,beta" {
+		t.Fatalf("resolved skills = %v, want [Alpha beta]", got)
+	}
+}
+
 func TestContextBuilder_CustomToolAllowListSuppressesReadFileSkillInstruction(t *testing.T) {
 	workspace := t.TempDir()
 	t.Setenv("GOGOCLAW_BUILTIN_SKILLS", t.TempDir())

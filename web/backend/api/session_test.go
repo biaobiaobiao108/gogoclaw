@@ -2142,6 +2142,87 @@ func TestSQLiteSessionListPagination(t *testing.T) {
 	}
 }
 
+func TestSQLiteSessionListPageCacheInvalidatesOnDatabaseChange(t *testing.T) {
+	configPath, cleanup := setupModelTestEnv(t)
+	defer cleanup()
+	dir := sessionsTestDir(t, configPath)
+	store, err := memory.NewSQLiteStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+
+	sessionKey := legacyPicoSessionPrefix + "cached-page"
+	if err := store.AddFullMessage(t.Context(), sessionKey, providers.Message{Role: "user", Content: "first"}); err != nil {
+		t.Fatal(err)
+	}
+
+	h := NewHandler(configPath)
+	read := func() sessionListItem {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		h.handleListSessions(rec, httptest.NewRequest(http.MethodGet, "/api/sessions?limit=1", nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("list status = %d, body=%s", rec.Code, rec.Body)
+		}
+		var page sessionListResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &page); err != nil {
+			t.Fatal(err)
+		}
+		if len(page.Items) != 1 {
+			t.Fatalf("items = %+v, want one", page.Items)
+		}
+		return page.Items[0]
+	}
+
+	if item := read(); item.MessageCount != 1 {
+		t.Fatalf("message count = %d, want 1", item.MessageCount)
+	}
+	if err := store.AddFullMessage(t.Context(), sessionKey, providers.Message{Role: "assistant", Content: "second"}); err != nil {
+		t.Fatal(err)
+	}
+	future := time.Now().Add(2 * time.Second)
+	if err := os.Chtimes(filepath.Join(dir, "sessions.db"), future, future); err != nil {
+		t.Fatal(err)
+	}
+	if item := read(); item.MessageCount != 2 {
+		t.Fatalf("message count after database change = %d, want 2", item.MessageCount)
+	}
+}
+
+func TestHandlerSessionsDirCacheInvalidatesOnConfigChange(t *testing.T) {
+	root := t.TempDir()
+	firstWorkspace := filepath.Join(root, "first")
+	secondWorkspace := filepath.Join(root, "second")
+	configPath := filepath.Join(root, "config.json")
+
+	cfg := config.DefaultConfig()
+	cfg.Agents.Defaults.Workspace = firstWorkspace
+	if err := config.SaveConfig(configPath, cfg); err != nil {
+		t.Fatal(err)
+	}
+	h := NewHandler(configPath)
+	first, err := h.sessionsDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(firstWorkspace, "sessions"); first != want {
+		t.Fatalf("first sessions dir = %q, want %q", first, want)
+	}
+
+	cfg.Agents.Defaults.Workspace = secondWorkspace
+	if err := config.SaveConfig(configPath, cfg); err != nil {
+		t.Fatal(err)
+	}
+	second, err := h.sessionsDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(secondWorkspace, "sessions"); second != want {
+		t.Fatalf("second sessions dir = %q, want %q", second, want)
+	}
+}
+
 func BenchmarkSQLiteSessionListPage(b *testing.B) {
 	root := b.TempDir()
 	cfg := config.DefaultConfig()

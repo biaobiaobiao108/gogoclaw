@@ -83,6 +83,11 @@ type cachedSessionListItem struct {
 	stamp string
 }
 
+type cachedSessionListPage struct {
+	response sessionListResponse
+	stamp    string
+}
+
 type cachedSessionRefs struct {
 	stamp      string
 	jsonlRefs  []picoJSONLSessionRef
@@ -689,12 +694,32 @@ func (h *Handler) findLegacyPicoSession(dir, sessionID string) (picoLegacySessio
 }
 
 func (h *Handler) sessionsDir() (string, error) {
+	// Keep config parsing off the session-list hot path while still reacting to
+	// workspace changes written through the config file.
+	stamp, ok := sessionFilesStamp(h.configPath)
+	if ok {
+		h.sessionsDirMu.Lock()
+		if h.sessionsDirStamp == stamp && h.sessionsDirPath != "" {
+			dir := h.sessionsDirPath
+			h.sessionsDirMu.Unlock()
+			return dir, nil
+		}
+		h.sessionsDirMu.Unlock()
+	}
+
 	cfg, err := config.LoadConfig(h.configPath)
 	if err != nil {
 		return "", err
 	}
 
-	return resolveSessionsDir(cfg.Agents.Defaults.Workspace), nil
+	dir := resolveSessionsDir(cfg.Agents.Defaults.Workspace)
+	if ok {
+		h.sessionsDirMu.Lock()
+		h.sessionsDirStamp = stamp
+		h.sessionsDirPath = dir
+		h.sessionsDirMu.Unlock()
+	}
+	return dir, nil
 }
 
 func (h *Handler) sessionDirs() ([]string, error) {

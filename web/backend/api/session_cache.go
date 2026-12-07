@@ -11,6 +11,8 @@ import (
 	"github.com/biaobiaobiao108/gogoclaw/pkg/memory"
 )
 
+const maxCachedSessionPages = 64
+
 func sessionCachePaths(dir string, ref picoJSONLSessionRef) []string {
 	if ref.Storage == "sqlite" {
 		dbPath := filepath.Join(dir, "sessions.db")
@@ -60,6 +62,48 @@ func (h *Handler) storeCachedSessionListItem(key string, item sessionListItem, p
 	h.sessionListMu.Unlock()
 }
 
+func (h *Handler) cachedSessionListPage(key string, paths ...string) (sessionListResponse, bool) {
+	stamp, ok := sessionFilesStamp(paths...)
+	if !ok {
+		return sessionListResponse{}, false
+	}
+	h.sessionListMu.Lock()
+	defer h.sessionListMu.Unlock()
+	entry, ok := h.sessionPageCache[key]
+	if !ok || entry.stamp != stamp {
+		delete(h.sessionPageCache, key)
+		return sessionListResponse{}, false
+	}
+	return cloneSessionListPage(entry.response), true
+}
+
+func (h *Handler) storeCachedSessionListPage(key string, response sessionListResponse, paths ...string) {
+	stamp, ok := sessionFilesStamp(paths...)
+	if !ok {
+		return
+	}
+	h.sessionListMu.Lock()
+	defer h.sessionListMu.Unlock()
+	if h.sessionPageCache == nil {
+		h.sessionPageCache = make(map[string]cachedSessionListPage)
+	}
+	if len(h.sessionPageCache) >= maxCachedSessionPages {
+		for cachedKey := range h.sessionPageCache {
+			delete(h.sessionPageCache, cachedKey)
+			break
+		}
+	}
+	h.sessionPageCache[key] = cachedSessionListPage{
+		response: cloneSessionListPage(response),
+		stamp:    stamp,
+	}
+}
+
+func cloneSessionListPage(response sessionListResponse) sessionListResponse {
+	response.Items = append([]sessionListItem(nil), response.Items...)
+	return response
+}
+
 func (h *Handler) pruneSessionListCache(valid map[string]struct{}, dir string) {
 	h.sessionListMu.Lock()
 	defer h.sessionListMu.Unlock()
@@ -69,6 +113,11 @@ func (h *Handler) pruneSessionListCache(valid map[string]struct{}, dir string) {
 		}
 		if _, ok := valid[key]; !ok {
 			delete(h.sessionListCache, key)
+		}
+	}
+	for key := range h.sessionPageCache {
+		if strings.HasPrefix(key, "sqlite-page:"+filepath.Clean(dir)+":") {
+			delete(h.sessionPageCache, key)
 		}
 	}
 }

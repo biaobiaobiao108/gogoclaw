@@ -77,10 +77,15 @@ func (cb *ContextBuilder) ResolveActiveSkillsForContext(skillNames []string) []s
 		return nil
 	}
 
+	canonicalByName := make(map[string]string)
+	for _, skill := range cb.skillsLoader.ListSkills() {
+		canonicalByName[strings.ToLower(skill.Name)] = skill.Name
+	}
 	var ordered []string
 	seen := make(map[string]struct{}, len(skillNames))
 	for _, name := range skillNames {
-		canonical, ok := cb.ResolveSkillName(name)
+		name = strings.TrimSpace(name)
+		canonical, ok := canonicalByName[strings.ToLower(name)]
 		if !ok {
 			continue
 		}

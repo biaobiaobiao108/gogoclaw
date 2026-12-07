@@ -385,6 +385,40 @@ func TestNewFileCreationInvalidatesCache(t *testing.T) {
 	}
 }
 
+func TestNewNestedInstructionInvalidatesCache(t *testing.T) {
+	tmpDir := setupWorkspace(t, map[string]string{
+		"AGENT.md": "# Agent\nRoot instructions.",
+	})
+	defer os.RemoveAll(tmpDir)
+
+	cb := NewContextBuilder(tmpDir)
+	sp1 := cb.BuildSystemPromptWithCache()
+
+	instructionPath := filepath.Join(tmpDir, "packages", "api", "AGENTS.md")
+	if err := os.MkdirAll(filepath.Dir(instructionPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(instructionPath, []byte("# API\nUse the API contract."), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	future := time.Now().Add(2 * time.Second)
+	for _, path := range []string{
+		instructionPath,
+		filepath.Dir(instructionPath),
+		filepath.Dir(filepath.Dir(instructionPath)),
+		tmpDir,
+	} {
+		if err := os.Chtimes(path, future, future); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	sp2 := cb.BuildSystemPromptWithCache()
+	if sp1 == sp2 || !strings.Contains(sp2, "Use the API contract") {
+		t.Fatal("cache should include a newly created nested AGENTS.md")
+	}
+}
+
 // TestSkillFileContentChange verifies that modifying a skill file's content
 // (not just the directory structure) invalidates the cache.
 // This is the scenario where directory mtime alone is insufficient — on most

@@ -35,16 +35,13 @@ type ContextBuilder struct {
 	cachedSystemPrompt string
 	cachedAt           time.Time // max observed mtime across tracked paths at cache build time
 
-	// existedAtCache tracks which source file paths existed the last time the
-	// cache was built. This lets sourceFilesChanged detect files that are newly
-	// created (didn't exist at cache time, now exist) or deleted (existed at
-	// cache time, now gone) — both of which should trigger a cache rebuild.
-	existedAtCache map[string]bool
+	// watchedPathsAtCache snapshots the source files, instruction directories,
+	// and skill files/directories that can affect the cached prompt.
+	watchedPathsAtCache []string
 
-	// skillFilesAtCache snapshots the skill tree file set and mtimes at cache
-	// build time. This catches nested file creations/deletions/mtime changes
-	// that may not update the top-level skill root directory mtime.
-	skillFilesAtCache map[string]time.Time
+	// existedAtCache tracks which watched paths existed when the cache was
+	// built, so later creation or deletion invalidates the prompt.
+	existedAtCache map[string]bool
 }
 
 func (cb *ContextBuilder) WithToolDiscovery(enabled bool) *ContextBuilder {
@@ -367,8 +364,8 @@ func (cb *ContextBuilder) BuildSystemPromptWithCache() string {
 	prompt := cb.BuildSystemPrompt()
 	cb.cachedSystemPrompt = prompt
 	cb.cachedAt = baseline.maxMtime
+	cb.watchedPathsAtCache = baseline.paths
 	cb.existedAtCache = baseline.existed
-	cb.skillFilesAtCache = baseline.skillFiles
 
 	logger.DebugCF("agent", "System prompt cached",
 		map[string]any{

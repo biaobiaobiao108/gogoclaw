@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"time"
 
@@ -165,6 +167,28 @@ func (h *Handler) readSQLiteSessionListPage(
 	ctx context.Context, dir string, archived bool, projectFilter string, cursor *sessionListCursor, limit int,
 ) (sessionListResponse, error) {
 	response := sessionListResponse{Items: []sessionListItem{}}
+	var cacheKey string
+	var cachePaths []string
+	if limit > 0 {
+		dbPath := filepath.Join(dir, "sessions.db")
+		cursorKey := ""
+		if cursor != nil {
+			cursorKey = fmt.Sprintf("%t:%s:%s", cursor.Pinned, cursor.Updated, cursor.ID)
+		}
+		cacheKey = fmt.Sprintf(
+			"sqlite-page:%s:%t:%s:%d:%s",
+			filepath.Clean(dir),
+			archived,
+			projectFilter,
+			limit,
+			cursorKey,
+		)
+		cachePaths = []string{dbPath, dbPath + "-wal"}
+		if cached, ok := h.cachedSessionListPage(cacheKey, cachePaths...); ok {
+			return cached, nil
+		}
+	}
+
 	store, err := memory.OpenSQLiteStoreReadOnly(dir)
 	if errors.Is(err, os.ErrNotExist) {
 		return response, nil
@@ -203,6 +227,9 @@ func (h *Handler) readSQLiteSessionListPage(
 	}
 	if response.HasMore {
 		response.NextCursor = encodeSessionListCursor(response.Items[limit-1])
+	}
+	if cacheKey != "" {
+		h.storeCachedSessionListPage(cacheKey, response, cachePaths...)
 	}
 	return response, nil
 }
