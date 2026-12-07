@@ -268,11 +268,11 @@ func (h *Handler) deleteManagedSession(w http.ResponseWriter, r *http.Request) {
 		}
 		if err != nil {
 			logger.Warnf("failed to clean chat data for deleted session %s: %v", cleanupID, err)
-			h.pruneSessionListCache(nil, ref.Dir)
+			h.pruneSessionPageCache(ref.Dir)
 			http.Error(w, "session deleted but failed to clean associated data", http.StatusInternalServerError)
 			return
 		}
 	}
-	h.pruneSessionListCache(nil, ref.Dir)
+	h.pruneSessionPageCache(ref.Dir)
 	w.WriteHeader(http.StatusNoContent)
 }

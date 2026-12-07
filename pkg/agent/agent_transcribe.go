@@ -11,10 +11,6 @@ import (
 	"github.com/biaobiaobiao108/gogoclaw/pkg/utils"
 )
 
-func (al *AgentLoop) transcribeAudioInMessage(ctx context.Context, msg bus.InboundMessage) (bus.InboundMessage, bool) {
-	return al.transcribeAudioInMessageWithRuntime(ctx, msg, al.runtimeSnapshot())
-}
-
 func (al *AgentLoop) transcribeAudioInMessageWithRuntime(
 	ctx context.Context,
 	msg bus.InboundMessage,
@@ -78,14 +74,6 @@ func (al *AgentLoop) transcribeAudioInMessageWithRuntime(
 	msg.Content = newContent
 	msg.Media = keptMedia
 	return msg, true
-}
-
-func (al *AgentLoop) sendTranscriptionFeedback(
-	ctx context.Context,
-	channel, chatID, messageID string,
-	validTexts []string,
-) {
-	al.sendTranscriptionFeedbackWithRuntime(ctx, channel, chatID, messageID, validTexts, al.runtimeSnapshot())
 }
 
 func (al *AgentLoop) sendTranscriptionFeedbackWithRuntime(

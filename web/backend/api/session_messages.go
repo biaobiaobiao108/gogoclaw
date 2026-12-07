@@ -1,10 +1,7 @@
 package api
 
 import (
-	"bufio"
-	"encoding/json"
 	"net/url"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -46,62 +43,6 @@ func buildSessionListItem(sessionID string, sess sessionFile, toolFeedbackMaxArg
 		Updated:      sess.Updated.Format(time.RFC3339),
 		updatedAt:    sess.Updated,
 	}
-}
-
-// Build the sidebar index without retaining an entire archived transcript.
-func (h *Handler) readJSONLSessionListItem(dir, key, id string, maxArgs int) (sessionListItem, error) {
-	if item, found, err := h.readSQLiteSessionListItem(dir, key, id, maxArgs); err != nil {
-		return sessionListItem{}, err
-	} else if found {
-		return item, nil
-	}
-	sess, path, err := h.readJSONLSessionInfo(dir, key)
-	if err != nil {
-		return sessionListItem{}, err
-	}
-	item := buildSessionListItem(id, sess, maxArgs)
-	file, err := os.Open(path)
-	if err != nil {
-		return sessionListItem{}, err
-	}
-	defer file.Close()
-	scanner := bufio.NewScanner(file)
-	scanner.Buffer(make([]byte, 0, 64*1024), maxSessionJSONLLineSize)
-	hasMessages, hasTitle := false, false
-	for scanner.Scan() {
-		var message providers.Message
-		if err := json.Unmarshal(scanner.Bytes(), &message); err != nil || messageutil.IsTransientAssistantThoughtMessage(message) {
-			continue
-		}
-		hasMessages = true
-		visible := visibleSessionMessages(id, []providers.Message{message}, maxArgs)
-		item.MessageCount += len(visible)
-		if !hasTitle {
-			for _, msg := range visible {
-				if msg.Role != "user" {
-					continue
-				}
-				previewText := sessionChatMessagePreview(msg)
-				preview := truncateRunes(previewText, maxSessionPreviewRunes)
-				if preview != "" {
-					item.Title = session.FallbackTitle(previewText)
-					if item.Title == "" {
-						item.Title = preview
-					}
-					item.Preview = preview
-					hasTitle = true
-					break
-				}
-			}
-		}
-	}
-	if err := scanner.Err(); err != nil {
-		return sessionListItem{}, err
-	}
-	if !hasMessages && strings.TrimSpace(sess.Summary) == "" {
-		return sessionListItem{}, os.ErrNotExist
-	}
-	return item, nil
 }
 
 func isEmptySession(sess sessionFile) bool {

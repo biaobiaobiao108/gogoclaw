@@ -677,21 +677,19 @@ func main() {
 	var localAutoLogin *middleware.LauncherDashboardLocalAutoLogin
 	needsInitialSetup := false
 	setupToken := ""
-	if passwordStore != nil {
-		initialized, initErr := passwordStore.IsInitialized(context.Background())
-		if initErr != nil {
-			logger.ErrorC("web", fmt.Sprintf("Warning: could not check dashboard password state: %v", initErr))
-		} else if !initialized {
-			needsInitialSetup = true
-			setupToken, err = middleware.NewLauncherDashboardSetupToken()
-			if err != nil {
-				logger.Fatalf("Failed to create dashboard setup token: %v", err)
-			}
-		} else if shouldEnableLocalAutoLogin(*noBrowser, openResult.ProbeHost) {
-			localAutoLogin, err = middleware.NewLauncherDashboardLocalAutoLogin(5 * time.Minute)
-			if err != nil {
-				logger.Fatalf("Failed to create local auto-login grant: %v", err)
-			}
+	initialized, initErr := passwordStore.IsInitialized(context.Background())
+	if initErr != nil {
+		logger.ErrorC("web", fmt.Sprintf("Warning: could not check dashboard password state: %v", initErr))
+	} else if !initialized {
+		needsInitialSetup = true
+		setupToken, err = middleware.NewLauncherDashboardSetupToken()
+		if err != nil {
+			logger.Fatalf("Failed to create dashboard setup token: %v", err)
+		}
+	} else if shouldEnableLocalAutoLogin(*noBrowser, openResult.ProbeHost) {
+		localAutoLogin, err = middleware.NewLauncherDashboardLocalAutoLogin(5 * time.Minute)
+		if err != nil {
+			logger.Fatalf("Failed to create local auto-login grant: %v", err)
 		}
 	}
 

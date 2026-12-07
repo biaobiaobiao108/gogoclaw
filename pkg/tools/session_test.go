@@ -76,6 +76,41 @@ func TestSessionManager_List(t *testing.T) {
 	require.True(t, ids["test-3"])
 }
 
+func TestSessionManager_CleanupUsesCompletionTime(t *testing.T) {
+	sm := NewSessionManager()
+	t.Cleanup(sm.Stop)
+
+	now := time.Now()
+	sm.Add(&ProcessSession{
+		ID:        "running",
+		Status:    "running",
+		StartTime: now.Add(-2 * time.Hour).Unix(),
+	})
+	sm.Add(&ProcessSession{
+		ID:        "recently-done",
+		Status:    "done",
+		StartTime: now.Add(-2 * time.Hour).Unix(),
+		doneTime:  now.Add(-5 * time.Minute).Unix(),
+	})
+	sm.Add(&ProcessSession{
+		ID:        "stale-done",
+		Status:    "done",
+		StartTime: now.Add(-10 * time.Minute).Unix(),
+		doneTime:  now.Add(-31 * time.Minute).Unix(),
+	})
+
+	sm.cleanupOldSessions()
+
+	for _, id := range []string{"running", "recently-done"} {
+		if _, err := sm.Get(id); err != nil {
+			t.Fatalf("session %q should remain: %v", id, err)
+		}
+	}
+	if _, err := sm.Get("stale-done"); !errors.Is(err, ErrSessionNotFound) {
+		t.Fatalf("stale completed session should be removed, got %v", err)
+	}
+}
+
 func TestProcessSession_IsDone(t *testing.T) {
 	session := &ProcessSession{Status: "running"}
 	require.False(t, session.IsDone())

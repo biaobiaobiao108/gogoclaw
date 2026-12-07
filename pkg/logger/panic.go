@@ -15,9 +15,9 @@ func InitPanic(filePath string) (func(), error) {
 	if err := os.MkdirAll(filepath.Dir(filePath), 0o755); err != nil {
 		return nil, fmt.Errorf("failed to create log directory: %w", err)
 	}
-	writer := initPanicFile(filePath)
-	if writer == nil {
-		return nil, fmt.Errorf("failed to create log file: %s", filePath)
+	writer, err := initPanicFile(filePath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create log file: %w", err)
 	}
 	if panicWriter != nil {
 		_ = panicWriter.Close()

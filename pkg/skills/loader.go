@@ -189,10 +189,11 @@ func (sl *SkillsLoader) scanSkills(candidates []skillCandidate) []SkillInfo {
 			slog.Warn("invalid skill from "+candidate.source, "name", info.Name, "error", err)
 			continue
 		}
-		if seen[info.Name] {
+		nameKey := strings.ToLower(info.Name)
+		if seen[nameKey] {
 			continue
 		}
-		seen[info.Name] = true
+		seen[nameKey] = true
 		skills = append(skills, info)
 	}
 
@@ -208,28 +209,15 @@ func (sl *SkillsLoader) LoadSkill(name string) (string, bool) {
 		return "", false
 	}
 
-	// 1. load from workspace skills first (project-level)
-	if sl.workspaceSkills != "" {
-		skillFile := filepath.Join(sl.workspaceSkills, name, "SKILL.md")
-		if content, err := os.ReadFile(skillFile); err == nil {
-			return sl.stripFrontmatter(string(content)), true
+	for _, skill := range sl.ListSkills() {
+		if !strings.EqualFold(skill.Name, name) {
+			continue
 		}
-	}
-
-	// 2. then load from global skills (~/.gogoclaw/skills)
-	if sl.globalSkills != "" {
-		skillFile := filepath.Join(sl.globalSkills, name, "SKILL.md")
-		if content, err := os.ReadFile(skillFile); err == nil {
-			return sl.stripFrontmatter(string(content)), true
+		content, err := os.ReadFile(skill.Path)
+		if err != nil {
+			return "", false
 		}
-	}
-
-	// 3. finally load from builtin skills
-	if sl.builtinSkills != "" {
-		skillFile := filepath.Join(sl.builtinSkills, name, "SKILL.md")
-		if content, err := os.ReadFile(skillFile); err == nil {
-			return sl.stripFrontmatter(string(content)), true
-		}
+		return sl.stripFrontmatter(string(content)), true
 	}
 
 	return "", false

@@ -116,12 +116,11 @@ func (r *AgentRegistry) GetAgentDescriptor(agentID string) (*AgentDescriptor, bo
 
 func (r *AgentRegistry) buildAgentDescriptorLocked(agent *AgentInstance) AgentDescriptor {
 	definition := loadAgentDefinition(agent.Workspace)
-	name, description := descriptorIdentity(agent.ID, definition)
+	name := agent.ID
 	if strings.TrimSpace(agent.Name) != "" {
 		name = strings.TrimSpace(agent.Name)
-	} else {
-		name = agent.ID
 	}
+	description := descriptorDescription(definition)
 	if strings.TrimSpace(agent.Description) != "" {
 		description = strings.TrimSpace(agent.Description)
 	}
@@ -133,13 +132,9 @@ func (r *AgentRegistry) buildAgentDescriptorLocked(agent *AgentInstance) AgentDe
 	}
 }
 
-func descriptorIdentity(agentID string, definition AgentContextDefinition) (string, string) {
-	name := agentID
+func descriptorDescription(definition AgentContextDefinition) string {
 	description := ""
 	if definition.Agent != nil {
-		if trimmed := strings.TrimSpace(definition.Agent.Frontmatter.Name); trimmed != "" {
-			name = trimmed
-		}
 		if trimmed := strings.TrimSpace(definition.Agent.Frontmatter.Description); trimmed != "" {
 			description = trimmed
 		}
@@ -154,7 +149,7 @@ func descriptorIdentity(agentID string, definition AgentContextDefinition) (stri
 		}
 	}
 
-	return name, description
+	return description
 }
 
 func firstNonEmptyLine(content string) string {

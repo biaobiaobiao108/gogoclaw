@@ -123,18 +123,6 @@ func (h *Handler) readSQLiteSession(dir, sessionKey string) (sessionFile, bool, 
 	return sess, true, nil
 }
 
-func (h *Handler) readSQLiteSessionListItem(dir, sessionKey, sessionID string, maxArgs int) (sessionListItem, bool, error) {
-	sess, found, err := h.readSQLiteSession(dir, sessionKey)
-	if err != nil || !found {
-		return sessionListItem{}, found, err
-	}
-	item := buildSessionListItem(sessionID, sess, maxArgs)
-	if item.MessageCount == 0 && sess.Summary == "" {
-		return sessionListItem{}, false, nil
-	}
-	return item, true, nil
-}
-
 func (h *Handler) readSQLiteSessionPage(dir, sessionKey string, limit int, beforeID int64) (sessionMessagesPage, error) {
 	store, err := memory.OpenSQLiteStoreReadOnly(dir)
 	if err != nil {

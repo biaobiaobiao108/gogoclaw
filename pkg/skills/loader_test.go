@@ -198,6 +198,37 @@ func TestListSkillsMetadataNameDedup(t *testing.T) {
 	assert.Equal(t, "workspace", skills[0].Source)
 }
 
+func TestListSkillsCaseInsensitiveNameDedupPreservesPriority(t *testing.T) {
+	tmp := t.TempDir()
+	ws := filepath.Join(tmp, "workspace")
+	global := filepath.Join(tmp, "global")
+	builtin := filepath.Join(tmp, "builtin")
+
+	createSkillDir(t, filepath.Join(ws, "skills"), "workspace-dir", "Alpha", "workspace version")
+	createSkillDir(t, global, "global-dir", "alpha", "global version")
+	createSkillDir(t, builtin, "builtin-dir", "ALPHA", "builtin version")
+
+	sl := NewSkillsLoader(ws, global, builtin)
+	skills := sl.ListSkills()
+
+	require.Len(t, skills, 1)
+	assert.Equal(t, "Alpha", skills[0].Name)
+	assert.Equal(t, "workspace", skills[0].Source)
+	assert.Equal(t, "workspace version", skills[0].Description)
+}
+
+func TestLoadSkillUsesCatalogPathWhenMetadataNameDiffersFromDirectory(t *testing.T) {
+	tmp := t.TempDir()
+	ws := filepath.Join(tmp, "workspace")
+	createSkillDir(t, filepath.Join(ws, "skills"), "skill-dir", "alpha", "alpha description")
+
+	sl := NewSkillsLoader(ws, "", "")
+	content, ok := sl.LoadSkill("ALPHA")
+
+	require.True(t, ok)
+	assert.Contains(t, content, "# alpha")
+}
+
 func TestListSkillsMultipleDistinctSkills(t *testing.T) {
 	tmp := t.TempDir()
 	ws := filepath.Join(tmp, "workspace")

@@ -517,10 +517,6 @@ func (ts *turnState) activitiesSnapshot() []session.TurnActivity {
 	return ts.progress.activitiesSnapshot()
 }
 
-func (ts *turnState) recordAttemptedSkills(skillNames []string) {
-	ts.progress.recordAttemptedSkills(skillNames)
-}
-
 func (ts *turnState) attemptedSkillsSnapshot() []string {
 	return ts.progress.attemptedSkillsSnapshot()
 }

@@ -550,6 +550,55 @@ func TestHandleDeleteSkill(t *testing.T) {
 	}
 }
 
+func TestHandleDeleteSkillRejectsWorkspaceSkillRootSymlinkOutside(t *testing.T) {
+	configPath, cleanup := setupModelTestEnv(t)
+	defer cleanup()
+
+	cfg, err := config.LoadConfig(configPath)
+	if err != nil {
+		t.Fatalf("LoadConfig() error = %v", err)
+	}
+	workspace := filepath.Join(t.TempDir(), "workspace")
+	cfg.Agents.Defaults.Workspace = workspace
+	if err := config.SaveConfig(configPath, cfg); err != nil {
+		t.Fatalf("SaveConfig() error = %v", err)
+	}
+	if err := os.MkdirAll(workspace, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	outsideRoot := filepath.Join(t.TempDir(), "outside-skills")
+	skillDir := filepath.Join(outsideRoot, "delete-outside")
+	if err := os.MkdirAll(skillDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(
+		filepath.Join(skillDir, "SKILL.md"),
+		[]byte("---\nname: delete-outside\ndescription: outside skill\n---\n"),
+		0o644,
+	); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outsideRoot, filepath.Join(workspace, "skills")); err != nil {
+		t.Skipf("create symlink: %v", err)
+	}
+
+	h := NewHandler(configPath)
+	mux := http.NewServeMux()
+	h.RegisterRoutes(mux)
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodDelete, "/api/skills/delete-outside", nil)
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d, body=%s", rec.Code, http.StatusBadRequest, rec.Body.String())
+	}
+	if _, err := os.Stat(skillDir); err != nil {
+		t.Fatalf("outside skill directory should remain, stat err=%v", err)
+	}
+}
+
 func TestHandleDeleteSkillPrefersWorkspaceMatch(t *testing.T) {
 	configPath, cleanup := setupModelTestEnv(t)
 	defer cleanup()

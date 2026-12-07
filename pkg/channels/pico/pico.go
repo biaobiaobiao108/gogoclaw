@@ -259,12 +259,3 @@ const (
 	streamPacingMaxDuration    = 420 * time.Millisecond
 	streamPacingMaxFrames      = 18
 )
-
-// truncate truncates a string to maxLen runes.
-func truncate(s string, maxLen int) string {
-	runes := []rune(s)
-	if len(runes) <= maxLen {
-		return s
-	}
-	return string(runes[:maxLen]) + "..."
-}

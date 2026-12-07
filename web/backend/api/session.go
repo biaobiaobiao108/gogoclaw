@@ -78,11 +78,6 @@ type sessionListCursor struct {
 	ID      string `json:"id"`
 }
 
-type cachedSessionListItem struct {
-	item  sessionListItem
-	stamp string
-}
-
 type cachedSessionListPage struct {
 	response sessionListResponse
 	stamp    string

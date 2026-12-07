@@ -523,3 +523,79 @@ func TestMessageTool_Execute_WithMedia(t *testing.T) {
 		t.Fatal("expected media type to be inferred")
 	}
 }
+
+func TestMessageTool_Execute_RejectsMediaOutsideWorkspace(t *testing.T) {
+	tmp := t.TempDir()
+	workspace := filepath.Join(tmp, "workspace")
+	if err := os.MkdirAll(workspace, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.Join(tmp, "secret.txt")
+	if err := os.WriteFile(outside, []byte("secret"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	tests := map[string]string{
+		"absolute": outside,
+		"relative": filepath.Join("..", "secret.txt"),
+	}
+	for name, path := range tests {
+		t.Run(name, func(t *testing.T) {
+			tool := NewMessageTool()
+			tool.ConfigureLocalMedia(workspace, true, 1024*1024, nil)
+			tool.SetMediaStore(media.NewFileMediaStore())
+			tool.SetSendCallback(func(
+				ctx context.Context,
+				channel, chatID, content, replyToMessageID string,
+				mediaParts []bus.MediaPart,
+			) error {
+				t.Fatal("send callback ran for media outside the workspace")
+				return nil
+			})
+
+			ctx := WithToolContext(context.Background(), "telegram", "-1001")
+			result := tool.Execute(ctx, map[string]any{
+				"media": []any{map[string]any{"path": path}},
+			})
+			if !result.IsError {
+				t.Fatal("expected outside-workspace media to be rejected")
+			}
+		})
+	}
+}
+
+func TestMessageTool_Execute_RejectsMediaSymlinkOutsideWorkspace(t *testing.T) {
+	tmp := t.TempDir()
+	workspace := filepath.Join(tmp, "workspace")
+	if err := os.MkdirAll(workspace, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.Join(tmp, "secret.txt")
+	if err := os.WriteFile(outside, []byte("secret"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(workspace, "linked.txt")
+	if err := os.Symlink(outside, link); err != nil {
+		t.Skipf("create symlink: %v", err)
+	}
+
+	tool := NewMessageTool()
+	tool.ConfigureLocalMedia(workspace, true, 1024*1024, nil)
+	tool.SetMediaStore(media.NewFileMediaStore())
+	tool.SetSendCallback(func(
+		ctx context.Context,
+		channel, chatID, content, replyToMessageID string,
+		mediaParts []bus.MediaPart,
+	) error {
+		t.Fatal("send callback ran for symlinked media outside the workspace")
+		return nil
+	})
+
+	ctx := WithToolContext(context.Background(), "telegram", "-1001")
+	result := tool.Execute(ctx, map[string]any{
+		"media": []any{map[string]any{"path": "linked.txt"}},
+	})
+	if !result.IsError {
+		t.Fatal("expected symlinked outside-workspace media to be rejected")
+	}
+}

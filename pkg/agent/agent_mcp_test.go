@@ -23,8 +23,6 @@ import (
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-func boolPtr(b bool) *bool { return &b }
-
 type mcpResultCaptureProvider struct {
 	sequenceProvider
 	result   string

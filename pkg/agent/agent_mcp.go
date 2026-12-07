@@ -325,16 +325,6 @@ func registerMCPServerPromptContributor(
 	}
 }
 
-func recordRegisteredMCPTool(
-	registeredToolsByAgent map[string]map[string]struct{},
-	agentID, toolName string,
-) {
-	if registeredToolsByAgent[agentID] == nil {
-		registeredToolsByAgent[agentID] = make(map[string]struct{})
-	}
-	registeredToolsByAgent[agentID][toolName] = struct{}{}
-}
-
 func toolRegistryIncludes(registry *tools.ToolRegistry, name string) bool {
 	if registry == nil {
 		return false

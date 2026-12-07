@@ -47,6 +47,7 @@ type ProcessSession struct {
 	PTY               bool
 	Background        bool
 	StartTime         int64
+	doneTime          int64
 	ExitCode          int
 	Status            string
 	TerminationReason string
@@ -261,6 +262,7 @@ func (s *ProcessSession) setDone(exitCode int, reason string) {
 		}
 		s.ExitCode = exitCode
 		s.Status = "done"
+		s.doneTime = time.Now().Unix()
 		s.mu.Unlock()
 	})
 }
@@ -269,6 +271,15 @@ func (s *ProcessSession) terminationReason() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.TerminationReason
+}
+
+func (s *ProcessSession) completedAt() int64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.doneTime > 0 {
+		return s.doneTime
+	}
+	return s.StartTime
 }
 
 func (s *ProcessSession) setTimer(timer *time.Timer) {
@@ -359,7 +370,7 @@ func (sm *SessionManager) cleanupOldSessions() {
 	cutoff := time.Now().Add(-30 * time.Minute)
 	var stale []*ProcessSession
 	for id, session := range sm.sessions {
-		if session.IsDone() && session.StartTime < cutoff.Unix() {
+		if session.IsDone() && session.completedAt() < cutoff.Unix() {
 			delete(sm.sessions, id)
 			stale = append(stale, session)
 		}

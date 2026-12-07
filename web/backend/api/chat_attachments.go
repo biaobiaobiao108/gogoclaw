@@ -1,8 +1,6 @@
 package api
 
 import (
-	"bufio"
-	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -330,37 +328,6 @@ func (h *Handler) sessionAttachmentReferences(sessionsDir, sessionID string) (ma
 		for _, version := range group.Versions {
 			addMessages(version.Messages)
 		}
-	}
-	return references, nil
-}
-
-func readSessionAttachmentReferences(path string) (map[string]struct{}, error) {
-	file, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer file.Close()
-
-	references := make(map[string]struct{})
-	scanner := bufio.NewScanner(file)
-	scanner.Buffer(make([]byte, 0, 64*1024), maxSessionJSONLLineSize)
-	for scanner.Scan() {
-		line := scanner.Bytes()
-		if !bytes.Contains(line, []byte(`"attachments"`)) {
-			continue
-		}
-		var message providers.Message
-		if err := json.Unmarshal(line, &message); err != nil {
-			continue
-		}
-		for _, attachment := range message.Attachments {
-			if id := utils.DurableAttachmentID(attachment); id != "" {
-				references[id] = struct{}{}
-			}
-		}
-	}
-	if err := scanner.Err(); err != nil {
-		return nil, err
 	}
 	return references, nil
 }

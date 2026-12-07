@@ -29,7 +29,6 @@ type Handler struct {
 	weixinMu            sync.Mutex
 	weixinFlows         map[string]*weixinFlow
 	sessionListMu       sync.Mutex
-	sessionListCache    map[string]cachedSessionListItem
 	sessionPageCache    map[string]cachedSessionListPage
 	sessionRefCache     map[string]cachedSessionRefs
 	sessionsDirMu       sync.Mutex
@@ -47,7 +46,6 @@ func NewHandler(configPath string) *Handler {
 		serverPort:                 launcherconfig.DefaultPort,
 		serverAllowLocalhostBypass: launcherconfig.Default().AllowLocalhostBypass,
 		weixinFlows:                make(map[string]*weixinFlow),
-		sessionListCache:           make(map[string]cachedSessionListItem),
 		sessionPageCache:           make(map[string]cachedSessionListPage),
 		sessionRefCache:            make(map[string]cachedSessionRefs),
 		attachmentCleanupAt:        make(map[string]time.Time),

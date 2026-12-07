@@ -19,6 +19,7 @@ import (
 	"github.com/biaobiaobiao108/gogoclaw/pkg/config"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/fileutil"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/skills"
+	fstools "github.com/biaobiaobiao108/gogoclaw/pkg/tools/fs"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/utils"
 )
 
@@ -516,11 +517,17 @@ func (h *Handler) handleDeleteSkill(w http.ResponseWriter, r *http.Request) {
 			matchedNonWorkspace = true
 			continue
 		}
-		if err := os.RemoveAll(filepath.Dir(skill.Path)); err != nil {
+		resolved, err := fstools.ValidatePathWithAllowPaths(skill.Path, cfg.WorkspacePath(), true, nil)
+		if err != nil {
+			http.Error(w, "skill path resolves outside the workspace", http.StatusBadRequest)
+			return
+		}
+		skillDir := filepath.Dir(resolved)
+		if err := os.RemoveAll(skillDir); err != nil {
 			http.Error(w, fmt.Sprintf("Failed to delete skill: %v", err), http.StatusInternalServerError)
 			return
 		}
-		if err := skills.DeleteOrigin(cfg.WorkspacePath(), filepath.Dir(skill.Path)); err != nil {
+		if err := skills.DeleteOrigin(cfg.WorkspacePath(), skillDir); err != nil {
 			http.Error(w, fmt.Sprintf("Failed to delete skill metadata: %v", err), http.StatusInternalServerError)
 			return
 		}

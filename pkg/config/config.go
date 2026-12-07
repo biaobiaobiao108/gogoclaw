@@ -568,7 +568,6 @@ type VoiceConfig struct {
 	ModelName         string `json:"model_name,omitempty"         env:"GOGOCLAW_VOICE_MODEL_NAME"`
 	TTSModelName      string `json:"tts_model_name,omitempty"     env:"GOGOCLAW_VOICE_TTS_MODEL_NAME"`
 	EchoTranscription bool   `json:"echo_transcription"           env:"GOGOCLAW_VOICE_ECHO_TRANSCRIPTION"`
-	ElevenLabsAPIKey  string `json:"elevenlabs_api_key,omitempty" env:"GOGOCLAW_VOICE_ELEVENLABS_API_KEY"`
 }
 
 type ModelStreamingConfig struct {

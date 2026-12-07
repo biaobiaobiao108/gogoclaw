@@ -104,7 +104,7 @@ func TestCronService_CRUD(t *testing.T) {
 
 	// Test RemoveJob
 	removed, err := cs.RemoveJob(job.ID)
-	if !removed || len(cs.store.Jobs) != 0 {
+	if err != nil || !removed || len(cs.store.Jobs) != 0 {
 		t.Error("RemoveJob failed")
 	}
 }
