@@ -101,6 +101,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	// Session history
 	h.registerSessionRoutes(mux)
 	h.registerWorkbenchRoutes(mux)
+	h.registerBotRoutes(mux)
 	h.registerChangeRoutes(mux)
 	h.registerChatProjectRoutes(mux)
 	h.registerManagedSessionRoutes(mux)

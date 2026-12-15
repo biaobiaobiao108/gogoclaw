@@ -92,6 +92,15 @@ func (h *Handler) handleInboxAction(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "inbox action failed", http.StatusInternalServerError)
 		return
 	}
+	resourceID := item.ResourceID
+	if resourceID == "" {
+		resourceID = item.SessionID
+	}
+	h.recordResourceChange(r.Context(), "work", resourceID, "action")
+	h.recordResourceChange(r.Context(), "inbox", item.ID, "action")
+	if item.BotID != "" {
+		h.recordResourceChange(r.Context(), "bot", item.BotID, "action")
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 

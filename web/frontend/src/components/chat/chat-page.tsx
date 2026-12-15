@@ -1,10 +1,16 @@
-import { IconLayoutSidebar, IconLoader2, IconPlus } from "@tabler/icons-react"
+import {
+  IconAdjustments,
+  IconLayoutSidebar,
+  IconLoader2,
+  IconPlus,
+} from "@tabler/icons-react"
 import { Link } from "@tanstack/react-router"
 import { useAtom } from "jotai"
 import {
   type ChangeEvent,
   type ClipboardEvent,
   type DragEvent,
+  type RefObject,
   useCallback,
   useEffect,
   useMemo,
@@ -14,6 +20,9 @@ import {
 import { useTranslation } from "react-i18next"
 
 import { deleteSessionAttachment } from "@/api/sessions"
+import type { BotDetail } from "@/api/workbench"
+import { BotAvatar } from "@/components/bot/bot-avatar"
+import { BotStatusBadge } from "@/components/bot/bot-status"
 import { ChannelInstructionComposer } from "@/components/chat/channel-instruction-composer"
 import { ChatComposer } from "@/components/chat/chat-composer"
 import {
@@ -23,7 +32,6 @@ import {
 import { ChatStreamRowContent } from "@/components/chat/chat-stream-row"
 import { getCachedUploadLimit } from "@/components/chat/chat-upload-limit"
 import { ConversationControl } from "@/components/chat/conversation-control"
-import { ModelSelector } from "@/components/chat/model-selector"
 import { SessionHistoryMenu } from "@/components/chat/session-history-menu"
 import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
@@ -32,6 +40,8 @@ import {
   retryChatMessage,
   saveMessageFeedback,
   selectChatBranch,
+  setChatConnectionSuspended,
+  switchChatSession,
 } from "@/features/chat/controller"
 import { groupChatMessages } from "@/features/chat/group-messages"
 import {
@@ -58,7 +68,19 @@ import {
   resolveChatInputDisabledReason,
 } from "./chat-page-logic"
 
-export function ChatPage() {
+export function ChatPage({
+  botId,
+  bot,
+  readOnly = false,
+  onOpenSettings,
+  settingsTriggerRef,
+}: {
+  botId?: string
+  bot?: BotDetail
+  readOnly?: boolean
+  onOpenSettings?: () => void
+  settingsTriggerRef?: RefObject<HTMLButtonElement | null>
+} = {}) {
   const { t } = useTranslation()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const dragDepthRef = useRef(0)
@@ -96,6 +118,9 @@ export function ChatPage() {
   } = usePicoChat()
   const channelConversation = conversationKind === "channel"
   const webConversation = conversationKind === "web"
+  useEffect(() => {
+    setChatConnectionSuspended(readOnly)
+  }, [readOnly])
   useResourceInvalidation((resources) => {
     if (!resources.some((item) => item.resource === "session")) return
     if (!activeSessionKey) {
@@ -158,7 +183,7 @@ export function ChatPage() {
   }, [])
 
   const messageActionsDisabled = Boolean(
-    !webConversation || activeTurn || isTyping || isBranchSwitching,
+    !webConversation || readOnly || activeTurn || isTyping || isBranchSwitching,
   )
 
   useEffect(() => {
@@ -224,10 +249,6 @@ export function ChatPage() {
   const {
     defaultModelName,
     hasAvailableModels,
-    apiKeyModels,
-    localModels,
-    settingDefault,
-    handleSetDefault,
     modelsLoading,
     modelsError,
     reloadModels,
@@ -244,24 +265,46 @@ export function ChatPage() {
       : !hasDefaultModel && modelsError
         ? "modelsError"
         : inputDisabledReason
-  const canInput = webConversation && composerDisabledReason === null
+  const canInput =
+    webConversation && !readOnly && composerDisabledReason === null
 
   const handleNewChat = useCallback(() => {
-    void newChat()
+    if (readOnly) return
+    void newChat(undefined, botId)
     requestAnimationFrame(() => {
       composerTextareaRef.current?.focus()
     })
-  }, [newChat])
+  }, [botId, newChat, readOnly])
+
+  const handleSwitchSession = useCallback(
+    (sessionId: string, title?: string) => {
+      if (readOnly) {
+        void switchChatSession(sessionId, title, { connect: false })
+        return
+      }
+      void switchSession(sessionId, title)
+    },
+    [readOnly, switchSession],
+  )
+
+  const handleDeletedActiveSession = useCallback(() => {
+    if (readOnly) {
+      void newChat(undefined, botId, { connect: false })
+      return
+    }
+    handleNewChat()
+  }, [botId, handleNewChat, newChat, readOnly])
 
   const handleNewChatInProject = useCallback(
     (projectId: string) => {
-      void newChat(projectId)
+      if (readOnly) return
+      void newChat(projectId, botId)
       setHistoryOpen(false)
       requestAnimationFrame(() => {
         composerTextareaRef.current?.focus()
       })
     },
-    [newChat],
+    [botId, newChat, readOnly],
   )
 
   useEffect(() => {
@@ -622,62 +665,91 @@ export function ChatPage() {
     <div className="chat-surface flex h-full min-w-0 flex-col">
       <PageHeader
         leading={
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-8 gap-2 px-2 text-sm"
-            aria-label={t("chat.history")}
-            aria-expanded={isHistorySheet ? historyOpen : !historyCollapsed}
-            onClick={() => {
-              if (!isHistorySheet) toggleHistoryCollapsed()
-              else setHistoryOpen(true)
-            }}
-          >
-            {isHistorySheet && pendingSessionId ? (
-              <IconLoader2 className="size-4 animate-spin motion-reduce:animate-none" />
-            ) : (
-              <IconLayoutSidebar className="size-4" />
-            )}
-            <span className="hidden lg:inline">{t("chat.history")}</span>
-          </Button>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-8 gap-2 px-2 text-sm"
+              aria-label={t("chat.history")}
+              aria-expanded={isHistorySheet ? historyOpen : !historyCollapsed}
+              onClick={() => {
+                if (!isHistorySheet) toggleHistoryCollapsed()
+                else setHistoryOpen(true)
+              }}
+            >
+              {isHistorySheet && pendingSessionId ? (
+                <IconLoader2 className="size-4 animate-spin motion-reduce:animate-none" />
+              ) : (
+                <IconLayoutSidebar className="size-4" />
+              )}
+              <span className="hidden lg:inline">{t("chat.history")}</span>
+            </Button>
+            {bot ? (
+              <BotAvatar
+                botId={bot.id}
+                avatar={bot.avatar}
+                name={bot.name}
+                status={bot.status}
+                size="sm"
+              />
+            ) : null}
+          </div>
         }
-        title={t("navigation.chat")}
+        title={bot?.name ?? t("navigation.chat")}
         className={`transition-shadow ${
           hasScrolled ? "shadow-xs" : "shadow-none"
         }`}
         titleExtra={
-          webConversation &&
-          hasAvailableModels && (
-            <ModelSelector
-              defaultModelName={defaultModelName}
-              apiKeyModels={apiKeyModels}
-              localModels={localModels}
-              disabled={settingDefault}
-              onValueChange={handleSetDefault}
-            />
-          )
+          bot ? (
+            <div className="flex items-center gap-2">
+              <BotStatusBadge status={bot.status} />
+              {bot.archived ? (
+                <span className="text-muted-foreground text-xs">
+                  {t("workbench.bot.archived")}
+                </span>
+              ) : null}
+            </div>
+          ) : undefined
         }
       >
-        {webConversation && <ConversationControl sessionId={activeSessionId} />}
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={handleNewChat}
-          className="h-8 gap-2 px-3 text-sm font-medium"
-          aria-label={t("chat.newChat")}
-        >
-          <IconPlus className="size-3.5" />
-          <span className="hidden sm:inline">{t("chat.newChat")}</span>
-        </Button>
+        {webConversation && (!bot || bot.role === "main") ? (
+          <ConversationControl sessionId={activeSessionId} />
+        ) : null}
+        {bot && onOpenSettings ? (
+          <Button
+            ref={settingsTriggerRef}
+            variant="ghost"
+            size="icon-sm"
+            className="text-muted-foreground hover:text-foreground size-8"
+            onClick={onOpenSettings}
+            aria-label={t("workbench.bot.settings")}
+          >
+            <IconAdjustments className="size-4" />
+          </Button>
+        ) : null}
+        {!readOnly ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleNewChat}
+            className="h-8 gap-2 px-3 text-sm font-medium"
+            aria-label={t("chat.newChat")}
+          >
+            <IconPlus className="size-3.5" />
+            <span className="hidden sm:inline">{t("chat.newChat")}</span>
+          </Button>
+        ) : null}
       </PageHeader>
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <SessionHistoryMenu
+          key={botId ?? "all"}
+          botId={botId}
           activeSessionId={activeSessionId}
           collapsed={historyCollapsed}
           open={historyOpen}
           onOpenChange={setHistoryOpen}
-          onSwitchSession={switchSession}
-          onDeletedActiveSession={handleNewChat}
+          onSwitchSession={handleSwitchSession}
+          onDeletedActiveSession={handleDeletedActiveSession}
           onNewChatInProject={handleNewChatInProject}
         />
         <div className="relative flex min-w-0 flex-1 flex-col">
@@ -697,7 +769,7 @@ export function ChatPage() {
             <div className="border-border flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2 text-xs">
               <span className="mr-auto">{t("firstUse.replyReady")}</span>
               <Button asChild size="sm" variant="outline">
-                <Link to="/channels" onClick={dismissFirstUse}>
+                <Link to="/settings/channels" onClick={dismissFirstUse}>
                   {t("firstUse.connectChannel")}
                 </Link>
               </Button>
@@ -720,6 +792,11 @@ export function ChatPage() {
               >
                 {t("chat.historyRetry")}
               </Button>
+            </div>
+          )}
+          {readOnly && (
+            <div className="border-border bg-muted/30 shrink-0 border-b px-4 py-2 text-sm">
+              {t("workbench.bot.archivedReadOnly")}
             </div>
           )}
 
@@ -829,7 +906,7 @@ export function ChatPage() {
             onChange={handleImageSelection}
           />
 
-          {webConversation && (
+          {webConversation && !readOnly && (
             <>
               <ChatTurnControls
                 plan={activeTurn?.plan}
@@ -873,7 +950,7 @@ export function ChatPage() {
               />
             </>
           )}
-          {channelConversation && (
+          {channelConversation && !readOnly && (
             <ChannelInstructionComposer
               sessionKey={activeSessionKey || activeSessionId}
               onAdded={() => refreshActiveSessionHistory(activeSessionId, true)}

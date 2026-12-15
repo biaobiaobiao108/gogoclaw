@@ -55,7 +55,7 @@ import { ProviderSection } from "./provider-section"
 
 export function ModelsPage() {
   const { t } = useTranslation()
-  const { setup } = useSearch({ from: "/models" })
+  const { setup } = useSearch({ from: "/settings/models" })
   const [models, setModels] = useState<ModelInfo[]>([])
   const [providerOptions, setProviderOptions] = useState<ModelProviderOption[]>(
     [],
@@ -523,7 +523,7 @@ export function ModelsPage() {
               </p>
               {defaultModelBaseline ? (
                 <Button asChild size="sm">
-                  <Link to="/chat">{t("firstUse.openChat")}</Link>
+                  <Link to="/">{t("firstUse.openChat")}</Link>
                 </Button>
               ) : (
                 providerOptions.length > 0 && (

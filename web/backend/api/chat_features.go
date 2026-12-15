@@ -50,6 +50,7 @@ type sessionChatProjectSource struct {
 
 type sessionSearchResult struct {
 	ID           string `json:"id"`
+	BotID        string `json:"bot_id,omitempty"`
 	Title        string `json:"title"`
 	Preview      string `json:"preview"`
 	MessageCount int    `json:"message_count"`

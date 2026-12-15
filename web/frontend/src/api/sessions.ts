@@ -13,6 +13,7 @@ export interface SessionSummary {
   project_id?: string
   project_name?: string
   agent_id?: string
+  bot_id?: string
 }
 
 export interface SessionSearchResult extends SessionSummary {
@@ -151,12 +152,14 @@ export async function getSessions(
   limit: number = 30,
   archived = false,
   projectId?: string,
+  botId?: string,
   signal?: AbortSignal,
 ): Promise<SessionListPage> {
   const params = new URLSearchParams({ limit: limit.toString() })
   if (cursor) params.set("cursor", cursor)
   if (archived) params.set("archived", "1")
   if (projectId) params.set("project_id", projectId)
+  if (botId) params.set("bot_id", botId)
 
   const res = await launcherFetch(`/api/sessions?${params.toString()}`, {
     signal,
@@ -198,10 +201,12 @@ export async function searchSessions(
   query: string,
   archived = false,
   limit = 30,
+  botId?: string,
   signal?: AbortSignal,
 ): Promise<SessionSearchResult[]> {
   const params = new URLSearchParams({ q: query, limit: limit.toString() })
   if (archived) params.set("archived", "1")
+  if (botId) params.set("bot_id", botId)
   const res = await launcherFetch(`/api/sessions/search?${params.toString()}`, {
     signal,
   })

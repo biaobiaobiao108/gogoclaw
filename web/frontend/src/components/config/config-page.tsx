@@ -380,7 +380,7 @@ export function ConfigPage() {
         }
         children={
           <Button variant="outline" asChild>
-            <Link to="/config/raw">
+            <Link to="/settings/raw">
               <IconCode className="size-4" />
               {t("pages.config.open_raw")}
             </Link>

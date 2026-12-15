@@ -1,6 +1,6 @@
 import {
   createFileRoute,
-  lazyRouteComponent,
+  Navigate,
   Outlet,
   useRouterState,
 } from "@tanstack/react-router"
@@ -15,13 +15,8 @@ function ConfigRouteLayout() {
   })
 
   if (pathname === "/config") {
-    return <ConfigPageLazy />
+    return <Navigate to="/settings/config" replace />
   }
 
   return <Outlet />
 }
-
-const ConfigPageLazy = lazyRouteComponent(
-  () => import("@/components/config/config-page"),
-  "ConfigPage",
-)

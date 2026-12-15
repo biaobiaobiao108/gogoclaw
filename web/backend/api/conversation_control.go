@@ -100,7 +100,7 @@ func (h *Handler) controlSessions(ctx context.Context) ([]controlSession, error)
 		return nil, err
 	}
 	defer delegationStore.Close()
-	items, err := store.ListPicoSessionPage(ctx, "pico:", false, "", nil, -1)
+	items, err := store.ListPicoSessionPage(ctx, "pico:", false, "", "", "main", nil, -1)
 	if err != nil {
 		return nil, err
 	}

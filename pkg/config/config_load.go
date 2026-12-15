@@ -351,8 +351,14 @@ func ValidateChannelBotPolicies(cfg *Config) error {
 		return nil
 	}
 	known := map[string]bool{cfg.Agents.MainBotID(): true}
+	archived := map[string]bool{}
 	for _, agent := range cfg.Agents.List {
-		known[strings.ToLower(strings.TrimSpace(agent.ID))] = true
+		id := strings.ToLower(strings.TrimSpace(agent.ID))
+		if agent.Archived {
+			archived[id] = true
+			continue
+		}
+		known[id] = true
 	}
 	for name, channel := range cfg.Channels {
 		if channel == nil {
@@ -368,6 +374,9 @@ func ValidateChannelBotPolicies(cfg *Config) error {
 			}
 			if id == cfg.Agents.MainBotID() {
 				return fmt.Errorf("channel_list.%s.internal_bots must not list the main bot", name)
+			}
+			if archived[id] {
+				return fmt.Errorf("channel_list.%s.internal_bots references archived bot %q", name, botID)
 			}
 		}
 	}

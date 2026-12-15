@@ -31,6 +31,7 @@ func (h *Handler) handleSearchSessions(w http.ResponseWriter, r *http.Request) {
 	if value, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil && value > 0 {
 		limit = min(value, 100)
 	}
+	botFilter := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("bot_id")))
 	dir, err := h.sessionsDir()
 	if err != nil {
 		http.Error(w, "failed to resolve sessions directory", http.StatusInternalServerError)
@@ -45,7 +46,7 @@ func (h *Handler) handleSearchSessions(w http.ResponseWriter, r *http.Request) {
 		defer store.Close()
 		ctx := r.Context()
 		archived := r.URL.Query().Get("archived")
-		results, searchErr := searchSQLiteSessions(ctx, store, strings.ToLower(query), query, archived == "1" || archived == "true", limit)
+		results, searchErr := searchSQLiteSessions(ctx, store, strings.ToLower(query), query, archived == "1" || archived == "true", botFilter, h.mainBotID(), limit)
 		if ctx.Err() != nil {
 			return
 		}
@@ -60,13 +61,13 @@ func (h *Handler) handleSearchSessions(w http.ResponseWriter, r *http.Request) {
 }
 
 func searchSQLiteSessions(
-	ctx context.Context, store *memory.SQLiteStore, normalizedQuery, query string, archived bool, limit int,
+	ctx context.Context, store *memory.SQLiteStore, normalizedQuery, query string, archived bool, agentID, defaultAgentID string, limit int,
 ) ([]sessionSearchResult, error) {
-	picoResults, err := searchPicoSQLiteSessions(ctx, store, normalizedQuery, query, archived, limit)
+	picoResults, err := searchPicoSQLiteSessions(ctx, store, normalizedQuery, query, archived, agentID, defaultAgentID, limit)
 	if err != nil {
 		return nil, err
 	}
-	explicitResults, err := searchExplicitSQLiteSessions(ctx, store, normalizedQuery, query, archived, limit)
+	explicitResults, err := searchExplicitSQLiteSessions(ctx, store, normalizedQuery, query, archived, agentID, defaultAgentID, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -101,10 +102,10 @@ func searchSQLiteSessions(
 }
 
 func searchPicoSQLiteSessions(
-	ctx context.Context, store *memory.SQLiteStore, normalizedQuery, query string, archived bool, limit int,
+	ctx context.Context, store *memory.SQLiteStore, normalizedQuery, query string, archived bool, agentID, defaultAgentID string, limit int,
 ) ([]sessionSearchResult, error) {
 	results := make([]sessionSearchResult, 0, limit)
-	for entry, err := range store.SearchPicoSessions(ctx, legacyPicoSessionPrefix, archived, normalizedQuery) {
+	for entry, err := range store.SearchPicoSessions(ctx, legacyPicoSessionPrefix, archived, normalizedQuery, agentID, defaultAgentID) {
 		if err != nil {
 			return nil, err
 		}
@@ -129,7 +130,7 @@ func searchPicoSQLiteSessions(
 }
 
 func searchExplicitSQLiteSessions(
-	ctx context.Context, store *memory.SQLiteStore, normalizedQuery, query string, archived bool, limit int,
+	ctx context.Context, store *memory.SQLiteStore, normalizedQuery, query string, archived bool, agentID, defaultAgentID string, limit int,
 ) ([]sessionSearchResult, error) {
 	metas, err := store.ListSessionMeta(ctx)
 	if err != nil {
@@ -148,6 +149,19 @@ func searchExplicitSQLiteSessions(
 		if channel == "" || channel == "pico" {
 			continue
 		}
+		itemBotID := strings.ToLower(strings.TrimSpace(scope.AgentID))
+		if itemBotID == "" {
+			itemBotID = session.ResolveAgentID(nil, meta.Key)
+		}
+		if itemBotID == "" {
+			itemBotID = strings.ToLower(strings.TrimSpace(defaultAgentID))
+		}
+		if itemBotID == "" {
+			itemBotID = "main"
+		}
+		if agentID != "" && itemBotID != agentID {
+			continue
+		}
 		ui, err := explicitSearchUIMeta(ctx, store, meta.Key)
 		if err != nil {
 			return nil, err
@@ -160,7 +174,7 @@ func searchExplicitSQLiteSessions(
 			title = explicitSessionSearchTitle(scope)
 		}
 		item := sessionListItem{
-			ID: meta.Key, Title: title, Preview: strings.TrimSpace(meta.Summary),
+			ID: meta.Key, BotID: itemBotID, Title: title, Preview: strings.TrimSpace(meta.Summary),
 			MessageCount: max(meta.Count-meta.Skip, 0), Created: meta.CreatedAt.UTC().Format(time.RFC3339Nano),
 			Updated: meta.UpdatedAt.UTC().Format(time.RFC3339Nano), Pinned: ui.Pinned, Archived: ui.Archived,
 		}
@@ -226,7 +240,7 @@ func explicitSessionSearchTitle(scope session.SessionScope) string {
 
 func sessionSearchResultFromItem(item sessionListItem) sessionSearchResult {
 	return sessionSearchResult{
-		ID: item.ID, Title: item.Title, Preview: item.Preview, MessageCount: item.MessageCount,
+		ID: item.ID, BotID: item.BotID, Title: item.Title, Preview: item.Preview, MessageCount: item.MessageCount,
 		Created: item.Created, Updated: item.Updated, Pinned: item.Pinned, Archived: item.Archived,
 		ProjectID: item.ProjectID, ProjectName: item.ProjectName,
 	}

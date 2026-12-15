@@ -13,6 +13,7 @@ import {
   refreshActiveSessionHistory,
   retryChatMessage,
   sendChatMessage,
+  setChatConnectionSuspended,
   switchChatSession,
 } from "./controller"
 import type { PicoMessage } from "./protocol"
@@ -328,6 +329,33 @@ test("new chat creates a distinct session even when the current history is empty
   expect(getChatState().activeSessionId).not.toBe(previous)
 })
 
+test("new chat does not persist a session id before it exists on the server", async () => {
+  const originalStorage = Object.getOwnPropertyDescriptor(
+    globalThis,
+    "localStorage",
+  )
+  const values = new Map<string, string>()
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => values.delete(key),
+    },
+  })
+  try {
+    values.set("gogoclaw:last-session-id", "saved-session")
+    await newChatSession()
+    expect(values.has("gogoclaw:last-session-id")).toBe(false)
+  } finally {
+    if (originalStorage) {
+      Object.defineProperty(globalThis, "localStorage", originalStorage)
+    } else {
+      Reflect.deleteProperty(globalThis, "localStorage")
+    }
+  }
+})
+
 test("the latest session selection wins when history requests finish out of order", async () => {
   const originalFetch = globalThis.fetch
   const pending = new Map<string, (response: Response) => void>()
@@ -352,5 +380,57 @@ test("the latest session selection wins when history requests finish out of orde
     await newChatSession()
   } finally {
     globalThis.fetch = originalFetch
+  }
+})
+
+test("read-only connection suspension blocks reconnect until cleared", async () => {
+  const originalSocket = globalThis.WebSocket
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window")
+  const originalGateway = getDefaultStore().get(gatewayAtom)
+  let constructed = 0
+  class Socket {
+    static CONNECTING = 0
+    static OPEN = 1
+    readyState = 0
+    onopen = null
+    onmessage: ((event: { data: string }) => void) | null = null
+    onclose = null
+    onerror = null
+    constructor() {
+      constructed += 1
+    }
+    send() {}
+    close() {
+      this.readyState = 3
+    }
+  }
+  globalThis.WebSocket = Socket as unknown as typeof WebSocket
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: { location: new URL("http://localhost/bots/main") },
+  })
+  getDefaultStore().set(gatewayAtom, { ...originalGateway, status: "running" })
+  updateChatStore({
+    hasHydratedActiveSession: true,
+    conversationKind: "web",
+  })
+  try {
+    setChatConnectionSuspended(true)
+    await connectChat()
+    expect(constructed).toBe(0)
+
+    setChatConnectionSuspended(false)
+    expect(constructed).toBe(1)
+  } finally {
+    setChatConnectionSuspended(true)
+    getDefaultStore().set(gatewayAtom, originalGateway)
+    setChatConnectionSuspended(false)
+    disconnectChat()
+    globalThis.WebSocket = originalSocket
+    if (originalWindow) {
+      Object.defineProperty(globalThis, "window", originalWindow)
+    } else {
+      Reflect.deleteProperty(globalThis, "window")
+    }
   }
 })

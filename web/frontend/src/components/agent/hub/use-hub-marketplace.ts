@@ -154,7 +154,7 @@ export function useHubMarketplace() {
   }
 
   const handleViewInstalled = () => {
-    void navigate({ to: "/agent/skills" })
+    void navigate({ to: "/settings/skills" })
   }
 
   const handleScroll = (event: UIEvent<HTMLDivElement>) => {

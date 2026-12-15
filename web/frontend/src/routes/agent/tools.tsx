@@ -1,14 +1,7 @@
-import { createFileRoute, lazyRouteComponent } from "@tanstack/react-router"
+import { createFileRoute, redirect } from "@tanstack/react-router"
 
 export const Route = createFileRoute("/agent/tools")({
-  component: AgentToolsRoute,
+  beforeLoad: () => {
+    throw redirect({ to: "/settings/tools", replace: true })
+  },
 })
-
-function AgentToolsRoute() {
-  return <ToolsPageLazy />
-}
-
-const ToolsPageLazy = lazyRouteComponent(
-  () => import("@/components/agent/tools/tools-page"),
-  "ToolsPage",
-)

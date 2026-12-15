@@ -61,8 +61,8 @@
   },
   "firstUse": {
     "modelSetup": "Choose a model protocol, enter the model and credentials, and set it as the default.",
-    "modelReady": "The default model is saved. Open Chat to start Gateway and send your first message.",
-    "openChat": "Open Chat",
+    "modelReady": "The default model is saved. Open the Main Bot to start Gateway and send your first message.",
+    "openChat": "Open Main Bot",
     "firstReply": "Send your first message",
     "replyReady": "Your first Web reply arrived.",
     "connectChannel": "Connect an external channel",
@@ -115,7 +115,11 @@
     "show_less_channels": "Less",
     "config": "Config",
     "logs": "Logs",
-    "usage": "Usage & Cost"
+    "usage": "Usage & Cost",
+    "all_bots": "Bots",
+    "inboxUnread_one": "{{count}} unread",
+    "inboxUnread_other": "{{count}} unread",
+    "settings": "Settings"
   },
   "workbench": {
     "inbox": "Inbox",
@@ -173,10 +177,72 @@
       "cancelWork": "Cancel delegation"
     },
     "status": {
-      "connected": "Channels connected",
-      "working": "Working",
       "waiting": "Waiting",
-      "idle": "Idle"
+      "idle": "Idle",
+      "failed": "Failed",
+      "running": "Working",
+      "unavailable": "Unavailable"
+    },
+    "statusCount": {
+      "running_one": "{{count}} working",
+      "running_other": "{{count}} working",
+      "waiting_one": "{{count}} waiting",
+      "waiting_other": "{{count}} waiting",
+      "failed_one": "{{count}} failed",
+      "failed_other": "{{count}} failed"
+    },
+    "bot": {
+      "name": "Name",
+      "id": "Bot ID",
+      "idHint": "Use 1–32 lowercase letters, numbers, hyphens, or underscores. This cannot be changed later.",
+      "idInvalid": "Invalid ID. Use 1–32 lowercase letters, numbers, hyphens, or underscores.",
+      "description": "Description",
+      "instructions": "Instructions",
+      "avatar": "Avatar",
+      "model": "Model",
+      "tools": "Tools",
+      "skills": "Skills",
+      "inheritModel": "Inherit default model",
+      "inheritGlobal": "Inherit global",
+      "modelsFailed": "Models could not be loaded.",
+      "capabilitiesFailed": "Options could not be loaded.",
+      "noCapabilities": "No options available.",
+      "saved": "Bot saved",
+      "saveFailed": "Failed to save the bot.",
+      "created": "Bot created",
+      "createFailed": "Failed to create the bot.",
+      "nameRequired": "Enter a bot name.",
+      "archived": "Archived",
+      "archivedReadOnly": "This bot is archived and read-only.",
+      "archivedBots": "Archived bots",
+      "archivedBotsEmpty": "No archived bots.",
+      "archivedBotsFailed": "Archived bots could not be loaded.",
+      "archive": "Archive",
+      "archiveTitle": "Archive this bot",
+      "archiveDialogTitle": "Archive {{name}}?",
+      "archiveDialogDescription": "Once archived, the bot leaves the roster and delegation. Its chat history stays readable, and you can restore it later.",
+      "archiveFailed": "Failed to archive the bot.",
+      "restore": "Restore",
+      "restoreTitle": "Restore this bot",
+      "restored": "Bot restored",
+      "restoreFailed": "Failed to restore the bot.",
+      "externalChannels": "External channels",
+      "noChannels": "No external channels connected.",
+      "manageChannels": "Manage channels",
+      "modelUnavailable": "No available model",
+      "settings": "Bot settings",
+      "settingsDescription": "Edit the bot's identity, model, and capabilities.",
+      "new": "New Bot",
+      "create": "Create Bot",
+      "backToList": "Back to bots",
+      "empty": "No internal bots yet.",
+      "mainSection": "Main Bot",
+      "internalSection": "Internal Bots",
+      "noInternal": "No internal bots yet. Create one to handle specialized work.",
+      "manageArchived": "Manage archived bots",
+      "loadFailed": "This bot could not be loaded.",
+      "notFound": "Bot not found.",
+      "open": "Open"
     }
   },
   "usage": {
@@ -237,7 +303,7 @@
       "websocketConnecting": "Connecting to chat service... Please wait.",
       "websocketDisconnected": "Unable to chat: WebSocket connection is disconnected. Check network and gateway status, then refresh the page or restart Launcher.",
       "websocketError": "Unable to chat: WebSocket connection failed. Check network and gateway status, then retry.",
-      "noDefaultModel": "Unable to chat: No default model is selected. Set a default model on the Models page.",
+      "noDefaultModel": "Unable to chat: No default model is selected. Set a default model in Settings → Models.",
       "modelsLoading": "Loading models…",
       "modelsError": "Models could not load. Select Retry."
     },
@@ -324,7 +390,7 @@
     "noModel": "Select model",
     "inputDisabled": {
       "notConnected": "Gateway is not running. Start it to chat.",
-      "noModel": "No default model configured. Go to Models page to set one."
+      "noModel": "No default model configured. Set one in Settings → Models."
     },
     "sendMessage": "Send message",
     "deliverySending": "sending",
@@ -410,7 +476,7 @@
     "empty": {
       "noConfiguredModel": "No Model Configured",
       "noConfiguredModelDescription": "Add a supported model and set it as your default.",
-      "goToModels": "Go to Models",
+      "goToModels": "Go to Model Settings",
       "noSelectedModel": "No Model Selected",
       "noSelectedModelDescription": "You have configured models, but none is set as default. Select a model before starting chat.",
       "selectModel": "Select a model",
@@ -485,19 +551,7 @@
   },
   "header": {
     "home": "GoGoClaw console",
-    "docs": "Open documentation",
-    "language": "Change language",
-    "moreActions": "More actions",
     "toggleSidebar": "Toggle sidebar",
-    "theme": {
-      "switchToLight": "Switch to light theme",
-      "switchToDark": "Switch to dark theme"
-    },
-    "logout": {
-      "tooltip": "Sign out",
-      "confirm": "Sign out",
-      "description": "Are you sure you want to sign out of the dashboard?"
-    },
     "gateway": {
       "stopDialog": {
         "title": "Stop Gateway Service?",
@@ -539,7 +593,8 @@
     "fix": "Fix",
     "saveChangesTitle": "You have unsaved configuration changes",
     "restartRequiredTitle": "Gateway restart required",
-    "restartRequiredDesc": "The latest {{name}} configuration has been saved. Restart the gateway for it to take effect."
+    "restartRequiredDesc": "The latest {{name}} configuration has been saved. Restart the gateway for it to take effect.",
+    "loading": "Loading..."
   },
   "auth": {
     "serviceError": "Authentication service error",
@@ -1317,7 +1372,7 @@
   },
   "control": {
     "executor": "Executor: {{bot}}",
-    "open": "Main Bot",
+    "open": "Work control",
     "title": "Main Bot",
     "description": "Link work conversations you choose and supervise the tasks delegated to them.",
     "saveFirst": "Send a message in this conversation before making it the Main Bot.",
@@ -1359,17 +1414,59 @@
       "title": "Welcome to GoGoClaw",
       "description": "GoGoClaw is a powerful AI assistant platform. Let's take a few seconds to help you complete the basic setup."
     },
-    "models": {
-      "title": "Configure Models",
-      "description": "Click the \"Models\" menu on the left to configure API keys for AI providers. Only configured models can be used for chat."
-    },
     "gateway": {
       "title": "Start Gateway",
-      "description": "After configuring models, click the \"Start Gateway\" button at the top to begin chatting with AI."
+      "description": "Click \"Start Gateway\" at the top so the Main Bot can handle conversations."
     },
-    "docs": {
-      "title": "View Documentation",
-      "description": "Need more help? Click the documentation button in the top right corner to view detailed guides and configuration docs."
+    "settings": {
+      "title": "Configure the workspace",
+      "description": "Configure models, channels, tools, and skills in Settings."
+    }
+  },
+  "settings": {
+    "nav": {
+      "label": "Settings",
+      "groupGeneral": "General",
+      "groupConnections": "Connections",
+      "groupCapabilities": "Capabilities",
+      "groupOperations": "Operations",
+      "general": "General",
+      "config": "Configuration",
+      "models": "Models",
+      "channels": "Channels",
+      "hub": "Hub",
+      "skills": "Skills",
+      "tools": "Tools",
+      "logs": "Logs",
+      "usage": "Usage",
+      "sessions": "Sessions",
+      "bots": "Archived bots"
+    },
+    "general": {
+      "title": "General",
+      "appearanceTitle": "Appearance",
+      "appearanceDescription": "Choose the console theme.",
+      "themeLight": "Light",
+      "themeDark": "Dark",
+      "languageTitle": "Language",
+      "languageDescription": "Choose the interface language.",
+      "docsTitle": "Documentation",
+      "docsDescription": "Read deployment, channel, and model configuration guides.",
+      "docsOpen": "Open documentation",
+      "accountTitle": "Session",
+      "accountDescription": "Sign out of the current console session.",
+      "logout": "Sign out",
+      "logoutConfirm": "Sign out",
+      "logoutDescription": "You will need to enter the console password again.",
+      "logoutFailed": "Sign out failed. Try again."
+    },
+    "channels": {
+      "title": "Channels",
+      "description": "All enabled channels reply through the Main Bot.",
+      "enabled": "Enabled",
+      "disabled": "Disabled",
+      "failed": "Channels could not be loaded.",
+      "empty": "No channels available."
     }
   }
 }

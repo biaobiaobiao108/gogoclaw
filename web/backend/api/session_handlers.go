@@ -29,6 +29,7 @@ func (h *Handler) handleListSessions(w http.ResponseWriter, r *http.Request) {
 	}
 	archivedOnly := r.URL.Query().Get("archived") == "1" || r.URL.Query().Get("archived") == "true"
 	projectFilter := strings.TrimSpace(r.URL.Query().Get("project_id"))
+	botFilter := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("bot_id")))
 	if projectFilter != "" && projectFilter != "none" && !validAttachmentSessionID(projectFilter) {
 		http.Error(w, "invalid project filter", http.StatusBadRequest)
 		return
@@ -46,7 +47,7 @@ func (h *Handler) handleListSessions(w http.ResponseWriter, r *http.Request) {
 	if unpaginated {
 		limit = -1
 	}
-	response, err := h.readSQLiteSessionListPage(r.Context(), dir, archivedOnly, projectFilter, cursor, limit)
+	response, err := h.readSQLiteSessionListPage(r.Context(), dir, archivedOnly, projectFilter, botFilter, h.mainBotID(), cursor, limit)
 	if err != nil {
 		logger.Warnf("failed to page sessions: %v", err)
 		http.Error(w, "failed to read sessions", http.StatusInternalServerError)
@@ -196,6 +197,18 @@ func (h *Handler) handleGetSession(w http.ResponseWriter, r *http.Request) {
 		}
 		_ = store.Close()
 	}
+	sessionKey := ref.Key
+	if sessionKey == "" {
+		sessionKey = sess.Key
+	}
+	if strings.TrimSpace(agentID) == "" {
+		agentID = session.ResolveAgentID(nil, sessionKey)
+	}
+	if strings.TrimSpace(agentID) == "" {
+		agentID = h.mainBotID()
+	}
+	agentID = strings.ToLower(strings.TrimSpace(agentID))
+	item.BotID = agentID
 	branches, branchErr := h.readSessionBranches(dir, sessionID)
 	if branchErr != nil {
 		logger.Warnf("failed to read chat branches for session %s: %v", sessionID, branchErr)
@@ -203,10 +216,6 @@ func (h *Handler) handleGetSession(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	sessionKey := ref.Key
-	if sessionKey == "" {
-		sessionKey = sess.Key
-	}
 	json.NewEncoder(w).Encode(map[string]any{
 		"id":                sessionID,
 		"session_key":       sessionKey,

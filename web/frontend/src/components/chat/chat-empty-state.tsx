@@ -38,7 +38,7 @@ export function ChatEmptyState({
           className="mt-4 h-8 px-3 text-xs"
         >
           <Link
-            to="/models"
+            to="/settings/models"
             search={{ setup: true }}
             onClick={() => setFirstUse(true)}
           >
@@ -65,7 +65,7 @@ export function ChatEmptyState({
           className="mt-4 h-8 px-3 text-xs"
         >
           <Link
-            to="/models"
+            to="/settings/models"
             search={{ setup: true }}
             onClick={() => setFirstUse(true)}
           >
@@ -109,12 +109,12 @@ export function ChatEmptyState({
         )}
         {stopped && !canStart && (
           <Button asChild variant="outline" size="sm" className="mt-4">
-            <Link to="/models">{t("chat.empty.goToModels")}</Link>
+            <Link to="/settings/models">{t("chat.empty.goToModels")}</Link>
           </Button>
         )}
         {failed && (
           <Button asChild variant="outline" size="sm" className="mt-4">
-            <Link to="/logs">{t("navigation.logs")}</Link>
+            <Link to="/settings/logs">{t("navigation.logs")}</Link>
           </Button>
         )}
       </div>

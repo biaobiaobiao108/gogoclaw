@@ -38,6 +38,7 @@ func buildSessionListItem(sessionID string, sess sessionFile, toolFeedbackMaxArg
 
 	return sessionListItem{
 		ID:           sessionID,
+		BotID:        botIDFromSessionID(sessionID),
 		Title:        title,
 		Preview:      preview,
 		MessageCount: len(transcript),
@@ -45,6 +46,13 @@ func buildSessionListItem(sessionID string, sess sessionFile, toolFeedbackMaxArg
 		Updated:      sess.Updated.Format(time.RFC3339),
 		updatedAt:    sess.Updated,
 	}
+}
+
+func botIDFromSessionID(sessionID string) string {
+	if agentID := session.ResolveAgentID(nil, sessionID); agentID != "" {
+		return strings.ToLower(strings.TrimSpace(agentID))
+	}
+	return ""
 }
 
 func isEmptySession(sess sessionFile) bool {

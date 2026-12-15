@@ -22,6 +22,7 @@ import {
 } from "@/features/chat/history"
 import { handlePicoMessage, type PicoMessage } from "@/features/chat/protocol"
 import {
+  clearStoredSessionId,
   generateSessionId,
   readStoredSessionId,
   writeStoredSessionId,
@@ -45,6 +46,7 @@ let activeSessionIdRef = getChatState().activeSessionId
 let initialized = false
 let unsubscribeGateway: (() => void) | null = null
 let hydratePromise: Promise<void> | null = null
+let connectionSuspended = false
 let turnStatusTimer: number | null = null
 let sessionSelectionGeneration = 0
 let sessionSelectionRequest: AbortController | undefined
@@ -131,6 +133,9 @@ function disconnectChatInternal({
 }
 
 export async function connectChat() {
+  if (connectionSuspended) {
+    return
+  }
   if (
     getChatState().conversationKind &&
     getChatState().conversationKind !== "web"
@@ -415,6 +420,38 @@ export async function connectChat() {
 
 export function disconnectChat() {
   disconnectChatInternal({ clearDesiredConnection: true })
+}
+
+export async function resumeChatSession() {
+  const state = getChatState()
+  if (state.conversationKind && state.conversationKind !== "web") {
+    return
+  }
+  if (store.get(gatewayAtom).status !== "running") {
+    return
+  }
+  setMaintainConnection(true)
+  await connectChat()
+}
+
+// Suspends the live socket for read-only views such as archived bots until
+// the view clears the suspension.
+export function setChatConnectionSuspended(suspended: boolean) {
+  if (connectionSuspended === suspended) return
+  connectionSuspended = suspended
+  if (suspended) {
+    disconnectChat()
+    return
+  }
+  const state = getChatState()
+  if (
+    (!state.conversationKind || state.conversationKind === "web") &&
+    store.get(gatewayAtom).status === "running" &&
+    !needsActiveSessionHydration()
+  ) {
+    setMaintainConnection(true)
+    void connectChat()
+  }
 }
 
 export async function hydrateActiveSession({
@@ -932,7 +969,11 @@ export function respondToApproval({
   }
 }
 
-export async function switchChatSession(sessionId: string, title?: string) {
+export async function switchChatSession(
+  sessionId: string,
+  title?: string,
+  options?: { connect?: boolean },
+) {
   if (getChatState().pendingSessionId === sessionId) return
   sessionSelectionRequest?.abort()
   sessionSelectionRequest = undefined
@@ -969,13 +1010,15 @@ export async function switchChatSession(sessionId: string, title?: string) {
       historyError: false,
     })
 
+    const shouldConnect = options?.connect !== false
     if (
+      shouldConnect &&
       history.conversationKind === "web" &&
       store.get(gatewayAtom).status === "running"
     ) {
       setMaintainConnection(true)
       await connectChat()
-    } else if (history.conversationKind !== "web") {
+    } else if (history.conversationKind !== "web" || !shouldConnect) {
       setMaintainConnection(false)
     }
   } catch (error) {
@@ -988,7 +1031,11 @@ export async function switchChatSession(sessionId: string, title?: string) {
   }
 }
 
-export async function newChatSession(projectId?: string, agentId?: string) {
+export async function newChatSession(
+  projectId?: string,
+  agentId?: string,
+  options?: { connect?: boolean },
+) {
   sessionSelectionRequest?.abort()
   sessionSelectionRequest = undefined
   sessionSelectionGeneration += 1
@@ -1018,8 +1065,13 @@ export async function newChatSession(projectId?: string, agentId?: string) {
     activeSessionChannel: undefined,
     conversationKind: "web",
   })
+  // A fresh chat has no server session until the first message is sent.
+  // Keep the generated id out of storage so reloading won't request it.
+  clearStoredSessionId()
 
-  if (store.get(gatewayAtom).status === "running") {
+  if (options?.connect === false) {
+    setMaintainConnection(false)
+  } else if (store.get(gatewayAtom).status === "running") {
     setMaintainConnection(true)
     await connectChat()
   }
@@ -1089,5 +1141,6 @@ export function teardownChatStore() {
   unsubscribeGateway?.()
   unsubscribeGateway = null
   initialized = false
+  connectionSuspended = false
   disconnectChat()
 }

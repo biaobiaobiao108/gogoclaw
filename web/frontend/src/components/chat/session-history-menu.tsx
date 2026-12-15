@@ -80,6 +80,7 @@ interface SessionHistoryMenuProps {
   collapsed: boolean
   open: boolean
   activeSessionId: string
+  botId?: string
   onOpenChange: (open: boolean) => void
   onSwitchSession: (sessionId: string, title: string) => void
   onDeletedActiveSession: () => void
@@ -90,6 +91,7 @@ export const SessionHistoryMenu = memo(function SessionHistoryMenu({
   collapsed,
   open,
   activeSessionId,
+  botId,
   onOpenChange,
   onSwitchSession,
   onDeletedActiveSession,
@@ -115,7 +117,7 @@ export const SessionHistoryMenu = memo(function SessionHistoryMenu({
     createChatProject: onCreateProject,
     updateChatProject: onUpdateProject,
     deleteChatProject: onDeleteProject,
-  } = useSessionHistory({ onDeletedActiveSession })
+  } = useSessionHistory({ onDeletedActiveSession, botId })
   const [deleteTarget, setDeleteTarget] = useState<SessionSummary | null>(null)
   const [renameTarget, setRenameTarget] = useState<SessionSummary | null>(null)
   const [renameValue, setRenameValue] = useState("")
@@ -166,7 +168,13 @@ export const SessionHistoryMenu = memo(function SessionHistoryMenu({
     setSearchResults([])
     setSearchError(false)
     const timer = window.setTimeout(() => {
-      void searchSessions(normalizedQuery, archived, 30, controller.signal)
+      void searchSessions(
+        normalizedQuery,
+        archived,
+        30,
+        botId,
+        controller.signal,
+      )
         .then((results) => {
           if (!cancelled) setSearchResults(results)
         })
@@ -185,7 +193,7 @@ export const SessionHistoryMenu = memo(function SessionHistoryMenu({
       controller.abort()
       window.clearTimeout(timer)
     }
-  }, [archived, normalizedQuery])
+  }, [archived, botId, normalizedQuery])
 
   const getItemKey = useCallback(
     (index: number) =>

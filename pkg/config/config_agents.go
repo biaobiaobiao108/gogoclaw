@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/rand"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -22,12 +23,19 @@ func (a AgentsConfig) MainBotID() string {
 		return id
 	}
 	for _, agent := range a.List {
+		if agent.Archived {
+			continue
+		}
 		if agent.Default && strings.TrimSpace(agent.ID) != "" {
 			return strings.ToLower(strings.TrimSpace(agent.ID))
 		}
 	}
 	if len(a.List) > 0 && strings.TrimSpace(a.List[0].ID) != "" {
-		return strings.ToLower(strings.TrimSpace(a.List[0].ID))
+		for _, agent := range a.List {
+			if !agent.Archived && strings.TrimSpace(agent.ID) != "" {
+				return strings.ToLower(strings.TrimSpace(agent.ID))
+			}
+		}
 	}
 	return "main"
 }
@@ -47,10 +55,49 @@ func (a AgentsConfig) ValidateMainBot() error {
 	}
 	for _, agent := range a.List {
 		if strings.ToLower(strings.TrimSpace(agent.ID)) == id {
+			if agent.Archived {
+				return fmt.Errorf("agents.main_bot %q cannot be archived", a.MainBot)
+			}
 			return nil
 		}
 	}
 	return fmt.Errorf("agents.main_bot %q does not exist", a.MainBot)
+}
+
+var botIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
+
+// BotAvatarPresets is the closed set of server-validated bot avatar keys. The
+// console renders each key as a local vector avatar; unknown values never come
+// from the network.
+var BotAvatarPresets = map[string]struct{}{
+	"bolt":    {},
+	"cloud":   {},
+	"compass": {},
+	"ember":   {},
+	"gem":     {},
+	"leaf":    {},
+	"moon":    {},
+	"moss":    {},
+	"orbit":   {},
+	"spark":   {},
+	"star":    {},
+	"wave":    {},
+}
+
+// ValidBotID reports whether id is a canonical bot identifier. IDs are stored
+// in session scope and cannot change after creation.
+func ValidBotID(id string) bool {
+	return botIDPattern.MatchString(strings.TrimSpace(id))
+}
+
+// ValidBotAvatar reports whether avatar is one of the built-in presets.
+func ValidBotAvatar(avatar string) bool {
+	avatar = strings.TrimSpace(avatar)
+	if avatar == "" {
+		return true
+	}
+	_, ok := BotAvatarPresets[avatar]
+	return ok
 }
 
 // AgentModelConfig supports both string and structured model config.
@@ -96,6 +143,8 @@ type AgentConfig struct {
 	ID           string            `json:"id"`
 	Default      bool              `json:"default,omitempty"`
 	Name         string            `json:"name,omitempty"`
+	Avatar       string            `json:"avatar,omitempty"`
+	Archived     bool              `json:"archived,omitempty"`
 	Workspace    string            `json:"workspace,omitempty"`
 	Description  string            `json:"description,omitempty"`
 	Instructions string            `json:"instructions,omitempty"`

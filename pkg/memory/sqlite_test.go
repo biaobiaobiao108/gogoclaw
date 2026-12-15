@@ -93,7 +93,7 @@ func TestSQLiteSessionListStatsBackfillAndHistoryReplacement(t *testing.T) {
 
 	assertPage := func(wantCounts map[string]int, wantPreview map[string]string) {
 		t.Helper()
-		entries, err := store.ListPicoSessionPage(ctx, legacyListPrefix, false, "", nil, 10)
+		entries, err := store.ListPicoSessionPage(ctx, legacyListPrefix, false, "", "", "main", nil, 10)
 		if err != nil || len(entries) != len(wantCounts) {
 			t.Fatalf("session list = %+v, error = %v", entries, err)
 		}

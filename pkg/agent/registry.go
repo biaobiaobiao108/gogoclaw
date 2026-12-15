@@ -39,7 +39,13 @@ func newAgentRegistry(
 		resolver: routing.NewRouteResolver(cfg),
 	}
 
-	agentConfigs := cfg.Agents.List
+	agentConfigs := make([]config.AgentConfig, 0, len(cfg.Agents.List))
+	for _, agentConfig := range cfg.Agents.List {
+		if agentConfig.Archived {
+			continue
+		}
+		agentConfigs = append(agentConfigs, agentConfig)
+	}
 	if len(agentConfigs) == 0 {
 		implicitAgent := &config.AgentConfig{
 			ID:      "main",

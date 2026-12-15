@@ -69,7 +69,7 @@ export function GatewayConfigStatus() {
         <div className="flex flex-wrap gap-2">
           {(runtimeState === "failed" || runtimeState === "error") && (
             <Button asChild size="sm" variant="ghost">
-              <Link to="/logs">{t("navigation.logs")}</Link>
+              <Link to="/settings/logs">{t("navigation.logs")}</Link>
             </Button>
           )}
           {state === "running" && (

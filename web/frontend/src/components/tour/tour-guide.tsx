@@ -1,8 +1,4 @@
-import {
-  IconBook,
-  IconChevronLeft,
-  IconChevronRight,
-} from "@tabler/icons-react"
+import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react"
 import { useAtom } from "jotai"
 import { useTranslation } from "react-i18next"
 
@@ -42,10 +38,10 @@ export function TourGuide() {
       description: t("tour.welcome.description"),
       position: "bottom",
     },
-    models: {
-      title: t("tour.models.title"),
-      description: t("tour.models.description"),
-      targetSelector: "[data-tour='models-nav']",
+    settings: {
+      title: t("tour.settings.title"),
+      description: t("tour.settings.description"),
+      targetSelector: "[data-tour='settings-nav']",
       position: "right",
     },
     gateway: {
@@ -53,14 +49,6 @@ export function TourGuide() {
       description: t("tour.gateway.description"),
       targetSelector: "[data-tour='gateway-button']",
       position: "left",
-      offsetY: 60,
-    },
-    docs: {
-      title: t("tour.docs.title"),
-      description: t("tour.docs.description"),
-      targetSelector: "[data-tour='docs-button']",
-      position: "left",
-      icon: <IconBook className="size-4" />,
       offsetY: 60,
     },
     completed: {
@@ -71,13 +59,10 @@ export function TourGuide() {
   }
 
   const currentConfig = steps[tourState.currentStep]
-  const stepOrder: TourStep[] = [
-    "welcome",
-    "models",
-    "gateway",
-    "docs",
-    "completed",
-  ]
+  if (!currentConfig) {
+    return null
+  }
+  const stepOrder: TourStep[] = ["welcome", "settings", "gateway", "completed"]
   const currentStepIndex = stepOrder.indexOf(tourState.currentStep)
   const totalSteps = stepOrder.length - 1
 

@@ -29,12 +29,12 @@ export function useTheme() {
     }
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", theme === "dark" ? "#1f2023" : "#e7e6e4")
+      ?.setAttribute("content", theme === "dark" ? "#1a1a1e" : "#f7f7f9")
   }, [theme])
 
   const toggleTheme = useCallback(() => {
     setThemeState((prev) => (prev === "dark" ? "light" : "dark"))
   }, [])
 
-  return { theme, toggleTheme }
+  return { theme, setTheme: setThemeState, toggleTheme }
 }

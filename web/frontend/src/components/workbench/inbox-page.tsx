@@ -6,14 +6,21 @@ import { toast } from "sonner"
 
 import {
   actOnInboxItem,
+  type Bot,
+  getBots,
   getInbox,
   type InboxItem,
   markInboxRead,
 } from "@/api/workbench"
+import { BotAvatar } from "@/components/bot/bot-avatar"
 import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
 import { switchChatSession } from "@/features/chat/controller"
-import { useResourceInvalidation } from "@/hooks/use-resource-invalidation"
+import {
+  RESOURCE_INVALIDATION_EVENT,
+  type ResourceInvalidation,
+  useResourceInvalidation,
+} from "@/hooks/use-resource-invalidation"
 
 const kindKeys: Record<InboxItem["kind"], string> = {
   conversation: "workbench.kind.conversation",
@@ -34,6 +41,8 @@ export function InboxPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [items, setItems] = useState<InboxItem[]>([])
+  const [bots, setBots] = useState<Record<string, Bot>>({})
+  const [mainBotID, setMainBotID] = useState("")
   const [error, setError] = useState(false)
   const [pending, setPending] = useState("")
 
@@ -43,7 +52,18 @@ export function InboxPage() {
       .then(setItems)
       .catch(() => setError(true))
   }, [])
+  const loadBots = useCallback(() => {
+    void getBots()
+      .then((result) => {
+        setBots(Object.fromEntries(result.items.map((bot) => [bot.id, bot])))
+        setMainBotID(result.main_bot || "")
+      })
+      .catch(() => {
+        // Bot attribution falls back to the id returned by the inbox item.
+      })
+  }, [])
   useEffect(load, [load])
+  useEffect(loadBots, [loadBots])
   useResourceInvalidation((resources) => {
     if (
       resources.some(
@@ -55,6 +75,9 @@ export function InboxPage() {
     ) {
       load()
     }
+    if (resources.some((item) => item.resource === "bot")) {
+      loadBots()
+    }
   })
 
   const markRead = async (item: InboxItem) => {
@@ -64,6 +87,11 @@ export function InboxPage() {
         current.map((entry) =>
           entry.id === item.id ? { ...entry, read: true } : entry,
         ),
+      )
+      window.dispatchEvent(
+        new CustomEvent<ResourceInvalidation[]>(RESOURCE_INVALIDATION_EVENT, {
+          detail: [{ resource: "inbox" }],
+        }),
       )
     } catch {
       toast.error(t("workbench.inboxChanged"))
@@ -75,6 +103,18 @@ export function InboxPage() {
     setPending(item.id + ":" + action)
     try {
       await actOnInboxItem(item, action)
+      const changes: ResourceInvalidation[] = [
+        { resource: "work", resource_id: item.resource_id },
+        { resource: "inbox" },
+      ]
+      if (item.bot_id) {
+        changes.push({ resource: "bot", resource_id: item.bot_id })
+      }
+      window.dispatchEvent(
+        new CustomEvent<ResourceInvalidation[]>(RESOURCE_INVALIDATION_EVENT, {
+          detail: changes,
+        }),
+      )
       load()
     } catch {
       toast.error(t("workbench.actionFailed"))
@@ -90,7 +130,10 @@ export function InboxPage() {
     setPending(item.id + ":open")
     try {
       await switchChatSession(target)
-      await navigate({ to: "/chat" })
+      const defaultMain =
+        mainBotID || Object.values(bots).find((bot) => bot.role === "main")?.id
+      const botId = item.bot_id || defaultMain || "main"
+      await navigate({ to: "/bots/$botId", params: { botId } })
     } catch {
       toast.error(t("workbench.openFailed"))
     } finally {
@@ -115,98 +158,120 @@ export function InboxPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-4xl p-4 sm:p-6">
+    <div className="flex h-full min-h-0 flex-col">
       <PageHeader title={t("workbench.inbox")} />
-      {error ? (
-        <div className="mt-4 flex items-center gap-3 text-sm">
-          <span>{t("workbench.inboxFailed")}</span>
-          <Button size="sm" variant="outline" onClick={load}>
-            {t("common.retry")}
-          </Button>
-        </div>
-      ) : items.length === 0 ? (
-        <p className="text-muted-foreground mt-4 text-sm">
-          {t("workbench.inboxEmpty")}
-        </p>
-      ) : (
-        <ul className="divide-border mt-3 divide-y">
-          {items.map((item) => {
-            const titleKey = titleKeys[item.kind]
-            const title = titleKey ? t(titleKey) : item.title
-            const detail =
-              item.detail ||
-              (item.kind === "conversation" && item.message_count
-                ? t("workbench.messageCount", { count: item.message_count })
-                : "")
-            return (
-              <li
-                key={item.id}
-                className={`flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6 ${
-                  item.read ? "opacity-60" : ""
-                }`}
-              >
-                <div className="min-w-0">
-                  <div className="text-sm font-medium break-words">{title}</div>
-                  {detail ? (
-                    <p className="text-muted-foreground mt-1 line-clamp-2 text-sm break-words">
-                      {detail}
-                    </p>
-                  ) : null}
-                  {item.error ? (
-                    <p className="text-destructive mt-1 text-xs break-words">
-                      {item.error}
-                    </p>
-                  ) : null}
-                  <div className="text-muted-foreground mt-2 text-xs break-all">
-                    {t(kindKeys[item.kind])} · {item.session_key}
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-1 sm:flex-none sm:justify-end">
-                  {item.session_id || item.session_key ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={Boolean(pending)}
-                      onClick={() => void openItem(item)}
-                    >
-                      {t("workbench.action.open")}
-                    </Button>
-                  ) : null}
-                  {(item.actions ?? [])
-                    .filter(
-                      (action) => action !== "open" && action !== "inspect",
-                    )
-                    .map((action) => (
-                      <Button
-                        key={action}
-                        size="sm"
-                        variant={
-                          action === "cancel" || action === "stop"
-                            ? "ghost"
-                            : "outline"
-                        }
-                        disabled={Boolean(pending)}
-                        onClick={() => void act(item, action)}
-                      >
-                        {actionLabel(item, action)}
-                      </Button>
-                    ))}
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={item.read || Boolean(pending)}
-                    aria-label={t("workbench.markRead")}
-                    onClick={() => void markRead(item)}
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">
+        <div className="mx-auto w-full max-w-4xl">
+          {error ? (
+            <div className="mt-4 flex items-center gap-3 text-sm">
+              <span>{t("workbench.inboxFailed")}</span>
+              <Button size="sm" variant="outline" onClick={load}>
+                {t("common.retry")}
+              </Button>
+            </div>
+          ) : items.length === 0 ? (
+            <p className="text-muted-foreground mt-4 text-sm">
+              {t("workbench.inboxEmpty")}
+            </p>
+          ) : (
+            <ul className="divide-border mt-3 divide-y">
+              {items.map((item) => {
+                const titleKey = titleKeys[item.kind]
+                const title = titleKey ? t(titleKey) : item.title
+                const detail =
+                  item.detail ||
+                  (item.kind === "conversation" && item.message_count
+                    ? t("workbench.messageCount", { count: item.message_count })
+                    : "")
+                const botId = item.bot_id || mainBotID || "main"
+                const bot = bots[botId]
+                return (
+                  <li
+                    key={item.id}
+                    className={`flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6 ${
+                      item.read ? "opacity-60" : ""
+                    }`}
                   >
-                    <IconCheck className="size-4" />
-                    {t("workbench.markRead")}
-                  </Button>
-                </div>
-              </li>
-            )
-          })}
-        </ul>
-      )}
+                    <div className="min-w-0">
+                      <div className="text-sm font-medium break-words">
+                        {title}
+                      </div>
+                      {detail ? (
+                        <p className="text-muted-foreground mt-1 line-clamp-2 text-sm break-words">
+                          {detail}
+                        </p>
+                      ) : null}
+                      {item.error ? (
+                        <p className="text-destructive mt-1 text-xs break-words">
+                          {item.error}
+                        </p>
+                      ) : null}
+                      <div className="text-muted-foreground mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                        <span className="inline-flex items-center gap-1.5">
+                          <BotAvatar
+                            botId={botId}
+                            avatar={bot?.avatar}
+                            name={bot?.name ?? botId}
+                            size="xs"
+                          />
+                          <span className="text-foreground font-medium">
+                            {bot?.name ?? botId}
+                          </span>
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>{t(kindKeys[item.kind])}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="break-all">{item.session_key}</span>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-1 sm:flex-none sm:justify-end">
+                      {item.session_id || item.session_key ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={Boolean(pending)}
+                          onClick={() => void openItem(item)}
+                        >
+                          {t("workbench.action.open")}
+                        </Button>
+                      ) : null}
+                      {(item.actions ?? [])
+                        .filter(
+                          (action) => action !== "open" && action !== "inspect",
+                        )
+                        .map((action) => (
+                          <Button
+                            key={action}
+                            size="sm"
+                            variant={
+                              action === "cancel" || action === "stop"
+                                ? "ghost"
+                                : "outline"
+                            }
+                            disabled={Boolean(pending)}
+                            onClick={() => void act(item, action)}
+                          >
+                            {actionLabel(item, action)}
+                          </Button>
+                        ))}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={item.read || Boolean(pending)}
+                        aria-label={t("workbench.markRead")}
+                        onClick={() => void markRead(item)}
+                      >
+                        <IconCheck className="size-4" />
+                        {t("workbench.markRead")}
+                      </Button>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </div>
+      </div>
     </div>
   )
 }

@@ -1,7 +1,7 @@
 import { atom } from "jotai"
 import { atomWithStorage } from "jotai/utils"
 
-export type TourStep = "welcome" | "models" | "gateway" | "docs" | "completed"
+export type TourStep = "welcome" | "settings" | "gateway" | "completed"
 
 export interface TourState {
   currentStep: TourStep
@@ -36,13 +36,7 @@ export const tourCurrentStepAtom = atom(
 
 export function useTourActions() {
   const goToNextStep = (currentStep: TourStep): TourStep => {
-    const steps: TourStep[] = [
-      "welcome",
-      "models",
-      "gateway",
-      "docs",
-      "completed",
-    ]
+    const steps: TourStep[] = ["welcome", "settings", "gateway", "completed"]
     const currentIndex = steps.indexOf(currentStep)
     if (currentIndex < steps.length - 1) {
       return steps[currentIndex + 1]
@@ -51,13 +45,7 @@ export function useTourActions() {
   }
 
   const goToPrevStep = (currentStep: TourStep): TourStep => {
-    const steps: TourStep[] = [
-      "welcome",
-      "models",
-      "gateway",
-      "docs",
-      "completed",
-    ]
+    const steps: TourStep[] = ["welcome", "settings", "gateway", "completed"]
     const currentIndex = steps.indexOf(currentStep)
     if (currentIndex > 0) {
       return steps[currentIndex - 1]

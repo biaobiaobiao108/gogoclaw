@@ -38,6 +38,7 @@ export interface SessionHistoryGroupState {
 
 interface UseSessionHistoryOptions {
   onDeletedActiveSession: () => void
+  botId?: string
 }
 
 function emptyGroup(key: string): SessionHistoryGroupState {
@@ -106,6 +107,7 @@ function retainItems(previous: SessionSummary[], next: SessionSummary[]) {
 
 export function useSessionHistory({
   onDeletedActiveSession,
+  botId,
 }: UseSessionHistoryOptions) {
   const { t } = useTranslation()
   const activeProjectId = useAtomValue(activeChatProjectIdAtom)
@@ -223,6 +225,7 @@ export function useSessionHistory({
             Math.min(100, mode === "refresh" ? depth - items.size : LIMIT),
             scope === "archived",
             key,
+            botId,
             request.signal,
           )
           if (requests.current.get(ticket) !== request) return
@@ -275,7 +278,7 @@ export function useSessionHistory({
           requests.current.delete(ticket)
       }
     },
-    [setGroups],
+    [botId, setGroups],
   )
 
   const loadVisibleGroups = useCallback(

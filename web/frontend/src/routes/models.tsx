@@ -1,11 +1,13 @@
-import { createFileRoute, lazyRouteComponent } from "@tanstack/react-router"
+import { createFileRoute, Navigate } from "@tanstack/react-router"
 
 export const Route = createFileRoute("/models")({
   validateSearch: (search: Record<string, unknown>): { setup?: true } => ({
     setup: search.setup === true ? (true as const) : undefined,
   }),
-  component: lazyRouteComponent(
-    () => import("@/components/models/models-page"),
-    "ModelsPage",
-  ),
+  component: ModelsRedirect,
 })
+
+function ModelsRedirect() {
+  const search = Route.useSearch()
+  return <Navigate to="/settings/models" search={search} replace />
+}

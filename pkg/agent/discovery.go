@@ -209,6 +209,9 @@ func (r *AgentRegistry) defaultAgentIDLocked() string {
 	}
 	if r.cfg != nil && len(r.cfg.Agents.List) > 0 {
 		for _, agentCfg := range r.cfg.Agents.List {
+			if agentCfg.Archived {
+				continue
+			}
 			if !agentCfg.Default {
 				continue
 			}
@@ -217,7 +220,13 @@ func (r *AgentRegistry) defaultAgentIDLocked() string {
 				return id
 			}
 		}
-		id := routing.NormalizeAgentID(r.cfg.Agents.List[0].ID)
+		var id string
+		for _, agentCfg := range r.cfg.Agents.List {
+			if !agentCfg.Archived && strings.TrimSpace(agentCfg.ID) != "" {
+				id = routing.NormalizeAgentID(agentCfg.ID)
+				break
+			}
+		}
 		if _, ok := r.agents[id]; ok {
 			return id
 		}

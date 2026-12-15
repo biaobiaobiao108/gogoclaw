@@ -1,8 +1,7 @@
-import { createFileRoute, lazyRouteComponent } from "@tanstack/react-router"
+import { createFileRoute, redirect } from "@tanstack/react-router"
 
 export const Route = createFileRoute("/sessions")({
-  component: lazyRouteComponent(
-    () => import("@/components/session-management/sessions-page"),
-    "SessionsPage",
-  ),
+  beforeLoad: () => {
+    throw redirect({ to: "/settings/sessions", replace: true })
+  },
 })

@@ -20,6 +20,7 @@ import (
 
 type inboxItem struct {
 	ID           string   `json:"id"`
+	BotID        string   `json:"bot_id,omitempty"`
 	Kind         string   `json:"kind"`
 	Title        string   `json:"title"`
 	Detail       string   `json:"detail,omitempty"`
@@ -34,22 +35,10 @@ type inboxItem struct {
 	Actions      []string `json:"actions,omitempty"`
 }
 
-type botSummary struct {
-	ID          string   `json:"id"`
-	Name        string   `json:"name"`
-	Role        string   `json:"role"`
-	Description string   `json:"description,omitempty"`
-	Channels    []string `json:"channels,omitempty"`
-	Status      string   `json:"status"`
-	Working     int      `json:"working"`
-	Waiting     int      `json:"waiting"`
-}
-
 func (h *Handler) registerWorkbenchRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/inbox", h.handleGetInbox)
 	mux.HandleFunc("POST /api/inbox/read", h.handleMarkInboxRead)
 	mux.HandleFunc("POST /api/inbox/actions", h.handleInboxAction)
-	mux.HandleFunc("GET /api/bots", h.handleListBots)
 	mux.HandleFunc("POST /api/sessions/{id}/instructions", h.handleAddOperatorInstruction)
 }
 
@@ -85,6 +74,10 @@ func (h *Handler) loadInboxItems(ctx context.Context) ([]inboxItem, error) {
 		return nil, err
 	}
 	mainBotID := strings.ToLower(strings.TrimSpace(cfg.Agents.MainBotID()))
+	agentBySession := make(map[string]string, len(metas))
+	for _, meta := range metas {
+		agentBySession[meta.Key] = sessionAgentID(meta.Scope, meta.Key, mainBotID)
+	}
 	for _, meta := range metas {
 		if !sessionHasInboxContent(meta) || len(meta.Scope) == 0 {
 			continue
@@ -95,7 +88,7 @@ func (h *Handler) loadInboxItems(ctx context.Context) ([]inboxItem, error) {
 			continue
 		}
 		items = append(items, inboxItem{
-			ID: "conversation:" + meta.Key, Kind: "conversation",
+			ID: "conversation:" + meta.Key, BotID: mainBotID, Kind: "conversation",
 			Title: channelConversationTitle(scope), Detail: strings.TrimSpace(meta.Summary),
 			SessionKey: meta.Key, SessionID: meta.Key,
 			MessageCount: max(meta.Count-meta.Skip, 0),
@@ -111,6 +104,11 @@ func (h *Handler) loadInboxItems(ctx context.Context) ([]inboxItem, error) {
 	for _, snapshot := range snapshots {
 		sessionID := inboxSessionID(snapshot.Scope, snapshot.Key)
 		sessionIDByKey[snapshot.Key] = sessionID
+		botID := agentBySession[snapshot.Key]
+		if botID == "" {
+			botID = sessionAgentID(snapshot.Scope, snapshot.Key, mainBotID)
+			agentBySession[snapshot.Key] = botID
+		}
 		var checkpoint session.TurnCheckpoint
 		if err := json.Unmarshal(snapshot.Turn, &checkpoint); err != nil {
 			continue
@@ -123,7 +121,7 @@ func (h *Handler) loadInboxItems(ctx context.Context) ([]inboxItem, error) {
 			request := checkpoint.Approval
 			version := "turn:" + checkpoint.TurnID + ":" + request.ID
 			items = append(items, inboxItem{
-				ID: "approval:" + snapshot.Key + ":" + request.ID, Kind: "approval",
+				ID: "approval:" + snapshot.Key + ":" + request.ID, BotID: botID, Kind: "approval",
 				Title: "Approval required", Detail: request.Tool + ": " + request.RiskSummary,
 				SessionKey: snapshot.Key, SessionID: sessionID, ResourceID: request.ID, Version: version,
 				UpdatedAt: updated.UTC().Format(time.RFC3339Nano), Actions: []string{"approve", "deny"},
@@ -132,7 +130,7 @@ func (h *Handler) loadInboxItems(ctx context.Context) ([]inboxItem, error) {
 		if checkpoint.Status == "interrupted" || checkpoint.Status == "resuming" {
 			version := "turn:" + checkpoint.TurnID + ":" + checkpoint.Status
 			items = append(items, inboxItem{
-				ID: "interruption:" + snapshot.Key + ":" + checkpoint.TurnID, Kind: "interruption",
+				ID: "interruption:" + snapshot.Key + ":" + checkpoint.TurnID, BotID: botID, Kind: "interruption",
 				Title: "Work interrupted", Detail: checkpoint.EndReason,
 				SessionKey: snapshot.Key, SessionID: sessionID, ResourceID: checkpoint.TurnID, Version: version,
 				UpdatedAt: updated.UTC().Format(time.RFC3339Nano), Actions: []string{"resume", "stop"},
@@ -154,7 +152,7 @@ func (h *Handler) loadInboxItems(ctx context.Context) ([]inboxItem, error) {
 			}
 			version := delivery.Status + ":" + delivery.ID
 			items = append(items, inboxItem{
-				ID: "delivery:" + snapshot.Key + ":" + delivery.ID, Kind: "channel_failure",
+				ID: "delivery:" + snapshot.Key + ":" + delivery.ID, BotID: botID, Kind: "channel_failure",
 				Title: "Channel delivery needs confirmation", Detail: delivery.LastError,
 				SessionKey: snapshot.Key, SessionID: sessionID, ResourceID: delivery.ID, Version: version,
 				UpdatedAt: at.UTC().Format(time.RFC3339Nano),
@@ -184,8 +182,12 @@ func (h *Handler) loadInboxItems(ctx context.Context) ([]inboxItem, error) {
 		case delegation.StatePaused:
 			actions = []string{"open", "resume", "cancel"}
 		}
+		botID := agentBySession[task.Controller]
+		if botID == "" {
+			botID = sessionAgentID(nil, task.Controller, mainBotID)
+		}
 		items = append(items, inboxItem{
-			ID: "work:" + task.ID, Kind: "work", Title: "Work needs attention", Detail: task.Instruction,
+			ID: "work:" + task.ID, BotID: botID, Kind: "work", Title: "Work needs attention", Detail: task.Instruction,
 			Error: task.Error, SessionKey: task.Controller, SessionID: sessionIDByKey[task.Controller],
 			ResourceID: task.ID, Version: version,
 			UpdatedAt: task.UpdatedAt.UTC().Format(time.RFC3339Nano), Actions: actions,
@@ -317,88 +319,8 @@ func (h *Handler) handleMarkInboxRead(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	h.recordResourceChange(r.Context(), "inbox", "", "read")
 	w.WriteHeader(http.StatusNoContent)
-}
-
-func (h *Handler) handleListBots(w http.ResponseWriter, r *http.Request) {
-	cfg, err := h.loadWorkbenchConfig()
-	if err != nil {
-		http.Error(w, "failed to read bot configuration", http.StatusInternalServerError)
-		return
-	}
-	dir, err := h.sessionsDir()
-	if err != nil {
-		http.Error(w, "failed to resolve sessions", http.StatusInternalServerError)
-		return
-	}
-	delegationStore, err := delegation.Open(dir)
-	if err != nil {
-		http.Error(w, "failed to read bot work", http.StatusInternalServerError)
-		return
-	}
-	defer delegationStore.Close()
-	tasks, _ := delegationStore.List(r.Context(), delegation.Filter{Limit: 10000})
-	mainID := cfg.Agents.MainBotID()
-	main := botSummary{ID: mainID, Name: mainID, Role: "main", Status: "idle"}
-	if mainID == "main" {
-		main.Name = "Main Bot"
-	}
-	for _, agent := range cfg.Agents.List {
-		if strings.EqualFold(agent.ID, mainID) {
-			if strings.TrimSpace(agent.Name) != "" {
-				main.Name = agent.Name
-			}
-			main.Description = agent.Description
-		}
-	}
-	channelNames := make([]string, 0, len(cfg.Channels))
-	for name, channel := range cfg.Channels {
-		if channel == nil || !channel.Enabled {
-			continue
-		}
-		channelType := strings.TrimSpace(channel.Type)
-		if channelType == "" {
-			channelType = name
-		}
-		if !bus.IsExternalMessagingChannel(channelType) {
-			continue
-		}
-		channelNames = append(channelNames, name)
-	}
-	sort.Strings(channelNames)
-	main.Channels = channelNames
-	if len(channelNames) > 0 {
-		main.Status = "connected"
-	}
-	result := []botSummary{main}
-	for _, agent := range cfg.Agents.List {
-		if strings.EqualFold(agent.ID, mainID) || strings.TrimSpace(agent.ID) == "" {
-			continue
-		}
-		item := botSummary{ID: strings.ToLower(agent.ID), Name: agent.Name, Role: "internal", Description: agent.Description, Status: "idle"}
-		if item.Name == "" {
-			item.Name = item.ID
-		}
-		for _, task := range tasks {
-			if !strings.EqualFold(task.Bot, agent.ID) {
-				continue
-			}
-			switch task.State {
-			case delegation.StateRunning:
-				item.Working++
-			case delegation.StateQueued, delegation.StateAwaitingController, delegation.StateWaitingUser, delegation.StatePaused:
-				item.Waiting++
-			}
-		}
-		switch {
-		case item.Working > 0:
-			item.Status = "working"
-		case item.Waiting > 0:
-			item.Status = "waiting"
-		}
-		result = append(result, item)
-	}
-	writeControlJSON(w, http.StatusOK, map[string]any{"items": result, "main_bot": mainID})
 }
 
 func (h *Handler) handleAddOperatorInstruction(w http.ResponseWriter, r *http.Request) {

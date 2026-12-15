@@ -53,6 +53,9 @@ func validateChannelTaskPolicy(cfg *config.Config, task delegation.Task) error {
 
 func configuredAgent(cfg *config.Config, id string) bool {
 	for _, agent := range cfg.Agents.List {
+		if agent.Archived {
+			continue
+		}
 		if strings.EqualFold(strings.TrimSpace(agent.ID), strings.TrimSpace(id)) {
 			return true
 		}

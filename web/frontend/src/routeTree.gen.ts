@@ -21,12 +21,30 @@ import { Route as LauncherSetupRouteImport } from './routes/launcher-setup'
 import { Route as LogsRouteImport } from './routes/logs'
 import { Route as ModelsRouteImport } from './routes/models'
 import { Route as SessionsRouteImport } from './routes/sessions'
+import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as UsageRouteImport } from './routes/usage'
 import { Route as AgentHubRouteImport } from './routes/agent/hub'
 import { Route as AgentSkillsRouteImport } from './routes/agent/skills'
 import { Route as AgentToolsRouteImport } from './routes/agent/tools'
+import { Route as BotsIndexRouteImport } from './routes/bots/index'
+import { Route as BotsBotIdRouteImport } from './routes/bots/$botId'
+import { Route as BotsNewRouteImport } from './routes/bots/new'
 import { Route as ChannelsNameRouteImport } from './routes/channels/$name'
 import { Route as ConfigRawRouteImport } from './routes/config.raw'
+import { Route as SettingsIndexRouteImport } from './routes/settings/index'
+import { Route as SettingsBotsRouteImport } from './routes/settings/bots'
+import { Route as SettingsChannelsRouteRouteImport } from './routes/settings/channels/route'
+import { Route as SettingsConfigRouteImport } from './routes/settings/config'
+import { Route as SettingsHubRouteImport } from './routes/settings/hub'
+import { Route as SettingsLogsRouteImport } from './routes/settings/logs'
+import { Route as SettingsModelsRouteImport } from './routes/settings/models'
+import { Route as SettingsRawRouteImport } from './routes/settings/raw'
+import { Route as SettingsSessionsRouteImport } from './routes/settings/sessions'
+import { Route as SettingsSkillsRouteImport } from './routes/settings/skills'
+import { Route as SettingsToolsRouteImport } from './routes/settings/tools'
+import { Route as SettingsUsageRouteImport } from './routes/settings/usage'
+import { Route as SettingsChannelsIndexRouteImport } from './routes/settings/channels/index'
+import { Route as SettingsChannelsNameRouteImport } from './routes/settings/channels/$name'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -88,6 +106,11 @@ const SessionsRoute = SessionsRouteImport.update({
   path: '/sessions',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UsageRoute = UsageRouteImport.update({
   id: '/usage',
   path: '/usage',
@@ -108,6 +131,21 @@ const AgentToolsRoute = AgentToolsRouteImport.update({
   path: '/tools',
   getParentRoute: () => AgentRoute,
 } as any)
+const BotsIndexRoute = BotsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => BotsRoute,
+} as any)
+const BotsBotIdRoute = BotsBotIdRouteImport.update({
+  id: '/$botId',
+  path: '/$botId',
+  getParentRoute: () => BotsRoute,
+} as any)
+const BotsNewRoute = BotsNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => BotsRoute,
+} as any)
 const ChannelsNameRoute = ChannelsNameRouteImport.update({
   id: '/$name',
   path: '/$name',
@@ -118,12 +156,82 @@ const ConfigRawRoute = ConfigRawRouteImport.update({
   path: '/raw',
   getParentRoute: () => ConfigRoute,
 } as any)
+const SettingsIndexRoute = SettingsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsBotsRoute = SettingsBotsRouteImport.update({
+  id: '/bots',
+  path: '/bots',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsChannelsRouteRoute = SettingsChannelsRouteRouteImport.update({
+  id: '/channels',
+  path: '/channels',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsConfigRoute = SettingsConfigRouteImport.update({
+  id: '/config',
+  path: '/config',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsHubRoute = SettingsHubRouteImport.update({
+  id: '/hub',
+  path: '/hub',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsLogsRoute = SettingsLogsRouteImport.update({
+  id: '/logs',
+  path: '/logs',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsModelsRoute = SettingsModelsRouteImport.update({
+  id: '/models',
+  path: '/models',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsRawRoute = SettingsRawRouteImport.update({
+  id: '/raw',
+  path: '/raw',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsSessionsRoute = SettingsSessionsRouteImport.update({
+  id: '/sessions',
+  path: '/sessions',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsSkillsRoute = SettingsSkillsRouteImport.update({
+  id: '/skills',
+  path: '/skills',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsToolsRoute = SettingsToolsRouteImport.update({
+  id: '/tools',
+  path: '/tools',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsUsageRoute = SettingsUsageRouteImport.update({
+  id: '/usage',
+  path: '/usage',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsChannelsIndexRoute = SettingsChannelsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => SettingsChannelsRouteRoute,
+} as any)
+const SettingsChannelsNameRoute = SettingsChannelsNameRouteImport.update({
+  id: '/$name',
+  path: '/$name',
+  getParentRoute: () => SettingsChannelsRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/channels': typeof ChannelsRouteRouteWithChildren
   '/agent': typeof AgentRouteWithChildren
-  '/bots': typeof BotsRoute
+  '/bots': typeof BotsRouteWithChildren
   '/chat': typeof ChatRoute
   '/config': typeof ConfigRouteWithChildren
   '/inbox': typeof InboxRoute
@@ -132,18 +240,35 @@ export interface FileRoutesByFullPath {
   '/logs': typeof LogsRoute
   '/models': typeof ModelsRoute
   '/sessions': typeof SessionsRoute
+  '/settings': typeof SettingsRouteWithChildren
   '/usage': typeof UsageRoute
+  '/settings/channels': typeof SettingsChannelsRouteRouteWithChildren
   '/agent/hub': typeof AgentHubRoute
   '/agent/skills': typeof AgentSkillsRoute
   '/agent/tools': typeof AgentToolsRoute
+  '/bots/$botId': typeof BotsBotIdRoute
+  '/bots/new': typeof BotsNewRoute
   '/channels/$name': typeof ChannelsNameRoute
   '/config/raw': typeof ConfigRawRoute
+  '/settings/bots': typeof SettingsBotsRoute
+  '/settings/config': typeof SettingsConfigRoute
+  '/settings/hub': typeof SettingsHubRoute
+  '/settings/logs': typeof SettingsLogsRoute
+  '/settings/models': typeof SettingsModelsRoute
+  '/settings/raw': typeof SettingsRawRoute
+  '/settings/sessions': typeof SettingsSessionsRoute
+  '/settings/skills': typeof SettingsSkillsRoute
+  '/settings/tools': typeof SettingsToolsRoute
+  '/settings/usage': typeof SettingsUsageRoute
+  '/bots/': typeof BotsIndexRoute
+  '/settings/': typeof SettingsIndexRoute
+  '/settings/channels/$name': typeof SettingsChannelsNameRoute
+  '/settings/channels/': typeof SettingsChannelsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/channels': typeof ChannelsRouteRouteWithChildren
   '/agent': typeof AgentRouteWithChildren
-  '/bots': typeof BotsRoute
   '/chat': typeof ChatRoute
   '/config': typeof ConfigRouteWithChildren
   '/inbox': typeof InboxRoute
@@ -156,15 +281,31 @@ export interface FileRoutesByTo {
   '/agent/hub': typeof AgentHubRoute
   '/agent/skills': typeof AgentSkillsRoute
   '/agent/tools': typeof AgentToolsRoute
+  '/bots/$botId': typeof BotsBotIdRoute
+  '/bots/new': typeof BotsNewRoute
   '/channels/$name': typeof ChannelsNameRoute
   '/config/raw': typeof ConfigRawRoute
+  '/settings/bots': typeof SettingsBotsRoute
+  '/settings/config': typeof SettingsConfigRoute
+  '/settings/hub': typeof SettingsHubRoute
+  '/settings/logs': typeof SettingsLogsRoute
+  '/settings/models': typeof SettingsModelsRoute
+  '/settings/raw': typeof SettingsRawRoute
+  '/settings/sessions': typeof SettingsSessionsRoute
+  '/settings/skills': typeof SettingsSkillsRoute
+  '/settings/tools': typeof SettingsToolsRoute
+  '/settings/usage': typeof SettingsUsageRoute
+  '/bots': typeof BotsIndexRoute
+  '/settings': typeof SettingsIndexRoute
+  '/settings/channels/$name': typeof SettingsChannelsNameRoute
+  '/settings/channels': typeof SettingsChannelsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/channels': typeof ChannelsRouteRouteWithChildren
   '/agent': typeof AgentRouteWithChildren
-  '/bots': typeof BotsRoute
+  '/bots': typeof BotsRouteWithChildren
   '/chat': typeof ChatRoute
   '/config': typeof ConfigRouteWithChildren
   '/inbox': typeof InboxRoute
@@ -173,12 +314,30 @@ export interface FileRoutesById {
   '/logs': typeof LogsRoute
   '/models': typeof ModelsRoute
   '/sessions': typeof SessionsRoute
+  '/settings': typeof SettingsRouteWithChildren
   '/usage': typeof UsageRoute
+  '/settings/channels': typeof SettingsChannelsRouteRouteWithChildren
   '/agent/hub': typeof AgentHubRoute
   '/agent/skills': typeof AgentSkillsRoute
   '/agent/tools': typeof AgentToolsRoute
+  '/bots/$botId': typeof BotsBotIdRoute
+  '/bots/new': typeof BotsNewRoute
   '/channels/$name': typeof ChannelsNameRoute
   '/config/raw': typeof ConfigRawRoute
+  '/settings/bots': typeof SettingsBotsRoute
+  '/settings/config': typeof SettingsConfigRoute
+  '/settings/hub': typeof SettingsHubRoute
+  '/settings/logs': typeof SettingsLogsRoute
+  '/settings/models': typeof SettingsModelsRoute
+  '/settings/raw': typeof SettingsRawRoute
+  '/settings/sessions': typeof SettingsSessionsRoute
+  '/settings/skills': typeof SettingsSkillsRoute
+  '/settings/tools': typeof SettingsToolsRoute
+  '/settings/usage': typeof SettingsUsageRoute
+  '/bots/': typeof BotsIndexRoute
+  '/settings/': typeof SettingsIndexRoute
+  '/settings/channels/$name': typeof SettingsChannelsNameRoute
+  '/settings/channels/': typeof SettingsChannelsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -195,18 +354,35 @@ export interface FileRouteTypes {
     | '/logs'
     | '/models'
     | '/sessions'
+    | '/settings'
     | '/usage'
+    | '/settings/channels'
     | '/agent/hub'
     | '/agent/skills'
     | '/agent/tools'
+    | '/bots/$botId'
+    | '/bots/new'
     | '/channels/$name'
     | '/config/raw'
+    | '/settings/bots'
+    | '/settings/config'
+    | '/settings/hub'
+    | '/settings/logs'
+    | '/settings/models'
+    | '/settings/raw'
+    | '/settings/sessions'
+    | '/settings/skills'
+    | '/settings/tools'
+    | '/settings/usage'
+    | '/bots/'
+    | '/settings/'
+    | '/settings/channels/$name'
+    | '/settings/channels/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/channels'
     | '/agent'
-    | '/bots'
     | '/chat'
     | '/config'
     | '/inbox'
@@ -219,8 +395,24 @@ export interface FileRouteTypes {
     | '/agent/hub'
     | '/agent/skills'
     | '/agent/tools'
+    | '/bots/$botId'
+    | '/bots/new'
     | '/channels/$name'
     | '/config/raw'
+    | '/settings/bots'
+    | '/settings/config'
+    | '/settings/hub'
+    | '/settings/logs'
+    | '/settings/models'
+    | '/settings/raw'
+    | '/settings/sessions'
+    | '/settings/skills'
+    | '/settings/tools'
+    | '/settings/usage'
+    | '/bots'
+    | '/settings'
+    | '/settings/channels/$name'
+    | '/settings/channels'
   id:
     | '__root__'
     | '/'
@@ -235,19 +427,37 @@ export interface FileRouteTypes {
     | '/logs'
     | '/models'
     | '/sessions'
+    | '/settings'
     | '/usage'
+    | '/settings/channels'
     | '/agent/hub'
     | '/agent/skills'
     | '/agent/tools'
+    | '/bots/$botId'
+    | '/bots/new'
     | '/channels/$name'
     | '/config/raw'
+    | '/settings/bots'
+    | '/settings/config'
+    | '/settings/hub'
+    | '/settings/logs'
+    | '/settings/models'
+    | '/settings/raw'
+    | '/settings/sessions'
+    | '/settings/skills'
+    | '/settings/tools'
+    | '/settings/usage'
+    | '/bots/'
+    | '/settings/'
+    | '/settings/channels/$name'
+    | '/settings/channels/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ChannelsRouteRoute: typeof ChannelsRouteRouteWithChildren
   AgentRoute: typeof AgentRouteWithChildren
-  BotsRoute: typeof BotsRoute
+  BotsRoute: typeof BotsRouteWithChildren
   ChatRoute: typeof ChatRoute
   ConfigRoute: typeof ConfigRouteWithChildren
   InboxRoute: typeof InboxRoute
@@ -256,6 +466,7 @@ export interface RootRouteChildren {
   LogsRoute: typeof LogsRoute
   ModelsRoute: typeof ModelsRoute
   SessionsRoute: typeof SessionsRoute
+  SettingsRoute: typeof SettingsRouteWithChildren
   UsageRoute: typeof UsageRoute
 }
 
@@ -345,6 +556,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SessionsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/usage': {
       id: '/usage'
       path: '/usage'
@@ -373,6 +591,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AgentToolsRouteImport
       parentRoute: typeof AgentRoute
     }
+    '/bots/': {
+      id: '/bots/'
+      path: '/'
+      fullPath: '/bots/'
+      preLoaderRoute: typeof BotsIndexRouteImport
+      parentRoute: typeof BotsRoute
+    }
+    '/bots/$botId': {
+      id: '/bots/$botId'
+      path: '/$botId'
+      fullPath: '/bots/$botId'
+      preLoaderRoute: typeof BotsBotIdRouteImport
+      parentRoute: typeof BotsRoute
+    }
+    '/bots/new': {
+      id: '/bots/new'
+      path: '/new'
+      fullPath: '/bots/new'
+      preLoaderRoute: typeof BotsNewRouteImport
+      parentRoute: typeof BotsRoute
+    }
     '/channels/$name': {
       id: '/channels/$name'
       path: '/$name'
@@ -386,6 +625,104 @@ declare module '@tanstack/react-router' {
       fullPath: '/config/raw'
       preLoaderRoute: typeof ConfigRawRouteImport
       parentRoute: typeof ConfigRoute
+    }
+    '/settings/': {
+      id: '/settings/'
+      path: '/'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof SettingsIndexRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/bots': {
+      id: '/settings/bots'
+      path: '/bots'
+      fullPath: '/settings/bots'
+      preLoaderRoute: typeof SettingsBotsRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/channels': {
+      id: '/settings/channels'
+      path: '/channels'
+      fullPath: '/settings/channels'
+      preLoaderRoute: typeof SettingsChannelsRouteRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/config': {
+      id: '/settings/config'
+      path: '/config'
+      fullPath: '/settings/config'
+      preLoaderRoute: typeof SettingsConfigRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/hub': {
+      id: '/settings/hub'
+      path: '/hub'
+      fullPath: '/settings/hub'
+      preLoaderRoute: typeof SettingsHubRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/logs': {
+      id: '/settings/logs'
+      path: '/logs'
+      fullPath: '/settings/logs'
+      preLoaderRoute: typeof SettingsLogsRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/models': {
+      id: '/settings/models'
+      path: '/models'
+      fullPath: '/settings/models'
+      preLoaderRoute: typeof SettingsModelsRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/raw': {
+      id: '/settings/raw'
+      path: '/raw'
+      fullPath: '/settings/raw'
+      preLoaderRoute: typeof SettingsRawRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/sessions': {
+      id: '/settings/sessions'
+      path: '/sessions'
+      fullPath: '/settings/sessions'
+      preLoaderRoute: typeof SettingsSessionsRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/skills': {
+      id: '/settings/skills'
+      path: '/skills'
+      fullPath: '/settings/skills'
+      preLoaderRoute: typeof SettingsSkillsRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/tools': {
+      id: '/settings/tools'
+      path: '/tools'
+      fullPath: '/settings/tools'
+      preLoaderRoute: typeof SettingsToolsRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/usage': {
+      id: '/settings/usage'
+      path: '/usage'
+      fullPath: '/settings/usage'
+      preLoaderRoute: typeof SettingsUsageRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/channels/': {
+      id: '/settings/channels/'
+      path: '/'
+      fullPath: '/settings/channels/'
+      preLoaderRoute: typeof SettingsChannelsIndexRouteImport
+      parentRoute: typeof SettingsChannelsRouteRoute
+    }
+    '/settings/channels/$name': {
+      id: '/settings/channels/$name'
+      path: '/$name'
+      fullPath: '/settings/channels/$name'
+      preLoaderRoute: typeof SettingsChannelsNameRouteImport
+      parentRoute: typeof SettingsChannelsRouteRoute
     }
   }
 }
@@ -416,6 +753,20 @@ const AgentRouteChildren: AgentRouteChildren = {
 
 const AgentRouteWithChildren = AgentRoute._addFileChildren(AgentRouteChildren)
 
+interface BotsRouteChildren {
+  BotsBotIdRoute: typeof BotsBotIdRoute
+  BotsNewRoute: typeof BotsNewRoute
+  BotsIndexRoute: typeof BotsIndexRoute
+}
+
+const BotsRouteChildren: BotsRouteChildren = {
+  BotsBotIdRoute: BotsBotIdRoute,
+  BotsNewRoute: BotsNewRoute,
+  BotsIndexRoute: BotsIndexRoute,
+}
+
+const BotsRouteWithChildren = BotsRoute._addFileChildren(BotsRouteChildren)
+
 interface ConfigRouteChildren {
   ConfigRawRoute: typeof ConfigRawRoute
 }
@@ -427,11 +778,60 @@ const ConfigRouteChildren: ConfigRouteChildren = {
 const ConfigRouteWithChildren =
   ConfigRoute._addFileChildren(ConfigRouteChildren)
 
+interface SettingsChannelsRouteRouteChildren {
+  SettingsChannelsNameRoute: typeof SettingsChannelsNameRoute
+  SettingsChannelsIndexRoute: typeof SettingsChannelsIndexRoute
+}
+
+const SettingsChannelsRouteRouteChildren: SettingsChannelsRouteRouteChildren = {
+  SettingsChannelsNameRoute: SettingsChannelsNameRoute,
+  SettingsChannelsIndexRoute: SettingsChannelsIndexRoute,
+}
+
+const SettingsChannelsRouteRouteWithChildren =
+  SettingsChannelsRouteRoute._addFileChildren(
+    SettingsChannelsRouteRouteChildren,
+  )
+
+interface SettingsRouteChildren {
+  SettingsChannelsRouteRoute: typeof SettingsChannelsRouteRouteWithChildren
+  SettingsBotsRoute: typeof SettingsBotsRoute
+  SettingsConfigRoute: typeof SettingsConfigRoute
+  SettingsHubRoute: typeof SettingsHubRoute
+  SettingsLogsRoute: typeof SettingsLogsRoute
+  SettingsModelsRoute: typeof SettingsModelsRoute
+  SettingsRawRoute: typeof SettingsRawRoute
+  SettingsSessionsRoute: typeof SettingsSessionsRoute
+  SettingsSkillsRoute: typeof SettingsSkillsRoute
+  SettingsToolsRoute: typeof SettingsToolsRoute
+  SettingsUsageRoute: typeof SettingsUsageRoute
+  SettingsIndexRoute: typeof SettingsIndexRoute
+}
+
+const SettingsRouteChildren: SettingsRouteChildren = {
+  SettingsChannelsRouteRoute: SettingsChannelsRouteRouteWithChildren,
+  SettingsBotsRoute: SettingsBotsRoute,
+  SettingsConfigRoute: SettingsConfigRoute,
+  SettingsHubRoute: SettingsHubRoute,
+  SettingsLogsRoute: SettingsLogsRoute,
+  SettingsModelsRoute: SettingsModelsRoute,
+  SettingsRawRoute: SettingsRawRoute,
+  SettingsSessionsRoute: SettingsSessionsRoute,
+  SettingsSkillsRoute: SettingsSkillsRoute,
+  SettingsToolsRoute: SettingsToolsRoute,
+  SettingsUsageRoute: SettingsUsageRoute,
+  SettingsIndexRoute: SettingsIndexRoute,
+}
+
+const SettingsRouteWithChildren = SettingsRoute._addFileChildren(
+  SettingsRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ChannelsRouteRoute: ChannelsRouteRouteWithChildren,
   AgentRoute: AgentRouteWithChildren,
-  BotsRoute: BotsRoute,
+  BotsRoute: BotsRouteWithChildren,
   ChatRoute: ChatRoute,
   ConfigRoute: ConfigRouteWithChildren,
   InboxRoute: InboxRoute,
@@ -440,6 +840,7 @@ const rootRouteChildren: RootRouteChildren = {
   LogsRoute: LogsRoute,
   ModelsRoute: ModelsRoute,
   SessionsRoute: SessionsRoute,
+  SettingsRoute: SettingsRouteWithChildren,
   UsageRoute: UsageRoute,
 }
 export const routeTree = rootRouteImport

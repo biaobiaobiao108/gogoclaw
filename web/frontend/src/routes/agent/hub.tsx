@@ -1,14 +1,7 @@
-import { createFileRoute, lazyRouteComponent } from "@tanstack/react-router"
+import { createFileRoute, redirect } from "@tanstack/react-router"
 
 export const Route = createFileRoute("/agent/hub")({
-  component: AgentHubRoute,
+  beforeLoad: () => {
+    throw redirect({ to: "/settings/hub", replace: true })
+  },
 })
-
-function AgentHubRoute() {
-  return <HubPageLazy />
-}
-
-const HubPageLazy = lazyRouteComponent(
-  () => import("@/components/agent/hub/hub-page"),
-  "HubPage",
-)

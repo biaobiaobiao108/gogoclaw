@@ -152,7 +152,7 @@ func sessionFileFromMeta(meta memory.SessionMeta) sessionFile {
 }
 
 func (h *Handler) readSQLiteSessionListPage(
-	ctx context.Context, dir string, archived bool, projectFilter string, cursor *sessionListCursor, limit int,
+	ctx context.Context, dir string, archived bool, projectFilter, botFilter, mainBotID string, cursor *sessionListCursor, limit int,
 ) (sessionListResponse, error) {
 	response := sessionListResponse{Items: []sessionListItem{}}
 	var cacheKey string
@@ -164,10 +164,12 @@ func (h *Handler) readSQLiteSessionListPage(
 			cursorKey = fmt.Sprintf("%t:%s:%s", cursor.Pinned, cursor.Updated, cursor.ID)
 		}
 		cacheKey = fmt.Sprintf(
-			"sqlite-page:%s:%t:%s:%d:%s",
+			"sqlite-page:%s:%t:%s:%s:%s:%d:%s",
 			filepath.Clean(dir),
 			archived,
 			projectFilter,
+			botFilter,
+			mainBotID,
 			limit,
 			cursorKey,
 		)
@@ -198,7 +200,7 @@ func (h *Handler) readSQLiteSessionListPage(
 	if limit > 0 {
 		fetchLimit++
 	}
-	entries, err := store.ListPicoSessionPage(ctx, legacyPicoSessionPrefix, archived, projectFilter, after, fetchLimit)
+	entries, err := store.ListPicoSessionPage(ctx, legacyPicoSessionPrefix, archived, projectFilter, botFilter, mainBotID, after, fetchLimit)
 	if err != nil {
 		return response, err
 	}
@@ -232,6 +234,7 @@ func sqliteSessionListItem(entry memory.PicoSessionListEntry) (sessionListItem, 
 		sess.Messages = []providers.Message{preview}
 	}
 	item := buildSessionListItem(entry.ID, sess, 0)
+	item.BotID = entry.AgentID
 	item.MessageCount = entry.VisibleCount
 	var ui chatUISessionMeta
 	_ = json.Unmarshal(entry.UIMeta, &ui)

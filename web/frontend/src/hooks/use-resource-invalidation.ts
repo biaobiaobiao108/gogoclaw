@@ -3,7 +3,7 @@ import { useEffect } from "react"
 export const RESOURCE_INVALIDATION_EVENT = "gogoclaw:resource-invalidation"
 
 export interface ResourceInvalidation {
-  resource: "session" | "work" | "inbox"
+  resource: "session" | "work" | "inbox" | "bot"
   resource_id?: string
 }
 

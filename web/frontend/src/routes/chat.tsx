@@ -1,8 +1,7 @@
-import { createFileRoute, lazyRouteComponent } from "@tanstack/react-router"
+import { createFileRoute, redirect } from "@tanstack/react-router"
 
 export const Route = createFileRoute("/chat")({
-  component: lazyRouteComponent(
-    () => import("@/components/chat/chat-page"),
-    "ChatPage",
-  ),
+  beforeLoad: () => {
+    throw redirect({ to: "/", replace: true })
+  },
 })

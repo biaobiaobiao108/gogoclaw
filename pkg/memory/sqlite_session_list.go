@@ -81,6 +81,7 @@ func (s *SQLiteStore) ManagedSessionDetailMeta(ctx context.Context, key string) 
 type PicoSessionListEntry struct {
 	Key            string
 	ID             string
+	AgentID        string
 	Pinned         bool
 	UpdatedAt      time.Time
 	CreatedAt      time.Time
@@ -94,7 +95,16 @@ type PicoSessionListEntry struct {
 const picoSessionListQuery = `
 		WITH scoped AS (
 			SELECT m.session_key, m.updated_at, m.created_at, m.summary, m.skip_count,
-				CASE WHEN json_valid(CAST(m.scope_json AS TEXT)) THEN CAST(m.scope_json AS TEXT) END AS scope
+				CASE WHEN json_valid(CAST(m.scope_json AS TEXT)) THEN CAST(m.scope_json AS TEXT) END AS scope,
+				CASE
+					WHEN json_valid(CAST(m.scope_json AS TEXT))
+						AND trim(coalesce(json_extract(CAST(m.scope_json AS TEXT), '$.agent_id'), '')) != ''
+					THEN lower(trim(json_extract(CAST(m.scope_json AS TEXT), '$.agent_id')))
+					WHEN substr(m.session_key, 1, 6) = 'agent:'
+						AND instr(substr(m.session_key, 7), ':') > 1
+					THEN lower(substr(m.session_key, 7, instr(substr(m.session_key, 7), ':') - 1))
+					ELSE ''
+				END AS agent_id
 			FROM session_meta m
 		), scoped_ids AS (
 			SELECT *, CASE WHEN lower(trim(json_extract(scope, '$.channel'))) = 'pico'
@@ -103,7 +113,7 @@ const picoSessionListQuery = `
 				THEN trim(json_extract(scope, '$.values.chat')) END AS chat
 			FROM scoped
 		), identified AS (
-			SELECT session_key, updated_at, created_at, summary, skip_count, coalesce(
+			SELECT session_key, updated_at, created_at, summary, skip_count, agent_id, coalesce(
 				CASE WHEN instr(sender, 'pico:') > 0 THEN nullif(trim(substr(sender, instr(sender, 'pico:') + 5)), '') END,
 				CASE WHEN instr(chat, 'pico:') > 0 THEN nullif(trim(substr(chat, instr(chat, 'pico:') + 5)), '') END,
 				CASE WHEN substr(session_key, 1, length(?1)) = ?1 THEN substr(session_key, length(?1) + 1) END,
@@ -112,14 +122,14 @@ const picoSessionListQuery = `
 				 ORDER BY a.alias LIMIT 1)
 			) AS id FROM scoped_ids
 		), dedup AS (
-			SELECT i.session_key, i.updated_at, i.created_at, i.summary != '' AS has_summary, i.id,
+			SELECT i.session_key, i.updated_at, i.created_at, i.summary != '' AS has_summary, i.id, i.agent_id,
 				coalesce(stats.visible_count, 0) AS visible_count, stats.first_preview_id, row_number() OVER (
 				PARTITION BY i.id ORDER BY i.updated_at DESC, i.session_key
 			) AS rank
 			FROM identified i LEFT JOIN session_list_stats stats ON stats.session_key = i.session_key
 			WHERE length(i.id) > 0 AND (i.summary != '' OR i.skip_count < coalesce(stats.row_count, 0))
 		), decorated AS (
-			SELECT d.session_key, d.updated_at, d.created_at, d.id, d.visible_count, d.first_preview_id,
+			SELECT d.session_key, d.updated_at, d.created_at, d.id, d.agent_id, d.visible_count, d.first_preview_id,
 				CASE WHEN json_valid(CAST(u.metadata_json AS TEXT)) THEN CAST(u.metadata_json AS TEXT) ELSE '{}' END AS ui,
 				coalesce(sp.project_id, '') AS project_id, coalesce(p.name, '') AS project_name
 			FROM dedup d LEFT JOIN chat_ui_meta u ON u.session_id = d.id
@@ -133,21 +143,26 @@ const picoSessionListQuery = `
 
 // ListPicoSessionPage reads counts from stored statistics and fetches at most
 // the first preview message for each selected session.
-func (s *SQLiteStore) ListPicoSessionPage(ctx context.Context, legacyPrefix string, archived bool, projectFilter string, after *PicoSessionListEntry, limit int) ([]PicoSessionListEntry, error) {
+func (s *SQLiteStore) ListPicoSessionPage(ctx context.Context, legacyPrefix string, archived bool, projectFilter, agentID, defaultAgentID string, after *PicoSessionListEntry, limit int) ([]PicoSessionListEntry, error) {
 	var pinned, updated, id any
 	if after != nil {
 		pinned, updated, id = after.Pinned, after.UpdatedAt.UnixNano(), after.ID
 	}
+	defaultAgentID = strings.ToLower(strings.TrimSpace(defaultAgentID))
+	if defaultAgentID == "" {
+		defaultAgentID = "main"
+	}
 	rows, err := s.db.QueryContext(ctx, picoSessionListQuery+`, page AS MATERIALIZED (
 			SELECT * FROM ordered
 			WHERE (?7 = '' OR (?7 = 'none' AND project_id = '') OR project_id = ?7)
+				AND (?8 = '' OR agent_id = ?8 OR (agent_id = '' AND ?8 = ?9))
 				AND (?3 IS NULL OR (pinned, updated_at, id) < (?3, ?4, ?5))
 			ORDER BY pinned DESC, updated_at DESC, id DESC LIMIT ?6
 		)
-		SELECT session_key, updated_at, created_at, visible_count, id, pinned, ui, project_id, project_name,
+		SELECT session_key, updated_at, created_at, visible_count, id, agent_id, pinned, ui, project_id, project_name,
 			(SELECT payload_json FROM session_messages WHERE id = page.first_preview_id)
 		FROM page ORDER BY pinned DESC, updated_at DESC, id DESC
-	`, legacyPrefix, archived, pinned, updated, id, limit, projectFilter)
+	`, legacyPrefix, archived, pinned, updated, id, limit, projectFilter, strings.ToLower(strings.TrimSpace(agentID)), defaultAgentID)
 	if err != nil {
 		return nil, err
 	}
@@ -158,6 +173,9 @@ func (s *SQLiteStore) ListPicoSessionPage(ctx context.Context, legacyPrefix stri
 		entry, err := scanPicoSessionListEntry(rows)
 		if err != nil {
 			return nil, err
+		}
+		if strings.TrimSpace(entry.AgentID) == "" {
+			entry.AgentID = defaultAgentID
 		}
 		result = append(result, entry)
 	}
@@ -172,17 +190,22 @@ type PicoSessionSearchEntry struct {
 // SearchPicoSessions streams ordered summaries and at most the first matching
 // message per session. The caller checks rendered titles and previews and can
 // stop as soon as it has enough results.
-func (s *SQLiteStore) SearchPicoSessions(ctx context.Context, legacyPrefix string, archived bool, query string) iter.Seq2[PicoSessionSearchEntry, error] {
+func (s *SQLiteStore) SearchPicoSessions(ctx context.Context, legacyPrefix string, archived bool, query, agentID, defaultAgentID string) iter.Seq2[PicoSessionSearchEntry, error] {
 	return func(yield func(PicoSessionSearchEntry, error) bool) {
+		defaultAgentID = strings.ToLower(strings.TrimSpace(defaultAgentID))
+		if defaultAgentID == "" {
+			defaultAgentID = "main"
+		}
 		rows, err := s.db.QueryContext(ctx, picoSessionListQuery+`
-			SELECT session_key, updated_at, created_at, visible_count, id, pinned, ui, project_id, project_name,
+			SELECT session_key, updated_at, created_at, visible_count, id, agent_id, pinned, ui, project_id, project_name,
 				(SELECT payload_json FROM session_messages WHERE id = ordered.first_preview_id),
 				(SELECT json_object('message_id', json_extract(CAST(payload_json AS TEXT), '$.message_id'), 'role', role, 'content', content)
 				 FROM session_messages WHERE session_key = ordered.session_key
 				 AND role IN ('user', 'assistant') AND instr(gogoclaw_lower(content), ?3) > 0
 				 ORDER BY session_messages.id LIMIT 1)
-			FROM ordered ORDER BY pinned DESC, updated_at DESC, id DESC
-		`, legacyPrefix, archived, query)
+			FROM ordered WHERE (?4 = '' OR agent_id = ?4 OR (agent_id = '' AND ?4 = ?5))
+			ORDER BY pinned DESC, updated_at DESC, id DESC
+		`, legacyPrefix, archived, query, strings.ToLower(strings.TrimSpace(agentID)), defaultAgentID)
 		if err != nil {
 			yield(PicoSessionSearchEntry{}, err)
 			return
@@ -191,6 +214,9 @@ func (s *SQLiteStore) SearchPicoSessions(ctx context.Context, legacyPrefix strin
 		for rows.Next() {
 			var message []byte
 			entry, err := scanPicoSessionListEntry(rows, &message)
+			if strings.TrimSpace(entry.AgentID) == "" {
+				entry.AgentID = defaultAgentID
+			}
 			if !yield(PicoSessionSearchEntry{PicoSessionListEntry: entry, Message: message}, err) || err != nil {
 				return
 			}
@@ -206,7 +232,7 @@ func scanPicoSessionListEntry(rows *sql.Rows, extra ...any) (PicoSessionListEntr
 	var updated, created int64
 	var ui string
 	var preview []byte
-	fields := []any{&entry.Key, &updated, &created, &entry.VisibleCount, &entry.ID, &entry.Pinned, &ui,
+	fields := []any{&entry.Key, &updated, &created, &entry.VisibleCount, &entry.ID, &entry.AgentID, &entry.Pinned, &ui,
 		&entry.ProjectID, &entry.ProjectName, &preview}
 	if err := rows.Scan(append(fields, extra...)...); err != nil {
 		return PicoSessionListEntry{}, err

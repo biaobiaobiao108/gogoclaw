@@ -166,14 +166,14 @@ func TestListPicoSessionPageFiltersByProject(t *testing.T) {
 	if err := store.SetSessionChatProject(ctx, "in-project", project.ID); err != nil {
 		t.Fatal(err)
 	}
-	assigned, err := store.ListPicoSessionPage(ctx, legacyListPrefix, false, project.ID, nil, 20)
+	assigned, err := store.ListPicoSessionPage(ctx, legacyListPrefix, false, project.ID, "", "main", nil, 20)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(assigned) != 1 || assigned[0].ID != "in-project" || assigned[0].ProjectName != "Research" {
 		t.Fatalf("assigned page = %#v", assigned)
 	}
-	uncategorized, err := store.ListPicoSessionPage(ctx, legacyListPrefix, false, "none", nil, 20)
+	uncategorized, err := store.ListPicoSessionPage(ctx, legacyListPrefix, false, "none", "", "main", nil, 20)
 	if err != nil {
 		t.Fatal(err)
 	}
