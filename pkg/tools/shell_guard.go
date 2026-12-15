@@ -173,6 +173,11 @@ func (t *ExecTool) guardCommand(command, cwd string) string {
 		if err != nil {
 			return ""
 		}
+		// Resolve symlinks on both sides so a workspace reached through a
+		// junction or symlink still compares equal to its resolved form.
+		if resolved, symErr := filepath.EvalSymlinks(cwdPath); symErr == nil {
+			cwdPath = resolved
+		}
 
 		// Web URL schemes whose path components (starting with //) should be exempt
 		// from workspace sandbox checks. file: is intentionally excluded so that

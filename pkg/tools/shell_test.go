@@ -529,6 +529,41 @@ func TestShellTool_RelativePathWithSlashAllowed(t *testing.T) {
 	}
 }
 
+// TestShellTool_RelativePathThroughSymlinkedWorkspace verifies that the
+// workspace check resolves symlinks on the working directory as well as on
+// the candidate path. Without that, a workspace under a symlinked temp dir
+// (common on CI runners) makes every relative path look outside.
+func TestShellTool_RelativePathThroughSymlinkedWorkspace(t *testing.T) {
+	realDir := t.TempDir()
+	subDir := filepath.Join(realDir, "sub")
+	if err := os.MkdirAll(subDir, 0o755); err != nil {
+		t.Fatalf("failed to create sub dir: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(subDir, "hello.txt"), []byte("hello link\n"), 0o644); err != nil {
+		t.Fatalf("failed to create file: %v", err)
+	}
+
+	linkDir := filepath.Join(t.TempDir(), "linkws")
+	if err := os.Symlink(realDir, linkDir); err != nil {
+		t.Skipf("symlink not available: %v", err)
+	}
+
+	tool, err := NewExecTool(linkDir, true)
+	if err != nil {
+		t.Fatalf("unable to configure exec tool: %s", err)
+	}
+	result := tool.Execute(context.Background(), map[string]any{
+		"action":  "run",
+		"command": "cat sub/hello.txt",
+	})
+	if result.IsError {
+		t.Fatalf("relative path through symlinked workspace should be allowed, got: %s", result.ForLLM)
+	}
+	if !strings.Contains(result.ForLLM, "hello link") {
+		t.Fatalf("expected file output, got: %s", result.ForLLM)
+	}
+}
+
 func TestShellTool_AttachedAbsolutePathsStillBlocked(t *testing.T) {
 	skipUnlessPOSIXShell(t)
 	tmpDir := t.TempDir()
