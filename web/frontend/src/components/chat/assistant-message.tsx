@@ -96,7 +96,7 @@ export const AssistantMessage = memo(function AssistantMessage({
           {isCollapsedBlock && (
             <button
               type="button"
-              className="hover:bg-muted/50 bg-muted/20 border-border/60 flex w-fit max-w-full cursor-pointer items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs transition-colors select-none"
+              className="hover:bg-secondary bg-muted/45 border-border flex w-fit max-w-full cursor-pointer items-center gap-2 rounded-[var(--radius)] border px-3 py-1.5 text-xs transition-colors select-none"
               onClick={() => setIsExpanded(!isExpanded)}
               aria-expanded={isExpanded}
             >
@@ -123,7 +123,7 @@ export const AssistantMessage = memo(function AssistantMessage({
           )}
 
           {isCollapsedBlock && isExpanded && isToolCalls && hasToolCalls && (
-            <div className="border-border/60 bg-muted/20 mt-2.5 space-y-2.5 rounded-2xl border p-3.5">
+            <div className="border-border bg-muted/30 mt-2.5 space-y-2.5 rounded-lg border p-3.5">
               {toolCalls.map((toolCall, index) => {
                 const explanation =
                   toolCall.extraContent?.toolFeedbackExplanation?.trim() ?? ""
@@ -161,7 +161,7 @@ export const AssistantMessage = memo(function AssistantMessage({
           )}
 
           {isCollapsedBlock && isExpanded && isThought && hasText && (
-            <div className="border-border/60 bg-muted/20 text-muted-foreground mt-2.5 rounded-2xl border p-4 text-xs leading-relaxed whitespace-pre-wrap">
+            <div className="border-border bg-muted/30 text-muted-foreground mt-2.5 rounded-lg border p-4 text-xs leading-relaxed whitespace-pre-wrap">
               {visibleContent}
             </div>
           )}
@@ -182,7 +182,7 @@ export const AssistantMessage = memo(function AssistantMessage({
               href={attachment.url}
               target="_blank"
               rel="noreferrer"
-              className="border-border/60 hover:border-border relative overflow-hidden rounded-2xl border shadow-xs transition-opacity hover:opacity-95"
+              className="border-border hover:border-input relative overflow-hidden rounded-lg border"
             >
               <img
                 src={attachment.url}

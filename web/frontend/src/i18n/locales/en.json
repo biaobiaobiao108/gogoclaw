@@ -113,7 +113,13 @@
     "show_less_channels": "Less",
     "config": "Config",
     "logs": "Logs",
-    "usage": "Usage & Cost"
+    "usage": "Usage & Cost",
+    "sessions": "Sessions",
+    "runs": "Runs",
+    "settings": "Settings",
+    "general": "General",
+    "overview": "Overview",
+    "system": "System"
   },
   "usage": {
     "days_one": "{{count}} day",
@@ -427,7 +433,9 @@
     "toggleSidebar": "Toggle sidebar",
     "theme": {
       "switchToLight": "Switch to light theme",
-      "switchToDark": "Switch to dark theme"
+      "switchToDark": "Switch to dark theme",
+      "light": "Light",
+      "dark": "Dark"
     },
     "logout": {
       "tooltip": "Sign out",
@@ -449,7 +457,8 @@
         "starting": "Starting Gateway...",
         "restarting": "Restarting Gateway...",
         "stopping": "Stopping Gateway...",
-        "running": "Gateway online"
+        "running": "Gateway online",
+        "stopped": "Gateway stopped"
       },
       "restartRequired": "Configuration changes require a gateway restart to take effect.",
       "startUnavailable": "Gateway cannot start until its configuration is valid.",

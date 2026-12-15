@@ -1,30 +1,26 @@
+import { useRouterState } from "@tanstack/react-router"
 import type { ReactNode } from "react"
 import { Toaster } from "sonner"
 
-import { AppHeader } from "@/components/app-header"
-import { AppSidebar } from "@/components/app-sidebar"
+import { AppNavigation, ContextNavigation } from "@/components/app-navigation"
 import { TourGuide } from "@/components/tour/tour-guide"
-import { SidebarProvider } from "@/components/ui/sidebar"
 import { hasFirstUseState } from "@/lib/first-use"
 
 export function AppLayout({ children }: { children: ReactNode }) {
-  return (
-    <SidebarProvider
-      open={true}
-      className="flex h-dvh flex-col overflow-hidden"
-    >
-      <AppHeader />
+  const path = useRouterState({ select: (state) => state.location.pathname })
+  const isChat = path === "/chat"
 
-      <div className="flex flex-1 overflow-hidden">
-        <AppSidebar />
-        <div className="flex w-full flex-col overflow-hidden">
-          <main className="flex min-h-0 w-full max-w-full flex-1 flex-col overflow-hidden">
-            {children}
-          </main>
-        </div>
+  return (
+    <div className={isChat ? "app-shell chat-only" : "app-shell"}>
+      {!isChat && <AppNavigation />}
+      <div className="app-workspace">
+        {!isChat && <ContextNavigation />}
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          {children}
+        </main>
       </div>
       <Toaster position="bottom-center" />
       {!hasFirstUseState() && <TourGuide />}
-    </SidebarProvider>
+    </div>
   )
 }

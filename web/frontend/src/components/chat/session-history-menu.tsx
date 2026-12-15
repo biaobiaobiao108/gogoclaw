@@ -14,6 +14,7 @@ import {
   IconSettings,
   IconTrash,
 } from "@tabler/icons-react"
+import { Link } from "@tanstack/react-router"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { useAtomValue } from "jotai"
 import { selectAtom } from "jotai/utils"
@@ -84,6 +85,7 @@ interface SessionHistoryMenuProps {
   onSwitchSession: (sessionId: string, title: string) => void
   onDeletedActiveSession: () => void
   onNewChatInProject: (projectId: string) => void
+  onNewChat: () => void
 }
 
 export const SessionHistoryMenu = memo(function SessionHistoryMenu({
@@ -94,6 +96,7 @@ export const SessionHistoryMenu = memo(function SessionHistoryMenu({
   onSwitchSession,
   onDeletedActiveSession,
   onNewChatInProject,
+  onNewChat,
 }: SessionHistoryMenuProps) {
   const { t } = useTranslation()
   const pendingSessionId = useAtomValue(pendingSessionIdAtom)
@@ -267,6 +270,22 @@ export const SessionHistoryMenu = memo(function SessionHistoryMenu({
 
   const content = (
     <div className="flex h-full min-h-0 flex-col gap-3 p-3">
+      <Link
+        to="/chat"
+        className="flex h-10 items-center gap-2.5 px-2 text-[17px] font-semibold"
+      >
+        <img className="size-7" src="/public/logo.svg" alt="" />
+        <span>GoGoClaw</span>
+      </Link>
+      <Button
+        type="button"
+        variant="ghost"
+        className="h-10 justify-start rounded-lg px-3"
+        onClick={onNewChat}
+      >
+        <IconPlus className="size-4" />
+        {t("chat.newChat")}
+      </Button>
       <div className="flex items-center justify-between gap-1 px-2">
         <h2 className="text-muted-foreground text-xs font-medium">
           {t("chat.history")}
@@ -303,7 +322,7 @@ export const SessionHistoryMenu = memo(function SessionHistoryMenu({
           </Button>
         </div>
       </div>
-      <label className="bg-card border-input focus-within:ring-ring/40 flex items-center gap-2 rounded-md border px-3 py-2 focus-within:ring-2">
+      <label className="bg-muted focus-within:ring-ring/40 flex items-center gap-2 rounded-lg px-3 py-2 focus-within:ring-2">
         <IconSearch className="text-muted-foreground size-4 shrink-0" />
         <input
           className="placeholder:text-muted-foreground w-full min-w-0 bg-transparent text-sm outline-none"
@@ -655,7 +674,7 @@ export const SessionHistoryMenu = memo(function SessionHistoryMenu({
     <>
       {!isHistorySheet && (
         <aside
-          className={`bg-background border-r-border/20 hidden h-full w-60 shrink-0 border-r ${collapsed ? "" : "md:block"}`}
+          className={`bg-background hidden h-full w-[248px] shrink-0 ${collapsed ? "" : "md:block"}`}
         >
           {content}
         </aside>
@@ -664,7 +683,7 @@ export const SessionHistoryMenu = memo(function SessionHistoryMenu({
         <SheetContent
           side="left"
           aria-describedby={undefined}
-          className="bg-background gap-0 p-0 pt-4"
+          className="bg-background w-[280px] gap-0 p-0 pt-1"
         >
           <SheetTitle className="sr-only">{t("chat.history")}</SheetTitle>
           {content}

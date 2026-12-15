@@ -124,7 +124,7 @@ export function ChatComposer({
         <div
           data-chat-dropzone
           className={cn(
-            "border-border/80 focus-within:border-muted-foreground/60 relative flex w-full flex-col rounded-[24px] border bg-[var(--chat-composer)] shadow-[0_4px_20px_-4px_rgba(0,0,0,0.06)] transition-[background-color,border-color,box-shadow] duration-150 ease-out dark:shadow-[0_4px_24px_-4px_rgba(0,0,0,0.3)]",
+            "border-border focus-within:border-input relative flex w-full flex-col rounded-[var(--radius-chat-composer)] border bg-[var(--chat-composer)] transition-[background-color,border-color] duration-150 ease-out",
             isDragActive &&
               "border-accent/80 bg-accent/5 ring-accent/20 ring-2",
           )}
@@ -134,7 +134,7 @@ export function ChatComposer({
           onDrop={onDrop}
         >
           {isDragActive && (
-            <div className="border-accent/60 bg-card/95 pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-[24px] border-2 border-dashed">
+            <div className="border-ring bg-card/95 pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-[var(--radius-chat-composer)] border-2 border-dashed">
               <div className="text-foreground font-mono text-xs font-medium">
                 {t("chat.dropAttachmentsActive")}
               </div>
@@ -209,7 +209,7 @@ export function ChatComposer({
                   <button
                     type="button"
                     onClick={() => onRemoveAttachment(index)}
-                    className="bg-background/90 text-foreground hover:bg-background focus-visible:ring-ring inline-flex size-6 shrink-0 items-center justify-center rounded-full border shadow-xs focus-visible:ring-2 focus-visible:outline-none"
+                    className="bg-card text-foreground hover:bg-secondary focus-visible:ring-ring inline-flex size-6 shrink-0 items-center justify-center rounded-[var(--radius)] border focus-visible:ring-2 focus-visible:outline-none"
                     aria-label={t("chat.removeAttachment")}
                   >
                     <IconX className="size-2.5" />
@@ -247,7 +247,7 @@ export function ChatComposer({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="text-muted-foreground hover:text-foreground size-8 rounded-full transition-colors"
+                className="text-muted-foreground hover:text-foreground size-8 rounded-full"
                 onClick={onAddAttachments}
                 disabled={!canInput}
                 aria-label={t("chat.attachFile")}
@@ -304,10 +304,10 @@ export function ChatComposer({
                     type="button"
                     onClick={onStop}
                     className={cn(
-                      "flex size-8 items-center justify-center rounded-full transition-[color,background-color,transform] duration-150 ease-out active:scale-95",
+                      "flex size-8 items-center justify-center rounded-full",
                       canSend
-                        ? "bg-muted hover:bg-muted/80 text-foreground cursor-pointer shadow-xs"
-                        : "bg-foreground text-background hover:bg-foreground/90 shadow-xs",
+                        ? "bg-muted hover:bg-secondary text-foreground cursor-pointer"
+                        : "bg-primary text-primary-foreground hover:bg-primary/88",
                     )}
                     aria-label={t("chat.stopTask")}
                   >
@@ -318,7 +318,7 @@ export function ChatComposer({
                       type="button"
                       onClick={onSend}
                       aria-label={t("chat.steeringInstruction")}
-                      className="bg-foreground text-background hover:bg-foreground/90 flex size-8 cursor-pointer items-center justify-center rounded-full shadow-xs transition-[color,background-color,transform] duration-150 ease-out active:scale-95"
+                      className="bg-primary text-primary-foreground hover:bg-primary/88 flex size-8 cursor-pointer items-center justify-center rounded-full"
                     >
                       <IconArrowUp className="size-4 stroke-[2.5]" />
                     </button>
@@ -331,9 +331,9 @@ export function ChatComposer({
                   disabled={!canSend}
                   aria-label={t("chat.sendMessage")}
                   className={cn(
-                    "flex size-8 items-center justify-center rounded-full transition-[color,background-color,transform] duration-150 ease-out active:scale-95",
+                    "flex size-8 items-center justify-center rounded-full",
                     canSend
-                      ? "bg-foreground text-background hover:bg-foreground/90 cursor-pointer shadow-xs"
+                      ? "bg-primary text-primary-foreground hover:bg-primary/88 cursor-pointer"
                       : "bg-muted text-muted-foreground/35 cursor-not-allowed",
                   )}
                 >

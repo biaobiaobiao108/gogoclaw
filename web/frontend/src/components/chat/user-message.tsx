@@ -54,7 +54,7 @@ export function UserMessage({
           {imageAttachments.map((attachment, index) => (
             <div
               key={`${attachment.url}-${index}`}
-              className="border-border/60 overflow-hidden rounded-2xl border shadow-xs"
+              className="border-border overflow-hidden rounded-lg border"
             >
               <img
                 src={attachment.url}
@@ -90,8 +90,8 @@ export function UserMessage({
             className={cn(
               "px-4.5 py-3 text-base leading-relaxed break-words whitespace-pre-wrap shadow-xs",
               isCommand
-                ? "border-border/80 bg-muted/40 text-foreground rounded-2xl border font-mono text-sm"
-                : "text-foreground rounded-[24px] bg-[var(--chat-user)] font-normal",
+                ? "border-border bg-muted text-foreground rounded-lg border font-mono text-sm"
+                : "bg-signal rounded-[var(--radius-chat-bubble)] font-normal text-white",
             )}
           >
             {isCommand ? (

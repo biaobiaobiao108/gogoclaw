@@ -113,7 +113,13 @@
     "show_less_channels": "收起",
     "config": "配置",
     "logs": "日志",
-    "usage": "用量与成本"
+    "usage": "用量与成本",
+    "sessions": "会话",
+    "runs": "运行",
+    "settings": "设置",
+    "general": "通用",
+    "overview": "概览",
+    "system": "系统"
   },
   "usage": {
     "days_one": "{{count}} 天",
@@ -427,7 +433,9 @@
     "toggleSidebar": "切换侧栏",
     "theme": {
       "switchToLight": "切换到浅色主题",
-      "switchToDark": "切换到深色主题"
+      "switchToDark": "切换到深色主题",
+      "light": "浅色",
+      "dark": "深色"
     },
     "logout": {
       "tooltip": "退出登录",
@@ -449,7 +457,8 @@
         "starting": "服务启动中...",
         "restarting": "服务重启中...",
         "stopping": "服务停止中...",
-        "running": "服务在线"
+        "running": "服务在线",
+        "stopped": "服务未运行"
       },
       "restartRequired": "配置变更后需要重启服务才能生效。",
       "startUnavailable": "服务配置未就绪，暂时无法启动。",

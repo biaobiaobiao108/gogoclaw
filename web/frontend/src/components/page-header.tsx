@@ -20,13 +20,13 @@ export function PageHeader({
   return (
     <div
       className={cn(
-        "border-border/30 bg-background/50 z-30 flex h-12 shrink-0 items-center justify-between border-b px-4 backdrop-blur-xs",
+        "border-border bg-card z-30 flex min-h-16 shrink-0 items-center justify-between gap-4 border-b px-4 sm:px-6 lg:px-8",
         className,
       )}
     >
       <div className="flex min-w-0 items-center gap-3">
         {leading}
-        <h1 className="text-foreground truncate text-sm font-semibold tracking-tight whitespace-nowrap">
+        <h1 className="text-foreground truncate text-xl leading-8 font-semibold whitespace-nowrap md:text-2xl">
           {title}
         </h1>
         {titleExtra}
