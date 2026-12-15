@@ -119,8 +119,8 @@ export function ChatComposer({
   }
 
   return (
-    <div className="relative z-20 shrink-0 px-4 pb-3 md:px-8">
-      <div className="mx-auto flex w-full max-w-3xl flex-col">
+    <div className="pointer-events-none relative z-20 shrink-0 px-4 pb-3 md:px-8">
+      <div className="pointer-events-auto mx-auto flex w-full max-w-3xl flex-col">
         <div
           data-chat-dropzone
           className={cn(

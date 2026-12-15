@@ -72,6 +72,7 @@ History belongs to Chat and remains separate from primary navigation. Projects a
 - Buttons, fields, selects, tabs, menus, dialogs, skeletons, and empty states use the same control sizes and radii. Icon-only controls require an accessible name.
 - Settings use persistent labels, aligned control columns, and a maximum width of 896px. Hints appear only for limits, formats, consequences, or recovery.
 - Chat uses an open assistant canvas and compact right-aligned coral user messages. The rounded composer and reading column share an edge. Process steps stay inline with their reply. Approvals and recovery controls render next to the affected turn.
+- The composer dock overlays the conversation viewport. Scroll content reserves the measured dock height at its end, so messages remain visible behind the dock while the final reply can always scroll fully above it.
 - Upload surfaces show a labeled picker and a drop zone, with drag, pending, ready, failed, and retry states visible without hover.
 - Loading skeletons match final geometry. Errors state what failed and how to recover. Empty states start the task without marketing copy.
 

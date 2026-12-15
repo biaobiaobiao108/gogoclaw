@@ -57,7 +57,30 @@ export function ChatPage() {
   const { t } = useTranslation()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const dragDepthRef = useRef(0)
+  const chatColumnRef = useRef<HTMLDivElement>(null)
+  const chatDockRef = useRef<HTMLDivElement>(null)
   const isHistorySheet = useIsHistorySheet()
+
+  useEffect(() => {
+    const column = chatColumnRef.current
+    const dock = chatDockRef.current
+    if (!column || !dock) return
+
+    const updateDockHeight = () => {
+      column.style.setProperty(
+        "--chat-dock-height",
+        `${Math.ceil(dock.getBoundingClientRect().height)}px`,
+      )
+    }
+    const observer = new ResizeObserver(updateDockHeight)
+    observer.observe(dock)
+    updateDockHeight()
+
+    return () => {
+      observer.disconnect()
+      column.style.removeProperty("--chat-dock-height")
+    }
+  }, [])
 
   const {
     messages,
@@ -603,7 +626,10 @@ export function ChatPage() {
           onNewChatInProject={handleNewChatInProject}
           onNewChat={handleNewChat}
         />
-        <div className="relative flex min-w-0 flex-1 flex-col">
+        <div
+          ref={chatColumnRef}
+          className="relative flex min-w-0 flex-1 flex-col"
+        >
           <div className="flex h-14 shrink-0 items-center gap-2 px-3 md:px-5">
             <Button
               variant="ghost"
@@ -686,6 +712,9 @@ export function ChatPage() {
                 autoScrollEnabledRef.current = false
             }}
             className="min-h-0 flex-1 overflow-y-auto px-4 py-6 md:px-8"
+            style={{
+              paddingBottom: "calc(var(--chat-dock-height, 144px) + 12px)",
+            }}
           >
             <div
               ref={streamContentRef}
@@ -769,46 +798,53 @@ export function ChatPage() {
             onChange={handleImageSelection}
           />
 
-          <ChatTurnControls
-            plan={activeTurn?.plan}
-            approval={pendingApproval}
-            interrupted={Boolean(
-              interrupted && !activeTurn && !isTyping && canInput,
-            )}
-            historyTurn={historyTurn}
-            onContinue={() =>
-              sendMessage({ content: "", taskAction: "resume_answer" })
-            }
-            onRespond={respondToApproval}
-          />
-          <ChatComposer
-            textareaRef={composerTextareaRef}
-            input={input}
-            attachments={attachments}
-            onInputChange={setInput}
-            onAddAttachments={handleAddAttachments}
-            onPaste={handleComposerPaste}
-            onDragEnter={handleComposerDragEnter}
-            onDragLeave={handleComposerDragLeave}
-            onDragOver={handleComposerDragOver}
-            onDrop={handleComposerDrop}
-            onRemoveAttachment={handleRemoveAttachment}
-            onRetryAttachment={handleRetryAttachment}
-            onSend={handleSend}
-            onStop={() => sendMessage({ content: "", taskAction: "stop" })}
-            isRunning={Boolean(activeTurn) || isTyping}
-            onContextDetail={() => {
-              sendMessage({ content: "/context", attachments: [] })
-            }}
-            inputDisabledReason={composerDisabledReason}
-            canSend={canSubmit}
-            isDragActive={isDragActive}
-            contextUsage={contextUsage}
-            thinkingLevel={thinkingLevel}
-            onThinkingLevelChange={setThinkingLevel}
-            editing={editingMessageId !== null}
-            onCancelEdit={cancelEditingMessage}
-          />
+          <div
+            ref={chatDockRef}
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col"
+          >
+            <div className="pointer-events-auto">
+              <ChatTurnControls
+                plan={activeTurn?.plan}
+                approval={pendingApproval}
+                interrupted={Boolean(
+                  interrupted && !activeTurn && !isTyping && canInput,
+                )}
+                historyTurn={historyTurn}
+                onContinue={() =>
+                  sendMessage({ content: "", taskAction: "resume_answer" })
+                }
+                onRespond={respondToApproval}
+              />
+            </div>
+            <ChatComposer
+              textareaRef={composerTextareaRef}
+              input={input}
+              attachments={attachments}
+              onInputChange={setInput}
+              onAddAttachments={handleAddAttachments}
+              onPaste={handleComposerPaste}
+              onDragEnter={handleComposerDragEnter}
+              onDragLeave={handleComposerDragLeave}
+              onDragOver={handleComposerDragOver}
+              onDrop={handleComposerDrop}
+              onRemoveAttachment={handleRemoveAttachment}
+              onRetryAttachment={handleRetryAttachment}
+              onSend={handleSend}
+              onStop={() => sendMessage({ content: "", taskAction: "stop" })}
+              isRunning={Boolean(activeTurn) || isTyping}
+              onContextDetail={() => {
+                sendMessage({ content: "/context", attachments: [] })
+              }}
+              inputDisabledReason={composerDisabledReason}
+              canSend={canSubmit}
+              isDragActive={isDragActive}
+              contextUsage={contextUsage}
+              thinkingLevel={thinkingLevel}
+              onThinkingLevelChange={setThinkingLevel}
+              editing={editingMessageId !== null}
+              onCancelEdit={cancelEditingMessage}
+            />
+          </div>
         </div>
       </div>
     </div>

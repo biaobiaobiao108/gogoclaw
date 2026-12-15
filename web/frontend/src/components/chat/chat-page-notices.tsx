@@ -117,7 +117,7 @@ export function ChatScrollToBottom({ onClick }: { onClick: () => void }) {
   return (
     <button
       type="button"
-      className="bg-card text-foreground hover:bg-muted border-border/80 absolute right-6 bottom-36 z-30 flex size-9 cursor-pointer items-center justify-center rounded-full border shadow-xs transition-[color,background-color,border-color,box-shadow,transform] duration-[var(--motion-state)] ease-out active:scale-95 motion-reduce:transition-none"
+      className="bg-card text-foreground hover:bg-muted border-border/80 absolute right-6 bottom-[calc(var(--chat-dock-height,144px)+12px)] z-30 flex size-9 cursor-pointer items-center justify-center rounded-full border shadow-xs transition-[color,background-color,border-color,box-shadow,transform] duration-[var(--motion-state)] ease-out active:scale-95 motion-reduce:transition-none"
       aria-label={t("chat.scrollToBottom")}
       onClick={onClick}
     >
