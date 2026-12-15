@@ -161,6 +161,29 @@ func TestReloadHandler_MethodNotAllowed(t *testing.T) {
 	}
 }
 
+func TestReloadHandler_EmptyTokenFailsClosed(t *testing.T) {
+	s := &Server{
+		checks:    make(map[string]Check),
+		startTime: time.Now(),
+	}
+	called := false
+	s.SetReloadFunc(func() error {
+		called = true
+		return nil
+	})
+
+	req := httptest.NewRequest(http.MethodPost, "/reload", nil)
+	w := httptest.NewRecorder()
+	s.reloadHandler(w, req)
+
+	if w.Code != http.StatusUnauthorized {
+		t.Errorf("reload with empty token status = %d, want %d", w.Code, http.StatusUnauthorized)
+	}
+	if called {
+		t.Error("reload function must not be called without a configured token")
+	}
+}
+
 func TestReloadHandler_NoReloadFunc(t *testing.T) {
 	s := newTestServer()
 
