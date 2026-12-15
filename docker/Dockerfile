@@ -1,5 +1,5 @@
 # Production image for the GoGoClaw gateway and web console.
-FROM --platform=$BUILDPLATFORM oven/bun:1.4.4-alpine AS frontend
+FROM --platform=$BUILDPLATFORM oven/bun:1.4.4-alpine@sha256:4cf82f5686b196504fe119db3fcd9185b191f82ece82c40680e597228ec6070a AS frontend
 
 WORKDIR /src/web/frontend
 
@@ -8,7 +8,7 @@ RUN bun install --frozen-lockfile
 COPY web/frontend/ ./
 RUN bun run build:backend
 
-FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine3.24 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine3.24@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS builder
 
 ARG TARGETOS
 ARG TARGETARCH
@@ -26,9 +26,9 @@ RUN GOOS=$TARGETOS GOARCH=$TARGETARCH GO_BUILD_TAGS=goolm,stdjson make build && 
       -ldflags "-s -w" \
       -o build/gogoclaw-launcher ./web/backend/
 
-FROM oven/bun:1.4.4-alpine AS bun
+FROM oven/bun:1.4.4-alpine@sha256:4cf82f5686b196504fe119db3fcd9185b191f82ece82c40680e597228ec6070a AS bun
 
-FROM alpine:3.24.4
+FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 
 RUN apk add --no-cache \
       bash \
@@ -49,7 +49,7 @@ RUN apk add --no-cache \
 COPY --from=builder /src/build/gogoclaw /usr/local/bin/gogoclaw
 COPY --from=builder /src/build/gogoclaw-launcher /usr/local/bin/gogoclaw-launcher
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
-COPY --from=ghcr.io/astral-sh/uv:0.13.7 /uv /uvx /usr/local/bin/
+COPY --from=ghcr.io/astral-sh/uv:0.13.7@sha256:96f40d3904aad8d0bd010539001d36c8e2188b981e1334471a90c4a1d93bb490 /uv /uvx /usr/local/bin/
 COPY docker/entrypoint.sh /usr/local/bin/gogoclaw-entrypoint
 RUN ln -s /usr/local/bin/bun /usr/local/bin/bunx && \
     chmod 0755 /usr/local/bin/gogoclaw /usr/local/bin/gogoclaw-launcher /usr/local/bin/gogoclaw-entrypoint

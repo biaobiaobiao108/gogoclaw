@@ -17,6 +17,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/biaobiaobiao108/gogoclaw/pkg/config"
+	"github.com/biaobiaobiao108/gogoclaw/pkg/credential"
 	runtimeevents "github.com/biaobiaobiao108/gogoclaw/pkg/events"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/logger"
 )
@@ -454,6 +455,7 @@ func connectServer(
 		for k, v := range cfg.Env {
 			envMap[k] = v
 		}
+		delete(envMap, credential.PassphraseEnvVar)
 
 		// Convert map to slice
 		env := make([]string, 0, len(envMap))

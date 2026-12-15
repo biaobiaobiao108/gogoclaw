@@ -21,6 +21,7 @@ import (
 
 	"github.com/biaobiaobiao108/gogoclaw/pkg/config"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/constants"
+	"github.com/biaobiaobiao108/gogoclaw/pkg/credential"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/isolation"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/logger"
 )
@@ -388,6 +389,7 @@ func (t *ExecTool) runSync(ctx context.Context, command, cwd string, timeout tim
 	} else {
 		cmd = exec.CommandContext(cmdCtx, "sh", "-c", command)
 	}
+	cmd.Env = credential.FilterChildEnv(os.Environ())
 	if cwd != "" {
 		cmd.Dir = cwd
 	}
@@ -542,6 +544,7 @@ func (t *ExecTool) runBackground(
 	} else {
 		cmd = exec.Command("sh", "-c", command)
 	}
+	cmd.Env = credential.FilterChildEnv(os.Environ())
 	if cwd != "" {
 		cmd.Dir = cwd
 	}

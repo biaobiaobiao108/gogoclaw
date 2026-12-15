@@ -10,7 +10,7 @@ import (
 	runtimeevents "github.com/biaobiaobiao108/gogoclaw/pkg/events"
 )
 
-func TestSubscribeEventsFiltersRuntimeBusToLegacyAgentEvents(t *testing.T) {
+func TestAgentEventsSubscriptionFiltersByKind(t *testing.T) {
 	cfg := &config.Config{
 		Agents: config.AgentsConfig{
 			Defaults: config.AgentDefaults{
@@ -24,16 +24,16 @@ func TestSubscribeEventsFiltersRuntimeBusToLegacyAgentEvents(t *testing.T) {
 	al := NewAgentLoop(cfg, bus.NewMessageBus(), &simpleMockProvider{response: "ok"})
 	defer al.Close()
 
-	sub := al.SubscribeEvents(4)
-	defer al.UnsubscribeEvents(sub.ID)
+	eventsCh, cleanupSub := subscribeAgentEvents(t, al, runtimeevents.KindAgentTurnStart)
+	defer cleanupSub()
 
 	al.RuntimeEventBus().Publish(context.Background(), runtimeevents.Event{
 		Kind:   runtimeevents.KindGatewayReady,
 		Source: runtimeevents.Source{Component: "gateway"},
 	})
 	select {
-	case evt := <-sub.C:
-		t.Fatalf("legacy subscriber received non-agent runtime event: %s", evt.Kind)
+	case evt := <-eventsCh:
+		t.Fatalf("subscriber received filtered-out event: %s", evt.Kind)
 	case <-time.After(50 * time.Millisecond):
 	}
 
@@ -57,20 +57,11 @@ func TestSubscribeEventsFiltersRuntimeBusToLegacyAgentEvents(t *testing.T) {
 		Payload: TurnStartPayload{UserMessage: "hello"},
 	})
 
-	evt := waitForEvent(t, sub.C, 2*time.Second, nil)
-	if evt.Kind != EventKindTurnStart {
-		t.Fatalf("event kind = %q, want %q", evt.Kind, EventKindTurnStart)
+	evt := waitForEvent(t, eventsCh, 2*time.Second, nil)
+	if evt.Kind != runtimeevents.KindAgentTurnStart {
+		t.Fatalf("event kind = %q, want %q", evt.Kind, runtimeevents.KindAgentTurnStart)
 	}
-	if evt.Context == nil || evt.Context.Inbound == nil {
-		t.Fatalf("expected legacy event inbound context, got %#v", evt.Context)
-	}
-	if got := evt.Context.Inbound.Channel; got != "telegram" {
-		t.Fatalf("inbound channel = %q, want telegram", got)
-	}
-	if got := evt.Context.Inbound.ChatID; got != "chat-1" {
-		t.Fatalf("inbound chat_id = %q, want chat-1", got)
-	}
-	if got := evt.Context.Inbound.MessageID; got != "message-1" {
-		t.Fatalf("inbound message_id = %q, want message-1", got)
+	if evt.Scope.Channel != "telegram" || evt.Scope.ChatID != "chat-1" || evt.Scope.MessageID != "message-1" {
+		t.Fatalf("unexpected scope: %+v", evt.Scope)
 	}
 }

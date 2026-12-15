@@ -96,6 +96,22 @@ func NewClawHubRegistry(cfg ClawHubConfig) *ClawHubRegistry {
 		maxResp = cfg.MaxResponseSize
 	}
 
+	// The client is built with the same SSRF guard as the GitHub installer.
+	// newSafeRegistryClient cannot fail for an empty proxy, but keep the
+	// previous plain client as a defensive fallback.
+	client, err := newSafeRegistryClient("", timeout, baseURL)
+	if err != nil {
+		slog.Warn("failed to create clawhub safe client; falling back to plain client", "error", err)
+		client = &http.Client{
+			Timeout: timeout,
+			Transport: &http.Transport{
+				MaxIdleConns:        5,
+				IdleConnTimeout:     30 * time.Second,
+				TLSHandshakeTimeout: 10 * time.Second,
+			},
+		}
+	}
+
 	return &ClawHubRegistry{
 		baseURL:         baseURL,
 		authToken:       cfg.AuthToken,
@@ -104,14 +120,7 @@ func NewClawHubRegistry(cfg ClawHubConfig) *ClawHubRegistry {
 		downloadPath:    downloadPath,
 		maxZipSize:      maxZip,
 		maxResponseSize: maxResp,
-		client: &http.Client{
-			Timeout: timeout,
-			Transport: &http.Transport{
-				MaxIdleConns:        5,
-				IdleConnTimeout:     30 * time.Second,
-				TLSHandshakeTimeout: 10 * time.Second,
-			},
-		},
+		client:          client,
 	}
 }
 
@@ -362,6 +371,7 @@ func (c *ClawHubRegistry) newGetRequest(ctx context.Context, urlStr, accept stri
 	if c.authToken != "" {
 		req.Header.Set("Authorization", "Bearer "+c.authToken)
 	}
+	utils.AllowConfiguredProxyFirstHop(req, c.client.Transport)
 	return req, nil
 }
 

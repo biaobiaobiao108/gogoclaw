@@ -14,6 +14,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/biaobiaobiao108/gogoclaw/pkg/providers/common"
 )
 
 func TestChatStreamSendsImageContent(t *testing.T) {
@@ -231,7 +233,7 @@ func TestParseStreamResponse_ReturnsStreamErrors(t *testing.T) {
 
 func TestStreamingReadIdleTimeout_PropagatesRead(t *testing.T) {
 	body := io.NopCloser(strings.NewReader("data: test\n\n"))
-	wrapped := withStreamingReadIdleTimeout(body, 0)
+	wrapped := common.WithStreamingReadIdleTimeout(body, 0)
 	if wrapped != body {
 		t.Fatal("zero timeout should return the original body")
 	}

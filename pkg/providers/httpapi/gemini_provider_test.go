@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/biaobiaobiao108/gogoclaw/pkg/providers/common"
 )
 
 func TestNormalizeGeminiFinishReason(t *testing.T) {
@@ -326,14 +328,14 @@ func (r *geminiBlockingReadCloser) Close() error {
 
 func TestGeminiStreamingReadIdleTimeoutClosesStalledBody(t *testing.T) {
 	body := newGeminiBlockingReadCloser()
-	wrapped := withGeminiStreamingReadIdleTimeout(body, 10*time.Millisecond)
+	wrapped := common.WithStreamingReadIdleTimeout(body, 10*time.Millisecond)
 
 	_, err := wrapped.Read(make([]byte, 1))
 	if err == nil {
 		t.Fatal("expected stalled stream read to return an error")
 	}
-	if !strings.Contains(err.Error(), "gemini stream idle timeout") {
-		t.Fatalf("error = %v, want gemini stream idle timeout", err)
+	if !strings.Contains(err.Error(), "stream idle timeout") {
+		t.Fatalf("error = %v, want stream idle timeout", err)
 	}
 }
 

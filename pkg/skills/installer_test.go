@@ -553,7 +553,7 @@ func TestSkillInstaller_DownloadFile(t *testing.T) {
 	defer server.Close()
 
 	tmpDir := t.TempDir()
-	installer, err := NewSkillInstaller(tmpDir, "", "")
+	installer, err := NewSkillInstallerWithBaseURL(tmpDir, server.URL, "", "")
 	if err != nil {
 		t.Fatalf("NewSkillInstaller() error = %v", err)
 	}
@@ -613,7 +613,7 @@ func TestSkillInstaller_DownloadRaw(t *testing.T) {
 	defer server.Close()
 
 	tmpDir := t.TempDir()
-	installer, err := NewSkillInstaller(tmpDir, "", "")
+	installer, err := NewSkillInstallerWithBaseURL(tmpDir, server.URL, "", "")
 	if err != nil {
 		t.Fatalf("NewSkillInstaller() error = %v", err)
 	}
@@ -787,10 +787,6 @@ func TestGitHubContent_Struct(t *testing.T) {
 
 func TestSkillInstaller_GetGithubDirAllFiles(t *testing.T) {
 	tmpDir := t.TempDir()
-	installer, err := NewSkillInstaller(tmpDir, "", "")
-	if err != nil {
-		t.Fatalf("NewSkillInstaller() error = %v", err)
-	}
 
 	// Create a test server that mimics GitHub API
 	fileContent := "skill file content"
@@ -847,6 +843,11 @@ func TestSkillInstaller_GetGithubDirAllFiles(t *testing.T) {
 	}))
 	serverURL = server.URL
 	defer server.Close()
+
+	installer, err := NewSkillInstallerWithBaseURL(tmpDir, server.URL, "", "")
+	if err != nil {
+		t.Fatalf("NewSkillInstallerWithBaseURL() error = %v", err)
+	}
 
 	localDir := filepath.Join(tmpDir, "test-skill")
 

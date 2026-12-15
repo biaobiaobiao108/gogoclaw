@@ -40,7 +40,6 @@ const (
 	defaultAPIVersion     = "2023-06-01"
 	defaultBaseURL        = "https://api.anthropic.com/v1"
 	defaultRequestTimeout = 120 * time.Second
-	streamIdleTimeout     = 5 * time.Minute
 )
 
 // Provider implements Anthropic Messages API via HTTP (without SDK).
@@ -227,37 +226,7 @@ func (p *Provider) ChatStreamEvents(
 		return nil, common.HandleErrorResponse(resp, p.apiBase)
 	}
 
-	return parseStreamResponse(ctx, withStreamingReadIdleTimeout(resp.Body, streamIdleTimeout), onChunk)
-}
-
-func withStreamingReadIdleTimeout(body io.ReadCloser, timeout time.Duration) io.ReadCloser {
-	if body == nil || timeout <= 0 {
-		return body
-	}
-	return &streamingReadIdleTimeoutBody{body: body, timeout: timeout}
-}
-
-type streamingReadIdleTimeoutBody struct {
-	body    io.ReadCloser
-	timeout time.Duration
-}
-
-func (b *streamingReadIdleTimeoutBody) Read(p []byte) (int, error) {
-	timedOut := make(chan struct{})
-	timer := time.AfterFunc(b.timeout, func() {
-		close(timedOut)
-		_ = b.body.Close()
-	})
-	n, err := b.body.Read(p)
-	if !timer.Stop() {
-		<-timedOut
-		return n, fmt.Errorf("stream idle timeout after %s", b.timeout)
-	}
-	return n, err
-}
-
-func (b *streamingReadIdleTimeoutBody) Close() error {
-	return b.body.Close()
+	return parseStreamResponse(ctx, common.WithStreamingReadIdleTimeout(resp.Body, common.DefaultStreamIdleTimeout), onChunk)
 }
 
 // GetDefaultModel returns the default model for this provider.

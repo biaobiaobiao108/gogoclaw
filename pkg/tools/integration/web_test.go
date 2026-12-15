@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/biaobiaobiao108/gogoclaw/pkg/logger"
+	"github.com/biaobiaobiao108/gogoclaw/pkg/utils"
 )
 
 const (
@@ -22,7 +23,6 @@ const (
 
 // TestWebTool_WebFetch_Success verifies successful URL fetching
 func TestWebTool_WebFetch_Success(t *testing.T) {
-	withPrivateWebFetchHostsAllowed(t)
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
@@ -32,6 +32,7 @@ func TestWebTool_WebFetch_Success(t *testing.T) {
 	defer server.Close()
 
 	tool, err := NewWebFetchTool(50000, format, testFetchLimit)
+	tool.allowPrivateHosts = true
 	if err != nil {
 		t.Fatalf("Failed to create web fetch tool: %v", err)
 	}
@@ -61,7 +62,6 @@ func TestWebTool_WebFetch_Success(t *testing.T) {
 
 // TestWebTool_WebFetch_JSON verifies JSON content handling
 func TestWebTool_WebFetch_JSON(t *testing.T) {
-	withPrivateWebFetchHostsAllowed(t)
 
 	testData := map[string]string{"key": "value", "number": "123"}
 	expectedJSON, _ := json.MarshalIndent(testData, "", "  ")
@@ -74,6 +74,7 @@ func TestWebTool_WebFetch_JSON(t *testing.T) {
 	defer server.Close()
 
 	tool, err := NewWebFetchTool(50000, format, testFetchLimit)
+	tool.allowPrivateHosts = true
 	if err != nil {
 		logger.ErrorCF("agent", "Failed to create web fetch tool", map[string]any{"error": err.Error()})
 	}
@@ -171,7 +172,6 @@ func TestWebTool_WebFetch_MissingURL(t *testing.T) {
 
 // TestWebTool_WebFetch_Truncation verifies content truncation
 func TestWebTool_WebFetch_Truncation(t *testing.T) {
-	withPrivateWebFetchHostsAllowed(t)
 
 	longContent := strings.Repeat("x", 20000)
 
@@ -183,6 +183,7 @@ func TestWebTool_WebFetch_Truncation(t *testing.T) {
 	defer server.Close()
 
 	tool, err := NewWebFetchTool(1000, format, testFetchLimit) // Limit to 1000 chars
+	tool.allowPrivateHosts = true
 	if err != nil {
 		logger.ErrorCF("agent", "Failed to create web fetch tool", map[string]any{"error": err.Error()})
 	}
@@ -224,7 +225,6 @@ func TestWebTool_WebFetch_Truncation(t *testing.T) {
 // TestWebTool_WebFetch_TruncationNotice verifies the truncation notice is appended
 // for all content formats (text/plain, text/html, markdown, application/json).
 func TestWebTool_WebFetch_TruncationNotice(t *testing.T) {
-	withPrivateWebFetchHostsAllowed(t)
 
 	const truncationNotice = "[Content truncated due to size limit]"
 	const maxChars = 100
@@ -271,6 +271,7 @@ func TestWebTool_WebFetch_TruncationNotice(t *testing.T) {
 			defer server.Close()
 
 			tool, err := NewWebFetchTool(maxChars, tt.format, testFetchLimit)
+			tool.allowPrivateHosts = true
 			if err != nil {
 				t.Fatalf("NewWebFetchTool() error: %v", err)
 			}
@@ -304,7 +305,6 @@ func TestWebTool_WebFetch_TruncationNotice(t *testing.T) {
 // TestWebTool_WebFetch_NoTruncationNoticeWhenFitsInLimit verifies that the notice
 // is NOT appended when the content fits within the limit.
 func TestWebTool_WebFetch_NoTruncationNoticeWhenFitsInLimit(t *testing.T) {
-	withPrivateWebFetchHostsAllowed(t)
 
 	const truncationNotice = "[Content truncated due to size limit]"
 
@@ -316,6 +316,7 @@ func TestWebTool_WebFetch_NoTruncationNoticeWhenFitsInLimit(t *testing.T) {
 	defer server.Close()
 
 	tool, err := NewWebFetchTool(50000, format, testFetchLimit)
+	tool.allowPrivateHosts = true
 	if err != nil {
 		t.Fatalf("NewWebFetchTool() error: %v", err)
 	}
@@ -341,7 +342,6 @@ func TestWebTool_WebFetch_NoTruncationNoticeWhenFitsInLimit(t *testing.T) {
 }
 
 func TestWebFetchTool_PayloadTooLarge(t *testing.T) {
-	withPrivateWebFetchHostsAllowed(t)
 
 	// Create a mock HTTP server
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -358,6 +358,7 @@ func TestWebFetchTool_PayloadTooLarge(t *testing.T) {
 	defer ts.Close()
 
 	tool, err := NewWebFetchTool(50000, format, testFetchLimit)
+	tool.allowPrivateHosts = true
 	if err != nil {
 		logger.ErrorCF("agent", "Failed to create web fetch tool", map[string]any{"error": err.Error()})
 	}
@@ -516,7 +517,6 @@ func TestWebTool_WebSearch_InvalidRange(t *testing.T) {
 
 // TestWebTool_WebFetch_HTMLExtraction verifies HTML text extraction
 func TestWebTool_WebFetch_HTMLExtraction(t *testing.T) {
-	withPrivateWebFetchHostsAllowed(t)
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
@@ -530,6 +530,7 @@ func TestWebTool_WebFetch_HTMLExtraction(t *testing.T) {
 	defer server.Close()
 
 	tool, err := NewWebFetchTool(50000, format, testFetchLimit)
+	tool.allowPrivateHosts = true
 	if err != nil {
 		logger.ErrorCF("agent", "Failed to create web fetch tool", map[string]any{"error": err.Error()})
 	}
@@ -632,15 +633,6 @@ func TestWebFetchTool_extractText(t *testing.T) {
 	}
 }
 
-func withPrivateWebFetchHostsAllowed(t *testing.T) {
-	t.Helper()
-	previous := allowPrivateWebFetchHosts.Load()
-	allowPrivateWebFetchHosts.Store(true)
-	t.Cleanup(func() {
-		allowPrivateWebFetchHosts.Store(previous)
-	})
-}
-
 func serverHostAndPort(t *testing.T, rawURL string) (string, string) {
 	t.Helper()
 	hostPort := strings.TrimPrefix(rawURL, "http://")
@@ -733,7 +725,6 @@ func TestWebTool_WebFetch_PrivateHostAllowedByCIDRWhitelist(t *testing.T) {
 }
 
 func TestWebTool_WebFetch_PrivateHostAllowedForTests(t *testing.T) {
-	withPrivateWebFetchHostsAllowed(t)
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain")
@@ -743,6 +734,7 @@ func TestWebTool_WebFetch_PrivateHostAllowedForTests(t *testing.T) {
 	defer server.Close()
 
 	tool, err := NewWebFetchTool(50000, format, testFetchLimit)
+	tool.allowPrivateHosts = true
 	if err != nil {
 		t.Fatalf("Failed to create web fetch tool: %v", err)
 	}
@@ -885,19 +877,16 @@ func TestWebFetch_Allows6to4WithPublicEmbed(t *testing.T) {
 
 // TestWebFetch_RedirectToPrivateBlocked verifies redirects to private IPs are blocked
 func TestWebFetch_RedirectToPrivateBlocked(t *testing.T) {
-	withPrivateWebFetchHostsAllowed(t)
-
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Redirect to a private IP
 		http.Redirect(w, r, "http://10.0.0.1/secret", http.StatusFound)
 	}))
 	defer server.Close()
 
-	// Temporarily disable private host allowance for the redirect check
-	allowPrivateWebFetchHosts.Store(false)
-	defer allowPrivateWebFetchHosts.Store(true)
-
-	tool, err := NewWebFetchTool(50000, format, testFetchLimit)
+	// Whitelist only the loopback test server so the first hop succeeds and
+	// the redirect target is what gets blocked.
+	host, _ := serverHostAndPort(t, server.URL)
+	tool, err := NewWebFetchToolWithConfig(50000, "", format, testFetchLimit, []string{host})
 	if err != nil {
 		t.Fatalf("Failed to create web fetch tool: %v", err)
 	}
@@ -922,7 +911,7 @@ func TestNewSafeDialContext_BlocksPrivateDNSResolutionWithoutWhitelist(t *testin
 		t.Fatalf("failed to split listener address: %v", err)
 	}
 
-	dialContext := newSafeDialContext(&net.Dialer{Timeout: time.Second}, nil)
+	dialContext := utils.NewSafeDialContext(&net.Dialer{Timeout: time.Second}, nil, func() bool { return false })
 	_, err = dialContext(context.Background(), "tcp", net.JoinHostPort("localhost", port))
 	if err == nil {
 		t.Fatal("expected localhost DNS resolution to be blocked without whitelist")
@@ -954,12 +943,12 @@ func TestNewSafeDialContext_AllowsWhitelistedPrivateDNSResolution(t *testing.T) 
 		t.Fatalf("failed to split listener address: %v", err)
 	}
 
-	whitelist, err := newPrivateHostWhitelist([]string{"127.0.0.0/8"})
+	whitelist, err := utils.NewPrivateHostWhitelist([]string{"127.0.0.0/8"})
 	if err != nil {
 		t.Fatalf("failed to parse whitelist: %v", err)
 	}
 
-	dialContext := newSafeDialContext(&net.Dialer{Timeout: time.Second}, whitelist)
+	dialContext := utils.NewSafeDialContext(&net.Dialer{Timeout: time.Second}, whitelist, func() bool { return false })
 	conn, err := dialContext(context.Background(), "tcp", net.JoinHostPort("localhost", port))
 	if err != nil {
 		t.Fatalf("expected localhost DNS resolution to succeed with whitelist, got %v", err)
@@ -1018,7 +1007,7 @@ func TestIsPrivateOrRestrictedIP_Table(t *testing.T) {
 			if ip == nil {
 				t.Fatalf("failed to parse IP: %s", tt.ip)
 			}
-			got := isPrivateOrRestrictedIP(ip)
+			got := utils.IsPrivateOrRestrictedIP(ip)
 			if got != tt.blocked {
 				t.Errorf("isPrivateOrRestrictedIP(%s) = %v, want %v", tt.ip, got, tt.blocked)
 			}
@@ -1498,7 +1487,6 @@ func TestWebTool_KagiSearch_SkipsUnsupportedAndMalformedResults(t *testing.T) {
 // with cf-mitigated: challenge triggers a retry using the honest gogoclaw User-Agent,
 // and that the retry response is returned when it succeeds.
 func TestWebFetchTool_CloudflareChallenge_RetryWithHonestUA(t *testing.T) {
-	withPrivateWebFetchHostsAllowed(t)
 
 	requestCount := 0
 	var receivedUAs []string
@@ -1522,6 +1510,7 @@ func TestWebFetchTool_CloudflareChallenge_RetryWithHonestUA(t *testing.T) {
 	defer server.Close()
 
 	tool, err := NewWebFetchTool(50000, format, testFetchLimit)
+	tool.allowPrivateHosts = true
 	if err != nil {
 		t.Fatalf("NewWebFetchTool() error: %v", err)
 	}
@@ -1551,7 +1540,6 @@ func TestWebFetchTool_CloudflareChallenge_RetryWithHonestUA(t *testing.T) {
 // TestWebFetchTool_CloudflareChallenge_NoRetryOnOtherErrors verifies that a plain 403
 // (without cf-mitigated: challenge) does NOT trigger a retry.
 func TestWebFetchTool_CloudflareChallenge_NoRetryOnOtherErrors(t *testing.T) {
-	withPrivateWebFetchHostsAllowed(t)
 
 	requestCount := 0
 
@@ -1564,6 +1552,7 @@ func TestWebFetchTool_CloudflareChallenge_NoRetryOnOtherErrors(t *testing.T) {
 	defer server.Close()
 
 	tool, err := NewWebFetchTool(50000, format, testFetchLimit)
+	tool.allowPrivateHosts = true
 	if err != nil {
 		t.Fatalf("NewWebFetchTool() error: %v", err)
 	}
@@ -1578,7 +1567,6 @@ func TestWebFetchTool_CloudflareChallenge_NoRetryOnOtherErrors(t *testing.T) {
 // TestWebFetchTool_CloudflareChallenge_RetryFailsToo verifies that if the honest-UA
 // retry also fails (e.g. still blocked), the error from the retry is returned.
 func TestWebFetchTool_CloudflareChallenge_RetryFailsToo(t *testing.T) {
-	withPrivateWebFetchHostsAllowed(t)
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Always return CF challenge regardless of UA
@@ -1590,6 +1578,7 @@ func TestWebFetchTool_CloudflareChallenge_RetryFailsToo(t *testing.T) {
 	defer server.Close()
 
 	tool, err := NewWebFetchTool(50000, format, testFetchLimit)
+	tool.allowPrivateHosts = true
 	if err != nil {
 		t.Fatalf("NewWebFetchTool() error: %v", err)
 	}

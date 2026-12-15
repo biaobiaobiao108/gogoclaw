@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/biaobiaobiao108/gogoclaw/pkg/config"
+	"github.com/biaobiaobiao108/gogoclaw/pkg/utils"
 )
 
 func init() {
@@ -151,6 +152,7 @@ func (r *GitHubRegistry) Search(ctx context.Context, query string, limit int) ([
 	if r.installer.githubToken != "" {
 		req.Header.Set("Authorization", "Bearer "+r.installer.githubToken)
 	}
+	utils.AllowConfiguredProxyFirstHop(req, r.installer.client.Transport)
 
 	resp, err := r.installer.client.Do(req)
 	if err != nil {

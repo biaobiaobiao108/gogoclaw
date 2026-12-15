@@ -249,7 +249,7 @@ func TestIsPrivateOrRestrictedIP_Table(t *testing.T) {
 	}
 }
 
-func TestDownloadFile_DefaultAllowsLoopbackURL(t *testing.T) {
+func TestDownloadFile_DefaultBlocksLoopbackURL(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("local download"))
@@ -260,13 +260,30 @@ func TestDownloadFile_DefaultAllowsLoopbackURL(t *testing.T) {
 		LoggerPrefix: "test",
 		Timeout:      5 * time.Second,
 	})
+	if path != "" {
+		t.Fatalf("expected default DownloadFile to block loopback URL, got %q", path)
+	}
+}
+
+func TestDownloadFile_AllowPrivateTargetsAllowsLoopbackURL(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("local download"))
+	}))
+	defer server.Close()
+
+	path := DownloadFile(server.URL, "file.txt", DownloadOptions{
+		LoggerPrefix:        "test",
+		Timeout:             5 * time.Second,
+		AllowPrivateTargets: true,
+	})
 	if path == "" {
-		t.Fatal("expected default DownloadFile to allow loopback URL")
+		t.Fatal("expected AllowPrivateTargets DownloadFile to allow loopback URL")
 	}
 	defer os.Remove(path)
 }
 
-func TestDownloadFile_BlockPrivateTargetsBlocksRedirectToLoopback(t *testing.T) {
+func TestDownloadFile_BlocksRedirectToLoopback(t *testing.T) {
 	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("secret"))
@@ -279,10 +296,9 @@ func TestDownloadFile_BlockPrivateTargetsBlocksRedirectToLoopback(t *testing.T) 
 	defer proxy.Close()
 
 	path := DownloadFile("http://example.com/file.txt", "file.txt", DownloadOptions{
-		LoggerPrefix:        "test",
-		Timeout:             5 * time.Second,
-		ProxyURL:            proxy.URL,
-		BlockPrivateTargets: true,
+		LoggerPrefix: "test",
+		Timeout:      5 * time.Second,
+		ProxyURL:     proxy.URL,
 	})
 	if path != "" {
 		t.Fatalf("expected safe DownloadFile to block redirect to loopback, got %q", path)

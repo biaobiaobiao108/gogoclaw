@@ -128,7 +128,7 @@ func TestEvolutionBridge_TurnEndBypassesHookObserverBackpressure(t *testing.T) {
 		})
 	}
 
-	al.emitEvent(runtimeevents.KindAgentTurnEnd, EventMeta{
+	al.emitEvent(runtimeevents.KindAgentTurnEnd, HookMeta{
 		AgentID:    "main",
 		TurnID:     "turn-backpressure",
 		SessionKey: "session-backpressure",
@@ -271,7 +271,7 @@ func TestEvolutionBridge_DirectDeliveryFailureFallsBackToCurrentRuntimeBridge(t 
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		al.emitEvent(runtimeevents.KindAgentTurnEnd, EventMeta{
+		al.emitEvent(runtimeevents.KindAgentTurnEnd, HookMeta{
 			AgentID:    "main",
 			TurnID:     "turn-direct-fallback",
 			SessionKey: "session-direct-fallback",
@@ -313,7 +313,7 @@ func TestEvolutionBridge_CloseCancelsPendingTurnEndRecord(t *testing.T) {
 		Mode:    "observe",
 	}, &simpleMockProvider{response: "ok"})
 
-	al.emitEvent(runtimeevents.KindAgentTurnEnd, EventMeta{
+	al.emitEvent(runtimeevents.KindAgentTurnEnd, HookMeta{
 		AgentID:    "main",
 		TurnID:     "turn-close-flush",
 		SessionKey: "session-close-flush",
@@ -363,8 +363,8 @@ func TestEvolutionBridge_ObserveTurnEndPayloadIncludesResolvedAttemptTrail(t *te
 	}
 	defaultAgent.SkillsFilter = []string{"missing-skill", "observe-skill", "observe-skill"}
 
-	sub := al.SubscribeEvents(16)
-	defer al.UnsubscribeEvents(sub.ID)
+	eventsCh, cleanupSub := subscribeAgentEvents(t, al, runtimeevents.KindAgentTurnEnd)
+	defer cleanupSub()
 
 	resp, err := al.ProcessDirectWithChannel(
 		context.Background(),
@@ -380,8 +380,8 @@ func TestEvolutionBridge_ObserveTurnEndPayloadIncludesResolvedAttemptTrail(t *te
 		t.Fatalf("response = %q, want %q", resp, "ok")
 	}
 
-	turnEndEvt := waitForEvent(t, sub.C, 2*time.Second, func(evt Event) bool {
-		return evt.Kind == EventKindTurnEnd
+	turnEndEvt := waitForEvent(t, eventsCh, 2*time.Second, func(evt runtimeevents.Event) bool {
+		return evt.Kind == runtimeevents.KindAgentTurnEnd
 	})
 	turnEndPayload, ok := turnEndEvt.Payload.(TurnEndPayload)
 	if !ok {
@@ -426,8 +426,8 @@ func TestEvolutionBridge_ObserveTurnEndUsesLatestSkillSnapshotAfterRetry(t *test
 	}
 	defaultAgent.SkillsFilter = []string{"base-skill", "late-skill"}
 
-	sub := al.SubscribeEvents(16)
-	defer al.UnsubscribeEvents(sub.ID)
+	eventsCh, cleanupSub := subscribeAgentEvents(t, al, runtimeevents.KindAgentTurnEnd)
+	defer cleanupSub()
 
 	resp, err := al.ProcessDirectWithChannel(
 		context.Background(),
@@ -443,8 +443,8 @@ func TestEvolutionBridge_ObserveTurnEndUsesLatestSkillSnapshotAfterRetry(t *test
 		t.Fatalf("response = %q, want %q", resp, "Recovered after retry")
 	}
 
-	turnEndEvt := waitForEvent(t, sub.C, 2*time.Second, func(evt Event) bool {
-		return evt.Kind == EventKindTurnEnd
+	turnEndEvt := waitForEvent(t, eventsCh, 2*time.Second, func(evt runtimeevents.Event) bool {
+		return evt.Kind == runtimeevents.KindAgentTurnEnd
 	})
 	turnEndPayload, ok := turnEndEvt.Payload.(TurnEndPayload)
 	if !ok {
@@ -841,9 +841,9 @@ func TestEvolutionBridge_TurnEndUsesPayloadWorkspace(t *testing.T) {
 	}
 	defer bridge.Close()
 
-	err = bridge.OnEvent(context.Background(), Event{
-		Kind: EventKindTurnEnd,
-		Meta: EventMeta{
+	err = bridge.OnRuntimeEvent(context.Background(), runtimeevents.Event{
+		Kind: runtimeevents.KindAgentTurnEnd,
+		Scope: runtimeevents.Scope{
 			AgentID:    "main",
 			TurnID:     "turn-1",
 			SessionKey: "session-1",
@@ -856,7 +856,7 @@ func TestEvolutionBridge_TurnEndUsesPayloadWorkspace(t *testing.T) {
 		},
 	})
 	if err != nil {
-		t.Fatalf("OnEvent: %v", err)
+		t.Fatalf("OnRuntimeEvent: %v", err)
 	}
 
 	record := waitForEvolutionRecord(t, filepath.Join(workspace, "state", "evolution", "task-records.jsonl"))
@@ -880,9 +880,9 @@ func TestEvolutionBridge_TurnEndUsesExplicitAttemptTrail(t *testing.T) {
 	}
 	defer bridge.Close()
 
-	err = bridge.OnEvent(context.Background(), Event{
-		Kind: EventKindTurnEnd,
-		Meta: EventMeta{
+	err = bridge.OnRuntimeEvent(context.Background(), runtimeevents.Event{
+		Kind: runtimeevents.KindAgentTurnEnd,
+		Scope: runtimeevents.Scope{
 			AgentID:    "main",
 			TurnID:     "turn-1",
 			SessionKey: "session-1",
@@ -905,7 +905,7 @@ func TestEvolutionBridge_TurnEndUsesExplicitAttemptTrail(t *testing.T) {
 		},
 	})
 	if err != nil {
-		t.Fatalf("OnEvent: %v", err)
+		t.Fatalf("OnRuntimeEvent: %v", err)
 	}
 
 	record := waitForEvolutionRecord(t, filepath.Join(workspace, "state", "evolution", "task-records.jsonl"))
@@ -965,9 +965,9 @@ func TestEvolutionBridge_CloseRejectsLateTurnEndEvents(t *testing.T) {
 		t.Fatalf("Close() error = %v", closeErr)
 	}
 
-	err = bridge.OnEvent(context.Background(), Event{
-		Kind: EventKindTurnEnd,
-		Meta: EventMeta{
+	err = bridge.OnRuntimeEvent(context.Background(), runtimeevents.Event{
+		Kind: runtimeevents.KindAgentTurnEnd,
+		Scope: runtimeevents.Scope{
 			TurnID:     "turn-after-close",
 			SessionKey: "session-after-close",
 			AgentID:    "agent-after-close",
@@ -978,7 +978,7 @@ func TestEvolutionBridge_CloseRejectsLateTurnEndEvents(t *testing.T) {
 		},
 	})
 	if err != nil {
-		t.Fatalf("OnEvent() error = %v", err)
+		t.Fatalf("OnRuntimeEvent() error = %v", err)
 	}
 
 	assertNotExists(t, filepath.Join(workspace, "state", "evolution", "task-records.jsonl"))
@@ -1294,7 +1294,24 @@ func assertNotExists(t *testing.T, path string) {
 	}
 }
 
-func waitForEvent(t *testing.T, ch <-chan Event, timeout time.Duration, match func(Event) bool) Event {
+func subscribeAgentEvents(t *testing.T, al *AgentLoop, kinds ...runtimeevents.Kind) (<-chan runtimeevents.Event, func()) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	sub, ch, err := al.RuntimeEventBus().Channel().OfKind(kinds...).SubscribeChan(ctx, runtimeevents.SubscribeOptions{
+		Name:   "test-agent-events",
+		Buffer: 16,
+	})
+	if err != nil {
+		cancel()
+		t.Fatalf("SubscribeChan failed: %v", err)
+	}
+	return ch, func() {
+		_ = sub.Close()
+		cancel()
+	}
+}
+
+func waitForEvent(t *testing.T, ch <-chan runtimeevents.Event, timeout time.Duration, match func(runtimeevents.Event) bool) runtimeevents.Event {
 	t.Helper()
 
 	timer := time.NewTimer(timeout)

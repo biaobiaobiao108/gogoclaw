@@ -41,7 +41,6 @@ const (
 	defaultBaseURL             = "https://api.openai.com/v1"
 	defaultModel               = "gpt-5.4"
 	defaultRequestTimeout      = common.DefaultRequestTimeout
-	defaultStreamIdleTimeout   = 5 * time.Minute
 	responseEndpointPath       = "responses"
 	responseOutputTextDelta    = "response.output_text.delta"
 	reasoningSummaryTextDelta  = "response.reasoning_summary_text.delta"
@@ -148,7 +147,7 @@ func (p *Provider) ChatStreamEvents(
 	}
 	return parseStreamResponse(
 		ctx,
-		withStreamingReadIdleTimeout(resp.Body, defaultStreamIdleTimeout),
+		common.WithStreamingReadIdleTimeout(resp.Body, common.DefaultStreamIdleTimeout),
 		onChunk,
 	)
 }
@@ -410,36 +409,6 @@ func parseStreamResponse(
 		Reasoning:        reasoning.String(),
 		FinishReason:     "stop",
 	}, nil
-}
-
-func withStreamingReadIdleTimeout(body io.ReadCloser, timeout time.Duration) io.ReadCloser {
-	if body == nil || timeout <= 0 {
-		return body
-	}
-	return &streamingReadIdleTimeoutBody{body: body, timeout: timeout}
-}
-
-type streamingReadIdleTimeoutBody struct {
-	body    io.ReadCloser
-	timeout time.Duration
-}
-
-func (b *streamingReadIdleTimeoutBody) Read(p []byte) (int, error) {
-	timedOut := make(chan struct{})
-	timer := time.AfterFunc(b.timeout, func() {
-		close(timedOut)
-		_ = b.body.Close()
-	})
-	n, err := b.body.Read(p)
-	if !timer.Stop() {
-		<-timedOut
-		return n, fmt.Errorf("stream idle timeout after %s", b.timeout)
-	}
-	return n, err
-}
-
-func (b *streamingReadIdleTimeoutBody) Close() error {
-	return b.body.Close()
 }
 
 func cloneMap(input map[string]any) map[string]any {

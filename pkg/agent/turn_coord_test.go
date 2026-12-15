@@ -667,8 +667,8 @@ func TestRunTurn_FinalizeSaveErrorEmitsErrorTurnEnd(t *testing.T) {
 		err:          saveErr,
 	}
 
-	sub := al.SubscribeEvents(8)
-	defer al.UnsubscribeEvents(sub.ID)
+	eventsCh, cleanupSub := subscribeAgentEvents(t, al, runtimeevents.KindAgentTurnEnd)
+	defer cleanupSub()
 
 	if _, err := al.ProcessDirect(context.Background(), "hello", "session-save-fail"); err == nil {
 		t.Fatal("expected ProcessDirect to fail")
@@ -677,8 +677,8 @@ func TestRunTurn_FinalizeSaveErrorEmitsErrorTurnEnd(t *testing.T) {
 	deadline := time.After(2 * time.Second)
 	for {
 		select {
-		case evt := <-sub.C:
-			if evt.Kind != EventKindTurnEnd {
+		case evt := <-eventsCh:
+			if evt.Kind != runtimeevents.KindAgentTurnEnd {
 				continue
 			}
 			payload, ok := evt.Payload.(TurnEndPayload)

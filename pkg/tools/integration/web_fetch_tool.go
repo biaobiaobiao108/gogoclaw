@@ -7,11 +7,9 @@ import (
 	"fmt"
 	"io"
 	"mime"
-	"net"
 	"net/http"
 	"net/url"
 	"strings"
-	"sync/atomic"
 
 	"github.com/biaobiaobiao108/gogoclaw/pkg/config"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/logger"
@@ -25,16 +23,15 @@ type WebFetchTool struct {
 	format          string
 	fetchLimitBytes int64
 	whitelist       *utils.PrivateHostWhitelist
+	// allowPrivateHosts permits loopback/private targets. It is false in
+	// production; tests targeting httptest servers set it on the instance.
+	allowPrivateHosts bool
 }
 
 func NewWebFetchTool(maxChars int, format string, fetchLimitBytes int64) (*WebFetchTool, error) {
 	// createHTTPClient cannot fail with an empty proxy string.
 	return NewWebFetchToolWithConfig(maxChars, "", format, fetchLimitBytes, nil)
 }
-
-// allowPrivateWebFetchHosts controls whether loopback/private hosts are allowed.
-// This is false in normal runtime to reduce SSRF exposure, and tests can override it temporarily.
-var allowPrivateWebFetchHosts atomic.Bool
 
 func NewWebFetchToolWithProxy(
 	maxChars int,
@@ -60,12 +57,18 @@ func NewWebFetchToolWithConfig(
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse web fetch private host whitelist: %w", err)
 	}
+	tool := &WebFetchTool{
+		maxChars:  maxChars,
+		proxy:     proxy,
+		format:    format,
+		whitelist: whitelist,
+	}
 	client, err := utils.CreateSafeHTTPClient(utils.SafeHTTPClientOptions{
 		ProxyURL:             proxy,
 		Timeout:              fetchTimeout,
 		PrivateHostWhitelist: privateHostWhitelist,
 		AllowPrivateHosts: func() bool {
-			return allowPrivateWebFetchHosts.Load()
+			return tool.allowPrivateHosts
 		},
 		MaxRedirects: maxRedirects,
 	})
@@ -75,14 +78,9 @@ func NewWebFetchToolWithConfig(
 	if fetchLimitBytes <= 0 {
 		fetchLimitBytes = 10 * 1024 * 1024 // Security Fallback
 	}
-	return &WebFetchTool{
-		maxChars:        maxChars,
-		proxy:           proxy,
-		client:          client,
-		format:          format,
-		fetchLimitBytes: fetchLimitBytes,
-		whitelist:       whitelist,
-	}, nil
+	tool.client = client
+	tool.fetchLimitBytes = fetchLimitBytes
+	return tool, nil
 }
 
 func (t *WebFetchTool) Name() string {
@@ -135,10 +133,10 @@ func (t *WebFetchTool) Execute(ctx context.Context, args map[string]any) *ToolRe
 	}
 
 	// Lightweight pre-flight: block obvious localhost/literal-IP without DNS resolution.
-	// The real SSRF guard is newSafeDialContext at connect time.
+	// The real SSRF guard is the safe dial context at connect time.
 	hostname := parsedURL.Hostname()
 	if utils.IsObviousPrivateHost(hostname, t.whitelist, func() bool {
-		return allowPrivateWebFetchHosts.Load()
+		return t.allowPrivateHosts
 	}) {
 		return ErrorResult("fetching private or local network hosts is not allowed")
 	}
@@ -341,21 +339,4 @@ func (t *WebFetchTool) extractText(htmlContent string) string {
 	}
 
 	return strings.Join(cleanLines, "\n")
-}
-
-func newSafeDialContext(
-	dialer *net.Dialer,
-	whitelist *utils.PrivateHostWhitelist,
-) func(context.Context, string, string) (net.Conn, error) {
-	return utils.NewSafeDialContext(dialer, whitelist, func() bool {
-		return allowPrivateWebFetchHosts.Load()
-	})
-}
-
-func newPrivateHostWhitelist(entries []string) (*utils.PrivateHostWhitelist, error) {
-	return utils.NewPrivateHostWhitelist(entries)
-}
-
-func isPrivateOrRestrictedIP(ip net.IP) bool {
-	return utils.IsPrivateOrRestrictedIP(ip)
 }

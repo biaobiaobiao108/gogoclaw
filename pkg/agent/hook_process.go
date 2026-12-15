@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/biaobiaobiao108/gogoclaw/pkg/credential"
 	runtimeevents "github.com/biaobiaobiao108/gogoclaw/pkg/events"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/isolation"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/logger"
@@ -109,9 +110,7 @@ func NewProcessHook(ctx context.Context, name string, opts ProcessHookOptions) (
 
 	cmd := exec.Command(opts.Command[0], opts.Command[1:]...)
 	cmd.Dir = opts.Dir
-	if len(opts.Env) > 0 {
-		cmd.Env = append(os.Environ(), opts.Env...)
-	}
+	cmd.Env = credential.FilterChildEnv(append(os.Environ(), opts.Env...))
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, fmt.Errorf("create process hook stdin: %w", err)

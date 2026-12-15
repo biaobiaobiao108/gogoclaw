@@ -87,7 +87,7 @@ func NewSkillInstaller(workspace, githubToken, proxy string) (*SkillInstaller, e
 // NewSkillInstallerWithBaseURL creates a new skill installer with a custom GitHub base URL.
 // For github.com this can be left empty. For GitHub Enterprise, set it to the web URL.
 func NewSkillInstallerWithBaseURL(workspace, githubBaseURL, githubToken, proxy string) (*SkillInstaller, error) {
-	client, err := utils.CreateHTTPClient(proxy, 15*time.Second)
+	client, err := newSafeRegistryClient(proxy, 15*time.Second, githubBaseURL)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create HTTP client: %w", err)
 	}
@@ -105,6 +105,25 @@ func NewSkillInstallerWithBaseURL(workspace, githubBaseURL, githubToken, proxy s
 		githubToken:      githubToken,
 		proxy:            proxy,
 	}, nil
+}
+
+// newSafeRegistryClient builds the SSRF-guarded HTTP client used for skill
+// registry traffic. Private targets are allowed only when the operator
+// configured a registry base URL on a private/loopback host (for example a
+// GitHub Enterprise instance on a LAN or a local test server); with a public
+// registry, redirects and DNS answers pointing at private addresses are
+// blocked at dial time.
+func newSafeRegistryClient(proxy string, timeout time.Duration, baseURL string) (*http.Client, error) {
+	allowPrivate := false
+	if parsed, err := url.Parse(strings.TrimSpace(baseURL)); err == nil && parsed.Hostname() != "" {
+		allowPrivate = utils.IsObviousPrivateHost(parsed.Hostname(), nil, nil)
+	}
+	return utils.CreateSafeHTTPClient(utils.SafeHTTPClientOptions{
+		ProxyURL:          proxy,
+		Timeout:           timeout,
+		AllowPrivateHosts: func() bool { return allowPrivate },
+		MaxRedirects:      10,
+	})
 }
 
 type gitHubEndpoints struct {
@@ -386,6 +405,7 @@ func (si *SkillInstaller) fetchDefaultBranchWithAPIBaseURL(
 	if si.githubToken != "" {
 		req.Header.Set("Authorization", "Bearer "+si.githubToken)
 	}
+	utils.AllowConfiguredProxyFirstHop(req, si.client.Transport)
 
 	resp, err := utils.DoRequestWithRetry(si.client, req)
 	if err != nil {
@@ -510,6 +530,7 @@ func (si *SkillInstaller) getGithubDirAllFiles(
 	if si.githubToken != "" {
 		req.Header.Set("Authorization", "Bearer "+si.githubToken)
 	}
+	utils.AllowConfiguredProxyFirstHop(req, si.client.Transport)
 
 	resp, err := utils.DoRequestWithRetry(si.client, req)
 	if err != nil {
@@ -592,6 +613,7 @@ func (si *SkillInstaller) downloadFile(
 	if err != nil {
 		return err
 	}
+	utils.AllowConfiguredProxyFirstHop(req, si.client.Transport)
 
 	// Use chunked download to temporary file, then move atomically to target.
 	tmpPath, err := utils.DownloadToFile(ctx, si.client, req, limit)

@@ -66,11 +66,14 @@ func SanitizeFilename(filename string) string {
 
 // DownloadOptions holds optional parameters for downloading files
 type DownloadOptions struct {
-	Timeout             time.Duration
-	ExtraHeaders        map[string]string
-	LoggerPrefix        string
-	ProxyURL            string
-	BlockPrivateTargets bool
+	Timeout      time.Duration
+	ExtraHeaders map[string]string
+	LoggerPrefix string
+	ProxyURL     string
+	// AllowPrivateTargets permits downloads from loopback/private hosts.
+	// It defaults to false; only operator-configured local endpoints (for
+	// example a self-hosted Telegram Bot API server) should set it.
+	AllowPrivateTargets bool
 	MaxBytes            int64
 }
 
@@ -102,7 +105,7 @@ func DownloadFile(urlStr, filename string, opts DownloadOptions) string {
 
 	var client *http.Client
 	var err error
-	if opts.BlockPrivateTargets {
+	if !opts.AllowPrivateTargets {
 		validateErr := ValidateSafeHTTPURL(urlStr, nil, nil)
 		if validateErr != nil {
 			logger.ErrorCF(opts.LoggerPrefix, "Blocked unsafe download URL", map[string]any{
@@ -151,7 +154,7 @@ func DownloadFile(urlStr, filename string, opts DownloadOptions) string {
 	for key, value := range opts.ExtraHeaders {
 		req.Header.Set(key, value)
 	}
-	if opts.BlockPrivateTargets {
+	if !opts.AllowPrivateTargets {
 		AllowConfiguredProxyFirstHop(req, client.Transport)
 	}
 
