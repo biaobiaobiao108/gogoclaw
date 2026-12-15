@@ -667,6 +667,13 @@ export const SessionHistoryMenu = memo(function SessionHistoryMenu({
           </p>
         )}
       </nav>
+      <Link
+        to="/settings"
+        className="border-border text-foreground/82 hover:bg-secondary flex h-10 shrink-0 items-center gap-3 rounded-lg border-t px-3 text-sm transition-colors"
+      >
+        <IconSettings className="size-[18px]" stroke={1.7} aria-hidden="true" />
+        <span>{t("navigation.settings")}</span>
+      </Link>
     </div>
   )
 
