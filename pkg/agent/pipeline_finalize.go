@@ -60,6 +60,8 @@ func (p *Pipeline) Finalize(
 			Role:             "assistant",
 			Content:          finalContent,
 			ModelName:        exec.llmModelName,
+			AuthorType:       string(deliveryAuthorType(al.runtimeSnapshot().cfg, ts.channel, ts.agent.ID)),
+			AuthorID:         ts.agent.ID,
 			ReasoningContent: responseReasoningContent(exec.response),
 		}
 		if err := session.AppendChecked(ts.agent.Sessions, ts.sessionKey, finalMsg); err != nil {

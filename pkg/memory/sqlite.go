@@ -15,11 +15,13 @@ import (
 
 	"modernc.org/sqlite"
 
+	"github.com/biaobiaobiao108/gogoclaw/pkg/fileutil"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/providers"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/usage"
 )
 
 const sqliteSessionFilename = "sessions.db"
+const sqliteSchemaVersion = 6
 
 const sqliteSessionSchema = `
 CREATE TABLE IF NOT EXISTS session_meta (
@@ -55,6 +57,50 @@ CREATE TABLE IF NOT EXISTS app_state (
 	value BLOB NOT NULL,
 	PRIMARY KEY (namespace, state_key)
 );
+
+CREATE TABLE IF NOT EXISTS inbox_reads (
+	item_id TEXT PRIMARY KEY,
+	version TEXT NOT NULL DEFAULT '',
+	read_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS resource_changes (
+	seq INTEGER PRIMARY KEY AUTOINCREMENT,
+	resource TEXT NOT NULL,
+	resource_id TEXT NOT NULL DEFAULT '',
+	version TEXT NOT NULL DEFAULT '',
+	changed_at INTEGER NOT NULL
+);
+
+CREATE TRIGGER IF NOT EXISTS resource_changes_session_insert
+AFTER INSERT ON session_meta BEGIN
+	INSERT INTO resource_changes(resource, resource_id, version, changed_at)
+	VALUES('session', new.session_key, CAST(new.updated_at AS TEXT), new.updated_at);
+END;
+
+CREATE TRIGGER IF NOT EXISTS resource_changes_session_update
+AFTER UPDATE ON session_meta BEGIN
+	INSERT INTO resource_changes(resource, resource_id, version, changed_at)
+	VALUES('session', new.session_key, CAST(new.updated_at AS TEXT), new.updated_at);
+END;
+
+CREATE TRIGGER IF NOT EXISTS resource_changes_session_delete
+AFTER DELETE ON session_meta BEGIN
+	INSERT INTO resource_changes(resource, resource_id, version, changed_at)
+	VALUES('session', old.session_key, 'deleted', CAST(strftime('%s','now') AS INTEGER) * 1000);
+END;
+
+CREATE TRIGGER IF NOT EXISTS resource_changes_inbox_read
+AFTER INSERT ON inbox_reads BEGIN
+	INSERT INTO resource_changes(resource, resource_id, version, changed_at)
+	VALUES('inbox', new.item_id, new.version, new.read_at);
+END;
+
+CREATE TRIGGER IF NOT EXISTS resource_changes_inbox_read_update
+AFTER UPDATE ON inbox_reads BEGIN
+	INSERT INTO resource_changes(resource, resource_id, version, changed_at)
+	VALUES('inbox', new.item_id, new.version, new.read_at);
+END;
 
 CREATE TABLE IF NOT EXISTS evolution_records (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -164,6 +210,18 @@ CREATE TABLE IF NOT EXISTS session_messages (
 CREATE INDEX IF NOT EXISTS session_messages_session_id
 	ON session_messages(session_key, id);
 
+CREATE TRIGGER IF NOT EXISTS resource_changes_message_insert
+AFTER INSERT ON session_messages BEGIN
+	INSERT INTO resource_changes(resource, resource_id, version, changed_at)
+	VALUES('session', new.session_key, CAST(new.id AS TEXT), CAST(strftime('%s','now') AS INTEGER) * 1000);
+END;
+
+CREATE TRIGGER IF NOT EXISTS resource_changes_message_delete
+AFTER DELETE ON session_messages BEGIN
+	INSERT INTO resource_changes(resource, resource_id, version, changed_at)
+	VALUES('session', old.session_key, 'deleted', CAST(strftime('%s','now') AS INTEGER) * 1000);
+END;
+
 CREATE TABLE IF NOT EXISTS session_list_stats (
 	session_key TEXT PRIMARY KEY REFERENCES session_meta(session_key) ON DELETE CASCADE,
 	row_count INTEGER NOT NULL,
@@ -207,7 +265,7 @@ CREATE TABLE IF NOT EXISTS usage_session (
 	cost_nanos INTEGER NOT NULL DEFAULT 0
 );
 
-PRAGMA user_version = 5;
+PRAGMA user_version = 6;
 `
 
 // SQLiteStore persists session state in a single SQLite database. Logical
@@ -292,11 +350,71 @@ func openSQLiteStore(path string) (*SQLiteStore, error) {
 	if err != nil {
 		return nil, err
 	}
+	info, statErr := os.Stat(path)
+	existingNonEmpty := statErr == nil && info.Size() > 0
+	if existingNonEmpty {
+		version, versionErr := store.readSchemaVersion()
+		// A corrupt database must reach initialize so the integrity check
+		// reports the actionable failure instead of a schema-version error.
+		if versionErr == nil && version < sqliteSchemaVersion {
+			unlock, migrationErr := prepareSQLiteMigration(path)
+			if migrationErr != nil {
+				_ = store.Close()
+				return nil, migrationErr
+			}
+			defer unlock()
+		}
+	}
 	if err := store.initialize(); err != nil {
 		_ = store.Close()
 		return nil, err
 	}
 	return store, nil
+}
+
+func (s *SQLiteStore) readSchemaVersion() (int, error) {
+	var version int
+	if err := s.db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
+		return 0, err
+	}
+	return version, nil
+}
+
+// prepareSQLiteMigration serializes schema upgrades and creates a consistent
+// backup before any DDL runs. The caller re-checks the version after acquiring
+// the lock, so concurrent openers never migrate the same database twice.
+func prepareSQLiteMigration(path string) (func(), error) {
+	lock, err := fileutil.AcquireFileLock(path + ".migration.lock")
+	if err != nil {
+		return nil, fmt.Errorf("memory: lock sessions migration: %w", err)
+	}
+	unlock := func() { _ = lock.Unlock() }
+
+	db, err := sql.Open("sqlite", path+"?_pragma=busy_timeout(5000)")
+	if err != nil {
+		unlock()
+		return nil, fmt.Errorf("memory: open sessions for migration check: %w", err)
+	}
+	var version int
+	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
+		_ = db.Close()
+		unlock()
+		return nil, fmt.Errorf("memory: recheck sessions schema version: %w", err)
+	}
+	if err := db.Close(); err != nil {
+		unlock()
+		return nil, fmt.Errorf("memory: close sessions migration check: %w", err)
+	}
+	if version >= sqliteSchemaVersion {
+		return unlock, nil
+	}
+
+	backup := path + ".before-migration-" + time.Now().UTC().Format("20060102T150405.000000000Z")
+	if _, err := BackupSQLite(context.Background(), path, backup); err != nil {
+		unlock()
+		return nil, fmt.Errorf("memory: backup sessions before migration %d→%d: %w", version, sqliteSchemaVersion, err)
+	}
+	return unlock, nil
 }
 
 // OpenSQLiteStoreReadOnly reads an existing store without running startup checks

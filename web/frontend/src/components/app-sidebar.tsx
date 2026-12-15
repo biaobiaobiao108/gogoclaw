@@ -4,9 +4,11 @@ import {
   IconChevronRight,
   IconChevronsDown,
   IconChevronsUp,
+  IconInbox,
   IconListDetails,
   IconMessageCircle,
   IconMessages,
+  IconRobot,
   IconSearch,
   IconSettings,
   IconSparkles,
@@ -93,6 +95,18 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       {
         ...baseNavGroups[0],
         items: [
+          {
+            title: "navigation.inbox",
+            url: "/inbox",
+            icon: IconInbox,
+            translateTitle: true,
+          },
+          {
+            title: "navigation.bots",
+            url: "/bots",
+            icon: IconRobot,
+            translateTitle: true,
+          },
           {
             title: "navigation.chat",
             url: "/chat",

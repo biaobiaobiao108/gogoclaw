@@ -17,8 +17,9 @@ export GOGOCLAW_KEY_PASSPHRASE="your-passphrase"
 
 **2. 加密 API 密钥**
 
-运行 `gogoclaw onboard` — 它会提示你输入密码短语并生成 SSH 密钥，
-然后在下一次 `SaveConfig` 调用时自动重新加密配置中所有明文 `api_key` 条目。生成的加密值如下所示：
+提供 SSH 私钥并将其放在 `~/.ssh/gogoclaw_ed25519.key`，或设置
+`GOGOCLAW_SSH_KEY_PATH`。GoGoClaw 启动时不读取终端输入；
+下一次 `SaveConfig` 调用会使用密码短语和密钥重新加密配置中所有明文 `api_key` 条目。生成的加密值如下所示：
 
 ```
 enc://v2:AAAA...base64...
@@ -133,11 +134,11 @@ Argon2id 每次派生会有意使用 64 MiB 内存、执行三轮计算并使用
 ```
 
 此专用文件避免与用户现有的 SSH 密钥冲突。
-运行 `gogoclaw onboard` 可自动生成该密钥。
+启用加密配置值前需要自行提供该密钥文件。
 
 `os.UserHomeDir()` 用于跨平台主目录解析（在 Windows 上读取 `USERPROFILE`，在 Unix/macOS 上读取 `HOME`）。
 
-> **注意：** SSH 密钥文件是凭据加密的必要条件。如果未找到密钥且未设置 `GOGOCLAW_SSH_KEY_PATH`，加密/解密将失败。运行 `gogoclaw onboard` 可自动生成密钥。
+> **注意：** SSH 密钥文件是凭据加密的必要条件。如果未找到密钥且未设置 `GOGOCLAW_SSH_KEY_PATH`，加密/解密将失败。
 
 ---
 
@@ -155,7 +156,7 @@ Argon2id 每次派生会有意使用 64 MiB 内存、执行三轮计算并使用
 
 ## 安全注意事项
 
-- **密码短语和 SSH 密钥都是必需的。** 缺少任一输入都无法解密。如果密钥不存在，运行 `gogoclaw onboard` 生成。
+- **密码短语和 SSH 密钥都是必需的。** 缺少任一输入都无法解密。
 - **密码短语仍是安全边界。** 如果配置和 SSH 密钥一起泄露，高强度且独立的密码短语才使离线猜测不可行。
 - **SSH 密钥在运行时为只读。** GoGoClaw 不会写入或修改 SSH 密钥文件。
 - **仍然支持明文密钥。** 不使用 `enc://` 的现有配置不受影响。

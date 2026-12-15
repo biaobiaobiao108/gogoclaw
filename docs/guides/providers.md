@@ -563,8 +563,11 @@ This keeps the runtime lightweight while making new OpenAI-compatible backends m
 
 **3. Run**
 
+Start the gateway and open the Web console to configure the model and send a
+message:
+
 ```bash
-gogoclaw agent -m "Hello"
+gogoclaw gateway
 ```
 
 </details>

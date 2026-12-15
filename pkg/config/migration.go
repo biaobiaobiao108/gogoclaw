@@ -442,8 +442,105 @@ func migrateV2ToV3(m map[string]any) error {
 		m["channel_list"] = channels
 	}
 
-	m["version"] = CurrentVersion
+	m["version"] = 3
 
+	return nil
+}
+
+// migrateV3ToV4 selects the main bot and turns legacy dispatch targets into
+// explicit per-channel internal bot allowlists. Dispatch rules keep their
+// selectors for session grouping, while their agent field is retained only as
+// migration history and no longer selects the external responder.
+func migrateV3ToV4(m map[string]any) error {
+	if !compareInt(m["version"], 3) {
+		return fmt.Errorf("migrateV3ToV4: expected version 3, got %v", m["version"])
+	}
+	agents, _ := m["agents"].(map[string]any)
+	mainBot := "main"
+	firstID := ""
+	foundDefault := false
+	if list, ok := agents["list"].([]any); ok {
+		for _, raw := range list {
+			agent, _ := raw.(map[string]any)
+			id, _ := agent["id"].(string)
+			id = strings.ToLower(strings.TrimSpace(id))
+			if id == "" {
+				continue
+			}
+			if firstID == "" {
+				firstID = id
+			}
+			if isDefault, _ := agent["default"].(bool); isDefault {
+				mainBot = id
+				foundDefault = true
+				break
+			}
+		}
+	}
+	if existing, _ := agents["main_bot"].(string); strings.TrimSpace(existing) != "" {
+		mainBot = strings.ToLower(strings.TrimSpace(existing))
+	} else if !foundDefault && firstID != "" {
+		mainBot = firstID
+	}
+	if agents == nil {
+		agents = map[string]any{}
+		m["agents"] = agents
+	}
+	agents["main_bot"] = mainBot
+
+	ruleTargets := map[string][]string{}
+	if dispatch, ok := agents["dispatch"].(map[string]any); ok {
+		if rules, ok := dispatch["rules"].([]any); ok {
+			for _, raw := range rules {
+				rule, _ := raw.(map[string]any)
+				agent, _ := rule["agent"].(string)
+				when, _ := rule["when"].(map[string]any)
+				channel, _ := when["channel"].(string)
+				channel = strings.ToLower(strings.TrimSpace(channel))
+				agent = strings.ToLower(strings.TrimSpace(agent))
+				if channel != "" && agent != "" && agent != mainBot {
+					ruleTargets[channel] = append(ruleTargets[channel], agent)
+				}
+			}
+		}
+	}
+	if channels, ok := m["channel_list"].(map[string]any); ok {
+		for name, raw := range channels {
+			channel, ok := raw.(map[string]any)
+			if !ok {
+				continue
+			}
+			allowed := map[string]bool{}
+			if current, ok := channel["internal_bots"].([]any); ok {
+				for _, item := range current {
+					if id, ok := item.(string); ok && strings.TrimSpace(id) != "" {
+						allowed[strings.ToLower(strings.TrimSpace(id))] = true
+					}
+				}
+			}
+			for _, id := range ruleTargets[strings.ToLower(name)] {
+				allowed[id] = true
+			}
+			if len(allowed) > 0 {
+				items := make([]any, 0, len(allowed))
+				agentList, _ := agents["list"].([]any)
+				for _, agent := range agentList {
+					agentMap, _ := agent.(map[string]any)
+					id, _ := agentMap["id"].(string)
+					id = strings.ToLower(strings.TrimSpace(id))
+					if allowed[id] {
+						items = append(items, id)
+						delete(allowed, id)
+					}
+				}
+				for id := range allowed {
+					items = append(items, id)
+				}
+				channel["internal_bots"] = items
+			}
+		}
+	}
+	m["version"] = CurrentVersion
 	return nil
 }
 

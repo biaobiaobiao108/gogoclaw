@@ -172,7 +172,7 @@ func TestMigrateV0ToV3(t *testing.T) {
 	require.NoError(t, err)
 
 	// Version should be set to CurrentVersion
-	require.Equal(t, CurrentVersion, m["version"])
+	require.EqualValues(t, 3, m["version"])
 
 	// Providers should be converted to model_list
 	modelList, ok := m["model_list"].([]any)
@@ -272,7 +272,7 @@ func TestMigrateV1ToV3(t *testing.T) {
 	require.NoError(t, err)
 
 	// Version should be set to CurrentVersion
-	require.Equal(t, CurrentVersion, m["version"])
+	require.EqualValues(t, 3, m["version"])
 
 	// Channels should be converted to nested format
 	channelList, ok := m["channel_list"].(map[string]any)
@@ -307,6 +307,55 @@ func TestMigrateV1ToV3(t *testing.T) {
 	)
 	obSettings := onebot["settings"].(map[string]any)
 	require.Equal(t, "ws://localhost:3001", obSettings["ws_url"])
+}
+
+func TestMigrateV3ToV4SelectsMainBotAndChannelBots(t *testing.T) {
+	m := map[string]any{
+		"version": 3,
+		"agents": map[string]any{
+			"list": []any{
+				map[string]any{"id": "main", "default": true},
+				map[string]any{"id": "support"},
+			},
+			"dispatch": map[string]any{
+				"rules": []any{
+					map[string]any{"agent": "support", "when": map[string]any{"channel": "telegram"}},
+				},
+			},
+		},
+		"channel_list": map[string]any{
+			"telegram": map[string]any{"enabled": true},
+		},
+	}
+	require.NoError(t, migrateV3ToV4(m))
+	require.EqualValues(t, CurrentVersion, m["version"])
+	agents := m["agents"].(map[string]any)
+	require.Equal(t, "main", agents["main_bot"])
+	channel := m["channel_list"].(map[string]any)["telegram"].(map[string]any)
+	require.Equal(t, []any{"support"}, channel["internal_bots"])
+}
+
+func TestValidateChannelBotPoliciesUsesDeclaredAgents(t *testing.T) {
+	cfg := &Config{
+		Agents: AgentsConfig{
+			MainBot: "alpha",
+			List:    []AgentConfig{{ID: "alpha"}},
+		},
+		Channels: ChannelsConfig{
+			"telegram": {Enabled: true, InternalBots: FlexibleStringSlice{"main"}},
+		},
+	}
+	require.ErrorContains(t, ValidateChannelBotPolicies(cfg), "unknown bot")
+
+	cfg.Channels["telegram"].InternalBots = FlexibleStringSlice{"alpha"}
+	require.ErrorContains(t, ValidateChannelBotPolicies(cfg), "must not list the main bot")
+}
+
+func TestValidateMainBotRejectsUnknownImplicitAgent(t *testing.T) {
+	require.NoError(t, (AgentsConfig{}).ValidateMainBot())
+	require.NoError(t, (AgentsConfig{MainBot: "main"}).ValidateMainBot())
+	require.ErrorContains(t, (AgentsConfig{MainBot: "alpha"}).ValidateMainBot(), "does not exist")
+	require.NoError(t, (AgentsConfig{MainBot: "alpha", List: []AgentConfig{{ID: "alpha"}}}).ValidateMainBot())
 }
 
 // TestMigrateV1ToV3_ApiKeyConversion verifies api_key → api_keys conversion.

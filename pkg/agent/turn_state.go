@@ -282,6 +282,19 @@ func newTurnState(agent *AgentInstance, opts processOptions, scope turnEventScop
 		history := agent.Sessions.GetHistory(opts.Dispatch.SessionKey)
 		ts.initialHistoryLength = len(history)
 	}
+	if len(opts.ToolAllowlist) > 0 && agent != nil && agent.Tools != nil {
+		allowed := make(map[string]struct{}, len(opts.ToolAllowlist))
+		for _, name := range opts.ToolAllowlist {
+			allowed[strings.ToLower(strings.TrimSpace(name))] = struct{}{}
+		}
+		filtered := agent.Tools.Clone()
+		for _, name := range filtered.List() {
+			if _, ok := allowed[strings.ToLower(strings.TrimSpace(name))]; !ok {
+				filtered.Unregister(name)
+			}
+		}
+		ts.tools = filtered
+	}
 
 	return ts
 }

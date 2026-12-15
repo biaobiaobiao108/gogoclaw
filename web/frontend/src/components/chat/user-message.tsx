@@ -10,11 +10,17 @@ import { Button } from "@/components/ui/button"
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard"
 import { formatMessageTime } from "@/hooks/use-pico-chat"
 import { cn } from "@/lib/utils"
-import type { ChatAttachment, MessageDeliveryStatus } from "@/store/chat"
+import type {
+  ChatAttachment,
+  ChatAuthor,
+  MessageDeliveryStatus,
+} from "@/store/chat"
 
 interface UserMessageProps {
   content: string
-  author?: "main_bot"
+  author?: ChatAuthor
+  authorId?: string
+  channelConversation?: boolean
   attachments?: ChatAttachment[]
   timestamp?: string | number
   deliveryStatus?: MessageDeliveryStatus
@@ -26,6 +32,8 @@ interface UserMessageProps {
 export function UserMessage({
   content,
   author,
+  authorId,
+  channelConversation = false,
   attachments = [],
   timestamp = "",
   deliveryStatus,
@@ -37,6 +45,14 @@ export function UserMessage({
   const { copy, isCopied } = useCopyToClipboard()
   const hasText = content.trim().length > 0
   const isDelegated = author === "main_bot"
+  const isOperator = author === "operator"
+  const isInternalBot = author === "internal_bot"
+  const isSystem = author === "system"
+  const isInternalContext =
+    isDelegated || isOperator || isInternalBot || isSystem
+  const isExternalParticipant =
+    channelConversation && author === "external_participant"
+  const alignStart = isInternalContext
   const isCommand = content.trim().startsWith("/")
   const imageAttachments = attachments.filter(
     (attachment) => attachment.type === "image",
@@ -54,11 +70,16 @@ export function UserMessage({
     <div
       className={cn(
         "group flex w-full flex-col gap-1.5 py-1",
-        isDelegated ? "items-stretch" : "items-end",
+        alignStart ? "items-stretch" : "items-end",
       )}
     >
       {imageAttachments.length > 0 && (
-        <div className="flex max-w-[85%] flex-wrap justify-end gap-2 sm:max-w-[70%]">
+        <div
+          className={cn(
+            "flex max-w-[85%] flex-wrap gap-2 sm:max-w-[70%]",
+            alignStart ? "justify-start" : "justify-end",
+          )}
+        >
           {imageAttachments.map((attachment, index) => (
             <div
               key={`${attachment.url}-${index}`}
@@ -75,7 +96,12 @@ export function UserMessage({
       )}
 
       {fileAttachments.length > 0 && (
-        <div className="flex max-w-[85%] flex-wrap justify-end gap-2 sm:max-w-[70%]">
+        <div
+          className={cn(
+            "flex max-w-[85%] flex-wrap gap-2 sm:max-w-[70%]",
+            alignStart ? "justify-start" : "justify-end",
+          )}
+        >
           {fileAttachments.map((attachment, index) => (
             <a
               key={`${attachment.url}-${index}`}
@@ -96,12 +122,24 @@ export function UserMessage({
         <div
           className={cn(
             "relative max-w-[85%] sm:max-w-[75%]",
-            isDelegated && "self-start",
+            alignStart && "self-start",
           )}
         >
-          {isDelegated && (
+          {(isInternalContext || isExternalParticipant) && (
             <span className="text-muted-foreground mb-1 block px-1 text-xs">
-              {t("control.submitted")}
+              {isOperator
+                ? `${t("workbench.operatorInstruction")} · ${t("workbench.internalOnly")}`
+                : isSystem
+                  ? `${t("workbench.systemContext")} · ${t("workbench.internalOnly")}`
+                  : isInternalBot
+                    ? t("workbench.internalBotResult", {
+                        id: authorId || t("workbench.internalBot"),
+                      })
+                    : isExternalParticipant
+                      ? t("workbench.externalParticipant", {
+                          id: authorId || t("workbench.participant"),
+                        })
+                      : t("control.submitted")}
             </span>
           )}
           <div
@@ -109,9 +147,13 @@ export function UserMessage({
               "px-4.5 py-3 text-base leading-relaxed break-words whitespace-pre-wrap shadow-xs",
               isCommand
                 ? "border-border/80 bg-muted/40 text-foreground rounded-2xl border font-mono text-sm"
-                : isDelegated
-                  ? "border-border bg-card text-foreground rounded-lg border font-normal"
-                  : "text-foreground rounded-[24px] bg-[var(--chat-user)] font-normal",
+                : isOperator
+                  ? "border-border bg-muted/20 text-foreground rounded-md border border-l-2 border-l-[var(--accent)] font-normal"
+                  : isSystem
+                    ? "border-border bg-muted/20 text-foreground rounded-md border font-normal"
+                    : isDelegated || isInternalBot
+                      ? "border-border bg-card text-foreground rounded-lg border font-normal"
+                      : "text-foreground rounded-[24px] bg-[var(--chat-user)] font-normal",
             )}
           >
             {isCommand ? (
@@ -130,10 +172,10 @@ export function UserMessage({
         <div
           className={cn(
             "mt-1 flex gap-1 px-1",
-            isDelegated ? "justify-start" : "justify-end",
+            alignStart ? "justify-start" : "justify-end",
           )}
         >
-          {onEdit && !isDelegated && (
+          {onEdit && !alignStart && !isExternalParticipant && (
             <Button
               type="button"
               variant="ghost"

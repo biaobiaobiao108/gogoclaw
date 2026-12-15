@@ -1849,8 +1849,8 @@ func TestResolveMessageRoute_UsesDispatchRulesInOrder(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resolveMessageRoute() error = %v", err)
 	}
-	if route.AgentID != "support" {
-		t.Fatalf("AgentID = %q, want support", route.AgentID)
+	if route.AgentID != "main" {
+		t.Fatalf("AgentID = %q, want main", route.AgentID)
 	}
 	if route.MatchedBy != "dispatch.rule:support-group" {
 		t.Fatalf("MatchedBy = %q, want dispatch.rule:support-group", route.MatchedBy)

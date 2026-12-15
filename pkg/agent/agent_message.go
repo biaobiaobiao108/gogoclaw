@@ -7,8 +7,10 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/biaobiaobiao108/gogoclaw/pkg/approval"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/bus"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/constants"
+	"github.com/biaobiaobiao108/gogoclaw/pkg/delegation"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/logger"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/providers"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/routing"
@@ -45,6 +47,46 @@ func (al *AgentLoop) ProcessDirectWithChannel(
 	content, sessionKey, channel, chatID string,
 ) (string, error) {
 	return al.processDirectWithChannel(ctx, content, sessionKey, channel, chatID, false)
+}
+
+// ProcessDelegationTask executes a durable internal task in its isolated
+// target conversation and applies the task policy before tool descriptions are
+// exposed to the model.
+func (al *AgentLoop) ProcessDelegationTask(ctx context.Context, task delegation.Task) (string, error) {
+	msg := bus.InboundMessage{
+		Context: bus.InboundContext{
+			Channel: "delegation", ChatID: task.Controller, ChatType: "direct", SenderID: "main_bot",
+			AuthorType: bus.AuthorMainBot, AuthorID: task.Controller,
+			DeliveryScope:    bus.DeliveryScopeInternalModel,
+			ToolAllowlist:    append([]string(nil), task.AllowedTools...),
+			ProjectAllowlist: append([]string(nil), task.AllowedProjects...),
+			Raw:              map[string]string{"agent_id": task.Bot},
+		},
+		Content:    task.Instruction,
+		SessionKey: task.Target,
+	}
+	return al.processMessageWithClaim(ctx, msg, false)
+}
+
+// ProcessDelegationResult returns an internal result to the Main Bot. For a
+// channel-originated task the Main Bot turn runs in the original external
+// conversation, so its normal reply path remains the only channel delivery.
+func (al *AgentLoop) ProcessDelegationResult(ctx context.Context, task delegation.Task, prompt string) (string, error) {
+	channel, chatID := "delegation", task.Target
+	if bus.IsExternalMessagingChannel(task.OriginChannel) {
+		channel, chatID = task.OriginChannel, task.OriginChatID
+	}
+	msg := bus.InboundMessage{
+		Context: bus.InboundContext{
+			Channel: channel, ChatID: chatID, ChatType: "direct", SenderID: "main_bot",
+			AuthorType: bus.AuthorInternalBot, AuthorID: task.Bot,
+			DeliveryScope: bus.DeliveryScopeInternalModel,
+			Raw:           map[string]string{"task_id": task.ID},
+		},
+		Content:    prompt,
+		SessionKey: task.Controller,
+	}
+	return al.processMessageWithClaim(ctx, msg, false)
 }
 
 func (al *AgentLoop) processDirectWithChannel(
@@ -170,6 +212,7 @@ func (al *AgentLoop) processMessageResult(
 	defer release()
 	deferUserClaim := sessionClaimed && al.deferPicoUserClaim(msg)
 	msg = al.prepareInboundMessageForAgentWithRuntime(ctx, msg, runtime)
+	applyChannelPolicyToInbound(runtime.cfg, &msg)
 
 	logger.InfoCF(
 		"agent",
@@ -199,6 +242,20 @@ func (al *AgentLoop) processMessageResult(
 	// agent-scoped keys supplied by the caller.
 	scopeKey := resolveScopeKey(allocation.SessionKey, msg.SessionKey)
 	sessionKey := scopeKey
+	if isExplicitSessionKey(msg.SessionKey) {
+		if reader, ok := agent.Sessions.(interface {
+			GetSessionScope(string) *session.SessionScope
+		}); ok {
+			if stored := reader.GetSessionScope(sessionKey); stored != nil {
+				allocation.Scope = *session.CloneScope(stored)
+			}
+		}
+	}
+	if route.External {
+		if err := maybeSeedMainBotHandoff(ctx, al, agent, msg.Context.Channel, sessionKey, allocation.Scope.Values["chat"]); err != nil {
+			return processMessageResult{}, err
+		}
+	}
 	taskAction := msg.Context.Raw["task_action"]
 	if msg.Channel == "pico" && taskAction == "stop" {
 		return processMessageResult{}, nil
@@ -206,21 +263,44 @@ func (al *AgentLoop) processMessageResult(
 	resumeAnswer := msg.Channel == "pico" && taskAction == "resume_answer"
 	var resumeCheckpoint session.TurnCheckpoint
 	if resumeAnswer {
-		interrupted, err := al.ConversationInterrupted(msg.Channel, msg.ChatID, msg.SenderID)
-		if err != nil {
-			return processMessageResult{}, err
-		}
-		if !interrupted || al.PendingApprovalByConversation(msg.Channel, msg.ChatID) != nil {
-			return processMessageResult{}, fmt.Errorf("there is no interrupted answer available to continue")
-		}
-		if store, ok := agent.Sessions.(session.TurnCheckpointStore); ok {
+		store, hasCheckpointStore := agent.Sessions.(session.TurnCheckpointStore)
+		if isExplicitSessionKey(msg.SessionKey) && hasCheckpointStore {
+			var err error
 			resumeCheckpoint, err = store.GetTurnCheckpoint(sessionKey)
 			if err != nil {
 				return processMessageResult{}, err
 			}
-			if resumeCheckpoint.ReplyTurnID == "" {
-				resumeCheckpoint.ReplyTurnID = resumeCheckpoint.TurnID
+			interrupted := resumeCheckpoint.Status != "" && resumeCheckpoint.Status != "completed"
+			if resumeCheckpoint.Approval != nil && resumeCheckpoint.Approval.Status == approval.StatusPending {
+				interrupted = false
 			}
+			if !interrupted {
+				return processMessageResult{}, fmt.Errorf("there is no interrupted answer available to continue")
+			}
+			destination := resumeDestination(resumeCheckpoint, &allocation.Scope)
+			if destination.Channel != "" && destination.ChatID != "" {
+				msg.Channel, msg.ChatID = destination.Channel, destination.ChatID
+				msg.Context = mergeResumeContext(msg.Context, destination)
+				applyChannelPolicyToInbound(runtime.cfg, &msg)
+			}
+		} else {
+			interrupted, err := al.ConversationInterrupted(msg.Channel, msg.ChatID, msg.SenderID)
+			if err != nil {
+				return processMessageResult{}, err
+			}
+			if !interrupted || al.PendingApprovalByConversation(msg.Channel, msg.ChatID) != nil {
+				return processMessageResult{}, fmt.Errorf("there is no interrupted answer available to continue")
+			}
+			if hasCheckpointStore {
+				var err error
+				resumeCheckpoint, err = store.GetTurnCheckpoint(sessionKey)
+				if err != nil {
+					return processMessageResult{}, err
+				}
+			}
+		}
+		if resumeCheckpoint.ReplyTurnID == "" {
+			resumeCheckpoint.ReplyTurnID = resumeCheckpoint.TurnID
 		}
 		msg.Content = "Continue the interrupted answer from the saved conversation, including any partial text and recorded tool results. Write only the continuation. For an unfinished operation whose effects are unknown, describe what remains unverified."
 	}
@@ -278,6 +358,8 @@ func (al *AgentLoop) processMessageResult(
 		ResumeIterationOffset: resumeCheckpoint.Iteration,
 		runtime:               &runtime,
 	}
+	opts.ToolAllowlist = append([]string(nil), msg.Context.ToolAllowlist...)
+	opts.ProjectAllowlist = append([]string(nil), msg.Context.ProjectAllowlist...)
 	var err error
 	opts, err = resolveTurnProfileOptions(runtime.cfg, opts)
 	if err != nil {
@@ -334,6 +416,48 @@ func (al *AgentLoop) resolveMessageRouteWithRuntime(
 	registry := runtime.registry
 	inboundCtx := normalizedInboundContext(msg)
 	route := registry.ResolveRoute(inboundCtx)
+	if strings.EqualFold(inboundCtx.Channel, "delegation") {
+		selectedBot := strings.ToLower(strings.TrimSpace(inboundCtx.Raw["agent_id"]))
+		if selectedBot == "" {
+			if parsed := session.ParseLegacyAgentSessionKey(msg.SessionKey); parsed != nil {
+				selectedBot = routing.NormalizeAgentID(parsed.AgentID)
+			}
+		}
+		if selectedBot != "" {
+			selected, ok := registry.GetAgent(selectedBot)
+			if !ok || selected == nil {
+				return routing.ResolvedRoute{}, nil, fmt.Errorf("delegation bot %q is not configured", selectedBot)
+			}
+			route.AgentID = selected.ID
+		}
+		route.External = false
+	}
+	if strings.EqualFold(inboundCtx.Channel, "pico") && !isExplicitSessionKey(msg.SessionKey) {
+		selectedBot := strings.ToLower(strings.TrimSpace(inboundCtx.Raw["agent_id"]))
+		if selectedBot == "" {
+			selectedBot = route.MainBotID
+		}
+		if selected, ok := registry.GetAgent(selectedBot); ok && selected != nil {
+			route.AgentID = selected.ID
+		}
+	}
+	if isExplicitSessionKey(msg.SessionKey) {
+		for _, agentID := range registry.ListAgentIDs() {
+			candidate, ok := registry.GetAgent(agentID)
+			if !ok || candidate == nil {
+				continue
+			}
+			resolvedID := session.ResolveAgentID(candidate.Sessions, msg.SessionKey)
+			if resolvedID == "" {
+				continue
+			}
+			if scoped, exists := registry.GetAgent(resolvedID); exists && scoped != nil {
+				route.AgentID = scoped.ID
+				route.External = false
+			}
+			break
+		}
+	}
 
 	agent, ok := registry.GetAgent(route.AgentID)
 	if !ok {
@@ -352,6 +476,45 @@ func (al *AgentLoop) allocateRouteSession(route routing.ResolvedRoute, msg bus.I
 		Context:       normalizedInboundContext(msg),
 		SessionPolicy: route.SessionPolicy,
 	})
+}
+
+// resumeDestination restores the conversation that owned an interrupted turn.
+// New checkpoints persist the original destination; older checkpoints fall back
+// to the durable session scope.
+func resumeDestination(checkpoint session.TurnCheckpoint, scope *session.SessionScope) bus.InboundContext {
+	destination := bus.InboundContext{
+		Channel:  checkpoint.Channel,
+		ChatID:   checkpoint.ChatID,
+		ChatType: checkpoint.ChatType,
+		Account:  checkpoint.AccountID,
+	}
+	if destination.Channel == "" && scope != nil {
+		destination.Channel = strings.TrimSpace(scope.Channel)
+		destination.Account = strings.TrimSpace(scope.Account)
+		if chatValue := strings.TrimSpace(scope.Values["chat"]); chatValue != "" {
+			if chatType, chatID, ok := strings.Cut(chatValue, ":"); ok {
+				destination.ChatType = strings.ToLower(strings.TrimSpace(chatType))
+				destination.ChatID = strings.TrimSpace(chatID)
+			} else {
+				destination.ChatID = chatValue
+			}
+		}
+		destination.TopicID = strings.TrimSpace(scope.Values["topic"])
+	}
+	return destination
+}
+
+func mergeResumeContext(original, destination bus.InboundContext) bus.InboundContext {
+	original.Channel = destination.Channel
+	original.ChatID = destination.ChatID
+	original.Account = destination.Account
+	if destination.ChatType != "" {
+		original.ChatType = destination.ChatType
+	}
+	if destination.TopicID != "" {
+		original.TopicID = destination.TopicID
+	}
+	return original
 }
 
 func (al *AgentLoop) processSystemMessage(

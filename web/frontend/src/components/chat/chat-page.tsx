@@ -14,6 +14,7 @@ import {
 import { useTranslation } from "react-i18next"
 
 import { deleteSessionAttachment } from "@/api/sessions"
+import { ChannelInstructionComposer } from "@/components/chat/channel-instruction-composer"
 import { ChatComposer } from "@/components/chat/chat-composer"
 import {
   ChatScrollToBottom,
@@ -27,6 +28,7 @@ import { SessionHistoryMenu } from "@/components/chat/session-history-menu"
 import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
 import {
+  refreshActiveSessionHistory,
   retryChatMessage,
   saveMessageFeedback,
   selectChatBranch,
@@ -46,6 +48,7 @@ import { useChatModels } from "@/hooks/use-chat-models"
 import { useGateway } from "@/hooks/use-gateway"
 import { useIsHistorySheet } from "@/hooks/use-mobile"
 import { usePicoChat } from "@/hooks/use-pico-chat"
+import { useResourceInvalidation } from "@/hooks/use-resource-invalidation"
 import { isFirstUse, setFirstUse } from "@/lib/first-use"
 import { type ChatDraft, chatDraftsAtom } from "@/store/chat"
 import type { ChatAttachment, ChatMessage } from "@/store/chat"
@@ -73,6 +76,9 @@ export function ChatPage() {
     pendingApproval,
     interrupted,
     activeSessionId,
+    activeSessionKey,
+    activeSessionChannel,
+    conversationKind,
     pendingSessionId,
     contextUsage,
     branches,
@@ -88,8 +94,27 @@ export function ChatPage() {
     loadOlderHistory,
     retryHistory,
   } = usePicoChat()
+  const channelConversation = conversationKind === "channel"
+  const webConversation = conversationKind === "web"
+  useResourceInvalidation((resources) => {
+    if (!resources.some((item) => item.resource === "session")) return
+    if (!activeSessionKey) {
+      if (!isTyping && !activeTurn && messages.length > 0) {
+        void refreshActiveSessionHistory()
+      }
+      return
+    }
+    if (
+      resources.some(
+        (item) => !item.resource_id || item.resource_id === activeSessionKey,
+      )
+    ) {
+      void refreshActiveSessionHistory()
+    }
+  })
   const [firstUse, setFirstUseVisible] = useState(isFirstUse)
   const firstReplyReady =
+    webConversation &&
     firstUse &&
     !activeTurn &&
     !isTyping &&
@@ -133,7 +158,7 @@ export function ChatPage() {
   }, [])
 
   const messageActionsDisabled = Boolean(
-    activeTurn || isTyping || isBranchSwitching,
+    !webConversation || activeTurn || isTyping || isBranchSwitching,
   )
 
   useEffect(() => {
@@ -219,7 +244,7 @@ export function ChatPage() {
       : !hasDefaultModel && modelsError
         ? "modelsError"
         : inputDisabledReason
-  const canInput = composerDisabledReason === null
+  const canInput = webConversation && composerDisabledReason === null
 
   const handleNewChat = useCallback(() => {
     void newChat()
@@ -621,6 +646,7 @@ export function ChatPage() {
           hasScrolled ? "shadow-xs" : "shadow-none"
         }`}
         titleExtra={
+          webConversation &&
           hasAvailableModels && (
             <ModelSelector
               defaultModelName={defaultModelName}
@@ -632,7 +658,7 @@ export function ChatPage() {
           )
         }
       >
-        <ConversationControl sessionId={activeSessionId} />
+        {webConversation && <ConversationControl sessionId={activeSessionId} />}
         <Button
           variant="ghost"
           size="sm"
@@ -655,6 +681,18 @@ export function ChatPage() {
           onNewChatInProject={handleNewChatInProject}
         />
         <div className="relative flex min-w-0 flex-1 flex-col">
+          {channelConversation && (
+            <div className="border-border bg-muted/20 shrink-0 border-b px-4 py-2 text-xs">
+              {t("workbench.channelConversation", {
+                channel: activeSessionChannel || t("workbench.channel"),
+              })}
+            </div>
+          )}
+          {conversationKind === "work" && (
+            <div className="border-border bg-muted/20 shrink-0 border-b px-4 py-2 text-xs">
+              {t("workbench.workConversation")}
+            </div>
+          )}
           {firstReplyReady && (
             <div className="border-border flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2 text-xs">
               <span className="mr-auto">{t("firstUse.replyReady")}</span>
@@ -750,6 +788,7 @@ export function ChatPage() {
                       onRegenerate={handleRegenerateMessage}
                       onSelectBranch={selectChatBranch}
                       messageActionsDisabled={messageActionsDisabled}
+                      conversationKind={conversationKind}
                       isBranchSwitching={isBranchSwitching}
                       streamingMessageId={streamingMessageId}
                       onEditMessage={handleEditMessage}
@@ -790,46 +829,56 @@ export function ChatPage() {
             onChange={handleImageSelection}
           />
 
-          <ChatTurnControls
-            plan={activeTurn?.plan}
-            approval={pendingApproval}
-            interrupted={Boolean(
-              interrupted && !activeTurn && !isTyping && canInput,
-            )}
-            historyTurn={historyTurn}
-            onContinue={() =>
-              sendMessage({ content: "", taskAction: "resume_answer" })
-            }
-            onRespond={respondToApproval}
-          />
-          <ChatComposer
-            textareaRef={composerTextareaRef}
-            input={input}
-            attachments={attachments}
-            onInputChange={setInput}
-            onAddAttachments={handleAddAttachments}
-            onPaste={handleComposerPaste}
-            onDragEnter={handleComposerDragEnter}
-            onDragLeave={handleComposerDragLeave}
-            onDragOver={handleComposerDragOver}
-            onDrop={handleComposerDrop}
-            onRemoveAttachment={handleRemoveAttachment}
-            onRetryAttachment={handleRetryAttachment}
-            onSend={handleSend}
-            onStop={() => sendMessage({ content: "", taskAction: "stop" })}
-            isRunning={Boolean(activeTurn) || isTyping}
-            onContextDetail={() => {
-              sendMessage({ content: "/context", attachments: [] })
-            }}
-            inputDisabledReason={composerDisabledReason}
-            canSend={canSubmit}
-            isDragActive={isDragActive}
-            contextUsage={contextUsage}
-            thinkingLevel={thinkingLevel}
-            onThinkingLevelChange={setThinkingLevel}
-            editing={editingMessageId !== null}
-            onCancelEdit={cancelEditingMessage}
-          />
+          {webConversation && (
+            <>
+              <ChatTurnControls
+                plan={activeTurn?.plan}
+                approval={pendingApproval}
+                interrupted={Boolean(
+                  interrupted && !activeTurn && !isTyping && canInput,
+                )}
+                historyTurn={historyTurn}
+                onContinue={() =>
+                  sendMessage({ content: "", taskAction: "resume_answer" })
+                }
+                onRespond={respondToApproval}
+              />
+              <ChatComposer
+                textareaRef={composerTextareaRef}
+                input={input}
+                attachments={attachments}
+                onInputChange={setInput}
+                onAddAttachments={handleAddAttachments}
+                onPaste={handleComposerPaste}
+                onDragEnter={handleComposerDragEnter}
+                onDragLeave={handleComposerDragLeave}
+                onDragOver={handleComposerDragOver}
+                onDrop={handleComposerDrop}
+                onRemoveAttachment={handleRemoveAttachment}
+                onRetryAttachment={handleRetryAttachment}
+                onSend={handleSend}
+                onStop={() => sendMessage({ content: "", taskAction: "stop" })}
+                isRunning={Boolean(activeTurn) || isTyping}
+                onContextDetail={() => {
+                  sendMessage({ content: "/context", attachments: [] })
+                }}
+                inputDisabledReason={composerDisabledReason}
+                canSend={canSubmit}
+                isDragActive={isDragActive}
+                contextUsage={contextUsage}
+                thinkingLevel={thinkingLevel}
+                onThinkingLevelChange={setThinkingLevel}
+                editing={editingMessageId !== null}
+                onCancelEdit={cancelEditingMessage}
+              />
+            </>
+          )}
+          {channelConversation && (
+            <ChannelInstructionComposer
+              sessionKey={activeSessionKey || activeSessionId}
+              onAdded={() => refreshActiveSessionHistory(activeSessionId, true)}
+            />
+          )}
         </div>
       </div>
     </div>

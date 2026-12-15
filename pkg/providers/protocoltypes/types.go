@@ -103,6 +103,9 @@ type Message struct {
 	SystemParts      []ContentBlock      `json:"system_parts,omitempty"` // structured system blocks for cache-aware adapters
 	ToolCalls        []ToolCall          `json:"tool_calls,omitempty"`
 	ToolCallID       string              `json:"tool_call_id,omitempty"`
+	AuthorType       string              `json:"author_type,omitempty"`
+	AuthorID         string              `json:"author_id,omitempty"`
+	DeliveryScope    string              `json:"delivery_scope,omitempty"`
 
 	// Prompt metadata is internal to the agent runtime. It records where a
 	// message or system part came from without changing provider/session JSON.

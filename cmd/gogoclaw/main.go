@@ -14,7 +14,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/biaobiaobiao108/gogoclaw/cmd/gogoclaw/internal"
-	"github.com/biaobiaobiao108/gogoclaw/cmd/gogoclaw/internal/agent"
 	"github.com/biaobiaobiao108/gogoclaw/cmd/gogoclaw/internal/auth"
 	"github.com/biaobiaobiao108/gogoclaw/cmd/gogoclaw/internal/cliui"
 	configcmd "github.com/biaobiaobiao108/gogoclaw/cmd/gogoclaw/internal/config"
@@ -63,7 +62,6 @@ Version: %s`, internal.Logo, config.FormatVersion())
 		Short: short,
 		Long:  long,
 		Example: `gogoclaw version
-gogoclaw onboard
 gogoclaw --no-color status`,
 		SilenceErrors: true,
 		// Avoid plain UsageString() on stderr/stdout when a command fails; cliui
@@ -85,7 +83,6 @@ gogoclaw --no-color status`,
 	cmd.AddCommand(
 		configcmd.NewConfigCommand(),
 		onboard.NewOnboardCommand(),
-		agent.NewAgentCommand(),
 		auth.NewAuthCommand(),
 		gateway.NewGatewayCommand(),
 		status.NewStatusCommand(),

@@ -85,6 +85,8 @@ export interface ChatToolCall {
 }
 
 export type AssistantMessageKind = "normal" | "thought" | "tool_calls"
+export type ChatAuthor =
+  "main_bot" | "internal_bot" | "external_participant" | "operator" | "system"
 export type MessageDeliveryStatus =
   "sending" | "accepted" | "duplicate" | "failed" | "unknown"
 
@@ -92,7 +94,9 @@ export interface ChatMessage {
   id: string
   turnId?: string
   role: "user" | "assistant"
-  author?: "main_bot"
+  author?: ChatAuthor
+  authorId?: string
+  deliveryScope?: string
   content: string
   timestamp: number | string
   kind?: AssistantMessageKind
@@ -193,6 +197,10 @@ export interface ChatStoreState {
   pendingSessionId?: string
   activeSessionTitle?: string
   activeProjectId?: string
+  activeAgentId?: string
+  activeSessionKey?: string
+  activeSessionChannel?: string
+  conversationKind?: "web" | "channel" | "work"
   hasHydratedActiveSession: boolean
   isHistoryLoading: boolean
   historyError?: boolean

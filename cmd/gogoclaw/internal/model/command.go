@@ -21,8 +21,9 @@ func NewModelCommand() *cobra.Command {
 If no argument is provided, shows the current default model.
 If a model name is provided, sets it as the default model.
 
-To onboard a model from a custom OpenAI-compatible endpoint (fetch the
-available list online and pick one), use the 'add' subcommand:
+To add a model from a custom OpenAI-compatible endpoint, use the 'add'
+subcommand. When --model is omitted, it lists the model IDs exposed by the
+endpoint.
 
   gogoclaw model add --help
 

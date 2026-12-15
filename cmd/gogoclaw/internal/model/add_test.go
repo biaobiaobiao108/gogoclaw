@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -127,34 +126,6 @@ func TestFetchOpenAIModels_RequiresInputs(t *testing.T) {
 	assert.Contains(t, err.Error(), "api key")
 }
 
-func TestPickModel_ByIndex(t *testing.T) {
-	entries := []modelEntry{{ID: "a"}, {ID: "b"}, {ID: "c"}}
-	out := &bytes.Buffer{}
-	got, err := pickModel(strings.NewReader("2\n"), out, entries)
-	require.NoError(t, err)
-	assert.Equal(t, "b", got)
-	assert.Contains(t, out.String(), "3 model(s) available")
-}
-
-func TestPickModel_ByID(t *testing.T) {
-	entries := []modelEntry{{ID: "alpha"}, {ID: "beta"}}
-	out := &bytes.Buffer{}
-	got, err := pickModel(strings.NewReader("beta\n"), out, entries)
-	require.NoError(t, err)
-	assert.Equal(t, "beta", got)
-}
-
-func TestPickModel_RetriesOnInvalid(t *testing.T) {
-	entries := []modelEntry{{ID: "x"}}
-	out := &bytes.Buffer{}
-	got, err := pickModel(strings.NewReader("\n9\nnot-a-model\nx\n"), out, entries)
-	require.NoError(t, err)
-	assert.Equal(t, "x", got)
-	rendered := out.String()
-	assert.Contains(t, rendered, "Out of range")
-	assert.Contains(t, rendered, "Not a valid number")
-}
-
 func TestRunAdd_WithExplicitModel_NoNetwork(t *testing.T) {
 	initTest(t)
 
@@ -191,7 +162,7 @@ func findModelByName(cfg *config.Config, name string) *config.ModelConfig {
 	return nil
 }
 
-func TestRunAdd_FetchAndPick(t *testing.T) {
+func TestRunAdd_FetchListsModelsWhenModelMissing(t *testing.T) {
 	initTest(t)
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -206,17 +177,12 @@ func TestRunAdd_FetchAndPick(t *testing.T) {
 		apiKey:    "my-key",
 		alias:     defaultAliasName,
 		modelType: "openai-compatible",
-		stdin:     strings.NewReader("2\n"),
 		stdout:    out,
 	})
-	require.NoError(t, err)
-
-	cfg, err := config.LoadConfig(configPath)
-	require.NoError(t, err)
-	assert.Equal(t, defaultAliasName, cfg.Agents.Defaults.GetModelName())
-	added := findModelByName(cfg, defaultAliasName)
-	require.NotNil(t, added)
-	assert.Equal(t, "m2", added.Model)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "--model")
+	assert.Contains(t, out.String(), "m1")
+	assert.Contains(t, out.String(), "m2")
 }
 
 func TestRunAdd_UpsertsExistingAlias(t *testing.T) {

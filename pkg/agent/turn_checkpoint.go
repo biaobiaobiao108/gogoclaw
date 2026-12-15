@@ -40,9 +40,21 @@ func (ts *turnState) saveTurnCheckpoint(status, tool string) error {
 		return fmt.Errorf("agent loop is unavailable")
 	}
 	return al.updateTurnCheckpoint(store, ts.sessionKey, func(previous *session.TurnCheckpoint) error {
+		chatType := inferChatTypeFromSessionScope(ts.opts.Dispatch.SessionScope)
+		accountID := ""
+		if inbound := ts.opts.Dispatch.InboundContext; inbound != nil {
+			if inbound.ChatType != "" {
+				chatType = inbound.ChatType
+			}
+			accountID = inbound.Account
+		}
 		checkpoint := session.TurnCheckpoint{
 			TurnID: ts.turnID, Status: status, Iteration: ts.currentIteration(), Tool: tool,
 			ReplyTurnID: ts.opts.ResumeReplyTurnID,
+			Channel:     ts.channel,
+			ChatID:      ts.chatID,
+			ChatType:    chatType,
+			AccountID:   accountID,
 			EndReason:   string(ts.endReasonSnapshot()),
 			StartedAt:   ts.startedAt.UTC(), UpdatedAt: time.Now().UTC(),
 			Activities: ts.activitiesSnapshot(),
@@ -53,6 +65,20 @@ func (ts *turnState) saveTurnCheckpoint(status, tool string) error {
 		checkpoint.Deliveries = append([]session.TurnDelivery(nil), previous.Deliveries...)
 		checkpoint.Delivery = previous.Delivery
 		checkpoint.Approval = previous.Approval
+		if previous.TurnID == ts.turnID {
+			if checkpoint.Channel == "" {
+				checkpoint.Channel = previous.Channel
+			}
+			if checkpoint.ChatID == "" {
+				checkpoint.ChatID = previous.ChatID
+			}
+			if checkpoint.ChatType == "" {
+				checkpoint.ChatType = previous.ChatType
+			}
+			if checkpoint.AccountID == "" {
+				checkpoint.AccountID = previous.AccountID
+			}
+		}
 		starting := status == "running" && checkpoint.Iteration == 0
 		checkpoint.Iteration += ts.opts.ResumeIterationOffset
 		if ts.tools != nil {

@@ -26,6 +26,7 @@ func NormalizeOutboundMessage(msg OutboundMessage) OutboundMessage {
 	msg.Channel = strings.TrimSpace(msg.Channel)
 	msg.ChatID = strings.TrimSpace(msg.ChatID)
 	msg.ReplyToMessageID = strings.TrimSpace(msg.ReplyToMessageID)
+	msg.AuthorID = strings.TrimSpace(msg.AuthorID)
 	if msg.Context.Channel == "" {
 		msg.Context.Channel = msg.Channel
 	}

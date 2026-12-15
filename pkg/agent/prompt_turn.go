@@ -16,6 +16,7 @@ func promptBuildRequestForTurn(
 	media []string,
 	cfg *config.Config,
 ) PromptBuildRequest {
+	currentMessage = messageContentWithAuthorContext(currentMessage, ts.opts.Dispatch.InboundContext)
 	req := PromptBuildRequest{
 		History:           history,
 		Summary:           summary,

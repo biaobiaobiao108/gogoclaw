@@ -6,6 +6,7 @@ package delegation
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -15,6 +16,8 @@ import (
 	"time"
 
 	_ "modernc.org/sqlite"
+
+	"github.com/biaobiaobiao108/gogoclaw/pkg/fileutil"
 )
 
 const schema = `
@@ -34,10 +37,17 @@ CREATE TABLE IF NOT EXISTS delegation_tasks (
 	id TEXT PRIMARY KEY,
 	controller_key TEXT NOT NULL,
 	target_key TEXT NOT NULL,
+	bot TEXT NOT NULL DEFAULT '',
+	executor TEXT NOT NULL DEFAULT '',
+	origin_session TEXT NOT NULL DEFAULT '',
+	origin_channel TEXT NOT NULL DEFAULT '',
+	origin_chat_id TEXT NOT NULL DEFAULT '',
+	policy_json TEXT NOT NULL DEFAULT '{}',
 	instruction TEXT NOT NULL,
 	state TEXT NOT NULL,
 	result TEXT NOT NULL DEFAULT '',
 	error TEXT NOT NULL DEFAULT '',
+	paused_from TEXT NOT NULL DEFAULT '',
 	idempotency_key TEXT NOT NULL DEFAULT '',
 	pause_requested INTEGER NOT NULL DEFAULT 0,
 	cancel_requested INTEGER NOT NULL DEFAULT 0,
@@ -64,6 +74,23 @@ CREATE TABLE IF NOT EXISTS delegation_events (
 	created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS delegation_events_task ON delegation_events(task_id, id);
+CREATE TABLE IF NOT EXISTS resource_changes (
+	seq INTEGER PRIMARY KEY AUTOINCREMENT,
+	resource TEXT NOT NULL,
+	resource_id TEXT NOT NULL DEFAULT '',
+	version TEXT NOT NULL DEFAULT '',
+	changed_at INTEGER NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS resource_changes_delegation_insert
+AFTER INSERT ON delegation_tasks BEGIN
+	INSERT INTO resource_changes(resource, resource_id, version, changed_at)
+	VALUES('work', new.id, CAST(new.version AS TEXT), new.updated_at);
+END;
+CREATE TRIGGER IF NOT EXISTS resource_changes_delegation_update
+AFTER UPDATE ON delegation_tasks BEGIN
+	INSERT INTO resource_changes(resource, resource_id, version, changed_at)
+	VALUES('work', new.id, CAST(new.version AS TEXT), new.updated_at);
+END;
 `
 
 type SQLiteStore struct{ db *sql.DB }
@@ -85,11 +112,150 @@ func Open(dir string) (*SQLiteStore, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err = db.Exec(schema); err != nil {
+	info, statErr := os.Stat(path)
+	existingNonEmpty := statErr == nil && info.Size() > 0
+	if err = migrateDelegationSchema(db, path, existingNonEmpty); err != nil {
 		_ = db.Close()
-		return nil, fmt.Errorf("delegation schema: %w", err)
+		return nil, err
 	}
 	return &SQLiteStore{db: db}, nil
+}
+
+func migrateDelegationSchema(db *sql.DB, path string, existingNonEmpty bool) error {
+	needed, err := delegationMigrationNeeded(db)
+	if err != nil {
+		return fmt.Errorf("delegation schema check: %w", err)
+	}
+	if !needed {
+		return nil
+	}
+	lock, err := fileutil.AcquireFileLock(path + ".migration.lock")
+	if err != nil {
+		return fmt.Errorf("lock delegation schema migration: %w", err)
+	}
+	defer func() { _ = lock.Unlock() }()
+	needed, err = delegationMigrationNeeded(db)
+	if err != nil {
+		return fmt.Errorf("delegation schema recheck: %w", err)
+	}
+	if !needed {
+		return nil
+	}
+	if existingNonEmpty {
+		backup := path + ".before-migration-" + time.Now().UTC().Format("20060102T150405.000000000Z")
+		if _, err := db.Exec("VACUUM INTO ?", backup); err != nil {
+			return fmt.Errorf("backup sessions before delegation migration: %w", err)
+		}
+	}
+	tx, err := db.BeginTx(context.Background(), nil)
+	if err != nil {
+		return fmt.Errorf("begin delegation schema transaction: %w", err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(schema); err != nil {
+		return fmt.Errorf("delegation schema: %w", err)
+	}
+	if err := ensureDelegationTaskColumns(tx); err != nil {
+		return fmt.Errorf("delegation schema migration: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit delegation schema: %w", err)
+	}
+	return nil
+}
+
+func delegationMigrationNeeded(db *sql.DB) (bool, error) {
+	expected := []string{
+		"delegation_controllers", "delegation_links", "delegation_tasks",
+		"delegation_events", "resource_changes",
+		"resource_changes_delegation_insert", "resource_changes_delegation_update",
+	}
+	for _, name := range expected {
+		var found int
+		err := db.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE name = ?", name).Scan(&found)
+		if err != nil {
+			return false, err
+		}
+		if found == 0 {
+			return true, nil
+		}
+	}
+	rows, err := db.Query(`PRAGMA table_info(delegation_tasks)`)
+	if err != nil {
+		return false, err
+	}
+	columns := map[string]bool{}
+	for rows.Next() {
+		var cid, notNull, primaryKey int
+		var name, columnType string
+		var defaultValue any
+		if err = rows.Scan(&cid, &name, &columnType, &notNull, &defaultValue, &primaryKey); err != nil {
+			_ = rows.Close()
+			return false, err
+		}
+		columns[name] = true
+	}
+	if err = rows.Close(); err != nil {
+		return false, err
+	}
+	if err = rows.Err(); err != nil {
+		return false, err
+	}
+	for _, column := range []struct{ name, definition string }{
+		{"bot", "TEXT NOT NULL DEFAULT ''"},
+		{"executor", "TEXT NOT NULL DEFAULT ''"},
+		{"origin_session", "TEXT NOT NULL DEFAULT ''"},
+		{"origin_channel", "TEXT NOT NULL DEFAULT ''"},
+		{"origin_chat_id", "TEXT NOT NULL DEFAULT ''"},
+		{"policy_json", "TEXT NOT NULL DEFAULT '{}'"},
+		{"paused_from", "TEXT NOT NULL DEFAULT ''"},
+	} {
+		if !columns[column.name] {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func ensureDelegationTaskColumns(tx *sql.Tx) error {
+	rows, err := tx.Query(`PRAGMA table_info(delegation_tasks)`)
+	if err != nil {
+		return err
+	}
+	columns := map[string]bool{}
+	for rows.Next() {
+		var cid, notNull, primaryKey int
+		var name, columnType string
+		var defaultValue any
+		if err = rows.Scan(&cid, &name, &columnType, &notNull, &defaultValue, &primaryKey); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		columns[name] = true
+	}
+	if err = rows.Close(); err != nil {
+		return err
+	}
+	if err = rows.Err(); err != nil {
+		return err
+	}
+	for _, column := range []struct{ name, definition string }{
+		{"bot", "TEXT NOT NULL DEFAULT ''"},
+		{"executor", "TEXT NOT NULL DEFAULT ''"},
+		{"origin_session", "TEXT NOT NULL DEFAULT ''"},
+		{"origin_channel", "TEXT NOT NULL DEFAULT ''"},
+		{"origin_chat_id", "TEXT NOT NULL DEFAULT ''"},
+		{"policy_json", "TEXT NOT NULL DEFAULT '{}'"},
+		{"paused_from", "TEXT NOT NULL DEFAULT ''"},
+	} {
+		if columns[column.name] {
+			continue
+		}
+		if _, err = tx.Exec(`ALTER TABLE delegation_tasks ADD COLUMN ` + column.name + ` ` + column.definition); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *SQLiteStore) Close() error { return s.db.Close() }
@@ -164,14 +330,26 @@ func (s *SQLiteStore) Create(ctx context.Context, task Task, idempotency string)
 			return Task{}, false, err
 		}
 	}
-	var active int
-	if err = tx.QueryRowContext(ctx, `SELECT active FROM delegation_links WHERE controller_key = ? AND target_key = ?`, task.Controller, task.Target).Scan(&active); errors.Is(err, sql.ErrNoRows) || active == 0 {
-		return Task{}, false, ErrForbidden
-	} else if err != nil {
+	if task.OriginChannel == "" {
+		var active int
+		if err = tx.QueryRowContext(ctx, `SELECT active FROM delegation_links WHERE controller_key = ? AND target_key = ?`, task.Controller, task.Target).Scan(&active); errors.Is(err, sql.ErrNoRows) || active == 0 {
+			return Task{}, false, ErrForbidden
+		} else if err != nil {
+			return Task{}, false, err
+		}
+	}
+	policyJSON, err := json.Marshal(struct {
+		AllowedBots     []string `json:"allowed_bots,omitempty"`
+		AllowedTools    []string `json:"allowed_tools,omitempty"`
+		AllowedProjects []string `json:"allowed_projects,omitempty"`
+	}{
+		task.AllowedBots, task.AllowedTools, task.AllowedProjects,
+	})
+	if err != nil {
 		return Task{}, false, err
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO delegation_tasks(id, controller_key, target_key, instruction, state, idempotency_key, depth, version, created_at, updated_at)
-		VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, task.ID, task.Controller, task.Target, task.Instruction, task.State, idempotency, task.Depth, task.Version, unixMillis(task.CreatedAt), unixMillis(task.UpdatedAt))
+	_, err = tx.ExecContext(ctx, `INSERT INTO delegation_tasks(id, controller_key, target_key, bot, executor, origin_session, origin_channel, origin_chat_id, policy_json, instruction, state, idempotency_key, depth, version, created_at, updated_at)
+		VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, task.ID, task.Controller, task.Target, task.Bot, task.Executor, task.OriginSession, task.OriginChannel, task.OriginChatID, string(policyJSON), task.Instruction, task.State, idempotency, task.Depth, task.Version, unixMillis(task.CreatedAt), unixMillis(task.UpdatedAt))
 	if err != nil {
 		return Task{}, false, err
 	}
@@ -186,19 +364,33 @@ func (s *SQLiteStore) Create(ctx context.Context, task Task, idempotency string)
 
 func scanTask(scanner interface{ Scan(...any) error }) (Task, error) {
 	var t Task
-	var state string
+	var state, pausedFrom string
 	var created, updated int64
 	var pause, cancel int
 	var revoked int
-	err := scanner.Scan(&t.ID, &t.Controller, &t.Target, &t.Instruction, &state, &t.Result, &t.Error, &pause, &cancel, &revoked, &t.Depth, &t.Version, &created, &updated)
+	var policyJSON string
+	err := scanner.Scan(&t.ID, &t.Controller, &t.Target, &t.Bot, &t.Executor, &t.OriginSession, &t.OriginChannel, &t.OriginChatID, &policyJSON, &t.Instruction, &state, &t.Result, &t.Error, &pausedFrom, &pause, &cancel, &revoked, &t.Depth, &t.Version, &created, &updated)
 	t.State = State(state)
+	t.PausedFrom = State(pausedFrom)
 	t.PauseRequested, t.CancelRequested = pause != 0, cancel != 0
 	t.Revoked = revoked != 0
 	t.CreatedAt, t.UpdatedAt = fromMillis(created), fromMillis(updated)
+	if err == nil && policyJSON != "" {
+		var policy struct {
+			AllowedBots     []string `json:"allowed_bots"`
+			AllowedTools    []string `json:"allowed_tools"`
+			AllowedProjects []string `json:"allowed_projects"`
+		}
+		if decodeErr := json.Unmarshal([]byte(policyJSON), &policy); decodeErr != nil {
+			err = decodeErr
+		} else {
+			t.AllowedBots, t.AllowedTools, t.AllowedProjects = policy.AllowedBots, policy.AllowedTools, policy.AllowedProjects
+		}
+	}
 	return t, err
 }
 
-const taskColumns = `id, controller_key, target_key, instruction, state, result, error, pause_requested, cancel_requested, revoked, depth, version, created_at, updated_at`
+const taskColumns = `id, controller_key, target_key, bot, executor, origin_session, origin_channel, origin_chat_id, policy_json, instruction, state, result, error, paused_from, pause_requested, cancel_requested, revoked, depth, version, created_at, updated_at`
 
 func taskByID(ctx context.Context, q interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
@@ -225,8 +417,15 @@ func (s *SQLiteStore) List(ctx context.Context, f Filter) ([]Task, error) {
 		where = append(where, "target_key = ?")
 		args = append(args, f.Target)
 	}
+	if f.OriginChannel != "" {
+		where = append(where, "origin_channel = ?")
+		args = append(args, f.OriginChannel)
+	}
 	if f.NeedUser {
 		where = append(where, "state IN ('waiting_user','failed')")
+	}
+	if f.Unresolved {
+		where = append(where, "state IN ('waiting_user','failed','paused')")
 	}
 	args = append(args, f.Limit)
 	rows, err := s.db.QueryContext(ctx, `SELECT `+taskColumns+` FROM delegation_tasks WHERE `+strings.Join(where, " AND ")+` ORDER BY updated_at DESC, id DESC LIMIT ?`, args...)
@@ -284,13 +483,15 @@ func (s *SQLiteStore) Action(ctx context.Context, id, action string, version int
 	}
 	next := t.State
 	pause, cancel := 0, 0
+	retry := false
+	pausedFrom := t.PausedFrom
 	switch action {
 	case "pause":
 		switch t.State {
 		case StateQueued, StateAwaitingController, StateWaitingUser:
-			next = StatePaused
+			next, pausedFrom = StatePaused, t.State
 		case StateRunning:
-			pause, next = 1, t.State
+			pause, next, pausedFrom = 1, t.State, StateAwaitingController
 		default:
 			return Task{}, ErrNotReady
 		}
@@ -298,7 +499,11 @@ func (s *SQLiteStore) Action(ctx context.Context, id, action string, version int
 		if t.State != StatePaused {
 			return Task{}, ErrNotReady
 		}
-		next = StateAwaitingController
+		next = t.PausedFrom
+		if next != StateQueued && next != StateWaitingUser && next != StateAwaitingController {
+			next = StateAwaitingController
+		}
+		pausedFrom = ""
 	case "cancel":
 		if t.State == StateCompleted || t.State == StateFailed || t.State == StateStopped {
 			return Task{}, ErrNotReady
@@ -308,9 +513,26 @@ func (s *SQLiteStore) Action(ctx context.Context, id, action string, version int
 		} else {
 			next = StateStopped
 		}
+		pausedFrom = ""
+	case "retry":
+		if t.State != StateWaitingUser && t.State != StateFailed && t.State != StatePaused {
+			return Task{}, ErrNotReady
+		}
+		next = StateQueued
+		retry = true
+		pausedFrom = ""
+	case "complete":
+		if t.State != StateAwaitingController {
+			return Task{}, ErrNotReady
+		}
+		next = StateCompleted
 	}
 	now := time.Now().UTC()
-	_, err = tx.ExecContext(ctx, `UPDATE delegation_tasks SET state = ?, pause_requested = ?, cancel_requested = ?, version = version + 1, updated_at = ? WHERE id = ?`, next, pause, cancel, unixMillis(now), id)
+	if retry {
+		_, err = tx.ExecContext(ctx, `UPDATE delegation_tasks SET state = ?, paused_from = '', pause_requested = 0, cancel_requested = 0, revoked = 0, error = '', worker = '', version = version + 1, updated_at = ? WHERE id = ?`, next, unixMillis(now), id)
+	} else {
+		_, err = tx.ExecContext(ctx, `UPDATE delegation_tasks SET state = ?, paused_from = ?, pause_requested = ?, cancel_requested = ?, version = version + 1, updated_at = ? WHERE id = ?`, next, pausedFrom, pause, cancel, unixMillis(now), id)
+	}
 	if err != nil {
 		return Task{}, err
 	}
@@ -326,6 +548,11 @@ func (s *SQLiteStore) Action(ctx context.Context, id, action string, version int
 		return Task{}, err
 	}
 	t.State, t.PauseRequested, t.CancelRequested = next, pause != 0, cancel != 0
+	t.PausedFrom = State(pausedFrom)
+	if retry {
+		t.Error = ""
+		t.Revoked = false
+	}
 	t.Version++
 	t.UpdatedAt = now
 	return t, nil
@@ -397,7 +624,7 @@ func (s *SQLiteStore) InterruptTarget(ctx context.Context, target, actor string)
 		if value.state == "running" {
 			_, err = tx.ExecContext(ctx, `UPDATE delegation_tasks SET pause_requested = 1, version = version + 1, updated_at = ? WHERE id = ?`, unixMillis(now), value.id)
 		} else {
-			_, err = tx.ExecContext(ctx, `UPDATE delegation_tasks SET state = 'paused', version = version + 1, updated_at = ? WHERE id = ?`, unixMillis(now), value.id)
+			_, err = tx.ExecContext(ctx, `UPDATE delegation_tasks SET paused_from = state, state = 'paused', version = version + 1, updated_at = ? WHERE id = ?`, unixMillis(now), value.id)
 		}
 		if err != nil {
 			return err
@@ -417,8 +644,8 @@ func (s *SQLiteStore) Claim(ctx context.Context, worker string) (*Task, error) {
 	defer tx.Rollback()
 	var id string
 	err = tx.QueryRowContext(ctx, `SELECT t.id FROM delegation_tasks t
-		JOIN delegation_links l ON l.controller_key = t.controller_key AND l.target_key = t.target_key AND l.active = 1
-		WHERE t.state = 'queued' AND NOT EXISTS (
+		LEFT JOIN delegation_links l ON l.controller_key = t.controller_key AND l.target_key = t.target_key
+		WHERE t.state = 'queued' AND (l.active = 1 OR t.origin_channel != '') AND NOT EXISTS (
 			SELECT 1 FROM delegation_tasks running WHERE running.target_key = t.target_key AND running.state = 'running'
 		) ORDER BY t.created_at, t.id LIMIT 1`).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -458,18 +685,31 @@ func (s *SQLiteStore) Finish(ctx context.Context, req FinishRequest) (Task, erro
 		return Task{}, ErrNotReady
 	}
 	state := req.State
+	pausedFrom := ""
 	if t.CancelRequested {
 		state = StateStopped
 	} else if t.Revoked {
 		state = StateStopped
 	} else if t.PauseRequested {
 		state = StatePaused
+		if req.State == StateWaitingUser {
+			pausedFrom = string(StateWaitingUser)
+		} else {
+			pausedFrom = string(StateAwaitingController)
+		}
 	}
 	if state != StateAwaitingController && state != StateWaitingUser && state != StateFailed && state != StateStopped {
 		return Task{}, ErrInvalid
 	}
 	now := time.Now().UTC()
-	if _, err = tx.ExecContext(ctx, `UPDATE delegation_tasks SET state = ?, result = ?, error = ?, version = version + 1, updated_at = ?, worker = '' WHERE id = ?`, state, req.Result, req.Error, unixMillis(now), req.ID); err != nil {
+	executor := t.Executor
+	if executor == "" {
+		executor = t.Bot
+	}
+	if executor == "" {
+		executor = req.Worker
+	}
+	if _, err = tx.ExecContext(ctx, `UPDATE delegation_tasks SET state = ?, result = ?, error = ?, executor = ?, paused_from = ?, version = version + 1, updated_at = ?, worker = '' WHERE id = ?`, state, req.Result, req.Error, executor, pausedFrom, unixMillis(now), req.ID); err != nil {
 		return Task{}, err
 	}
 	if err = addEvent(ctx, tx, req.ID, "finished", string(state), now); err != nil {
@@ -478,7 +718,8 @@ func (s *SQLiteStore) Finish(ctx context.Context, req FinishRequest) (Task, erro
 	if err = tx.Commit(); err != nil {
 		return Task{}, err
 	}
-	t.State, t.Result, t.Error, t.UpdatedAt = state, req.Result, req.Error, now
+	t.State, t.Result, t.Error, t.Executor, t.UpdatedAt = state, req.Result, req.Error, executor, now
+	t.PausedFrom = State(pausedFrom)
 	t.Version++
 	return t, nil
 }

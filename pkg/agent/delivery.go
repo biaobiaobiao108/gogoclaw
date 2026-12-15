@@ -203,6 +203,19 @@ func (al *AgentLoop) publishTrackedOutbound(ctx context.Context, sessionKey stri
 	if msg.Content == "" {
 		return nil
 	}
+	agentID := strings.TrimSpace(msg.AgentID)
+	if agentID == "" {
+		if agent := al.agentForSession(sessionKey); agent != nil {
+			agentID = agent.ID
+		}
+	}
+	if err := al.ensureExternalDeliveryAllowed(agentID, msg.Context.Channel); err != nil {
+		return err
+	}
+	if msg.AuthorType == "" {
+		msg.AuthorType = deliveryAuthorType(al.runtimeSnapshot().cfg, msg.Context.Channel, agentID)
+		msg.AuthorID = agentID
+	}
 	msg = bus.NormalizeOutboundMessage(msg)
 	now := time.Now().UTC()
 	delivery := turnDeliveryFromOutbound(msg)
@@ -251,6 +264,16 @@ func (al *AgentLoop) publishTrackedOutbound(ctx context.Context, sessionKey stri
 		return fmt.Errorf("mark response delivered: %w", err)
 	}
 	return nil
+}
+
+func (al *AgentLoop) ensureExternalDeliveryAllowed(agentID, channel string) error {
+	if !bus.IsExternalMessagingChannel(channel) {
+		return nil
+	}
+	if isMainBotAgent(al.runtimeSnapshot().cfg, agentID) {
+		return nil
+	}
+	return fmt.Errorf("agent %q cannot deliver to external channel %q", agentID, channel)
 }
 
 func turnDeliveryFromOutbound(msg bus.OutboundMessage) session.TurnDelivery {

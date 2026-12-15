@@ -123,6 +123,8 @@ type processOptions struct {
 	UserMessage             string          // User message content (may include prefix)
 	ForcedSkills            []string        // Skills explicitly requested for this message
 	TurnProfile             config.EffectiveTurnProfile
+	ToolAllowlist           []string                // Optional task-scoped tool restriction
+	ProjectAllowlist        []string                // Optional task-scoped project restriction
 	SystemPromptOverride    string                  // Override the default system prompt (Used by SubTurns)
 	Media                   []string                // media:// refs from inbound message
 	Attachments             []bus.InboundAttachment // durable inbound attachments

@@ -132,6 +132,12 @@ function disconnectChatInternal({
 
 export async function connectChat() {
   if (
+    getChatState().conversationKind &&
+    getChatState().conversationKind !== "web"
+  ) {
+    return
+  }
+  if (
     store.get(gatewayAtom).status !== "running" ||
     needsActiveSessionHydration()
   ) {
@@ -161,7 +167,8 @@ export async function connectChat() {
 
     const wsScheme = window.location.protocol === "https:" ? "wss:" : "ws:"
     const wsUrl = `${wsScheme}//${window.location.host}/pico/ws`
-    const url = `${wsUrl}?session_id=${encodeURIComponent(sessionId)}`
+    const agentId = getChatState().activeAgentId
+    const url = `${wsUrl}?session_id=${encodeURIComponent(sessionId)}${agentId ? `&agent_id=${encodeURIComponent(agentId)}` : ""}`
     const socket = new WebSocket(url)
     let checkedInitialCompletion = false
 
@@ -962,9 +969,14 @@ export async function switchChatSession(sessionId: string, title?: string) {
       historyError: false,
     })
 
-    if (store.get(gatewayAtom).status === "running") {
+    if (
+      history.conversationKind === "web" &&
+      store.get(gatewayAtom).status === "running"
+    ) {
       setMaintainConnection(true)
       await connectChat()
+    } else if (history.conversationKind !== "web") {
+      setMaintainConnection(false)
     }
   } catch (error) {
     if (selection !== sessionSelectionGeneration) return
@@ -976,7 +988,7 @@ export async function switchChatSession(sessionId: string, title?: string) {
   }
 }
 
-export async function newChatSession(projectId?: string) {
+export async function newChatSession(projectId?: string, agentId?: string) {
   sessionSelectionRequest?.abort()
   sessionSelectionRequest = undefined
   sessionSelectionGeneration += 1
@@ -1001,6 +1013,10 @@ export async function newChatSession(projectId?: string) {
     isLoadingOlderHistory: false,
     historyError: false,
     activeProjectId: projectId || undefined,
+    activeAgentId: agentId || undefined,
+    activeSessionKey: undefined,
+    activeSessionChannel: undefined,
+    conversationKind: "web",
   })
 
   if (store.get(gatewayAtom).status === "running") {
@@ -1024,6 +1040,14 @@ export function initializeChatStore() {
       return
     }
     lastGatewayStatus = gatewayStatus
+
+    if (
+      getChatState().conversationKind &&
+      getChatState().conversationKind !== "web"
+    ) {
+      disconnectChatInternal({ clearDesiredConnection: true })
+      return
+    }
 
     if (gatewayStatus === "running") {
       setMaintainConnection(true)

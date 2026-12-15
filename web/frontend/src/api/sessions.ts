@@ -12,6 +12,7 @@ export interface SessionSummary {
   archived?: boolean
   project_id?: string
   project_name?: string
+  agent_id?: string
 }
 
 export interface SessionSearchResult extends SessionSummary {
@@ -57,11 +58,22 @@ export interface SessionListPage {
 
 export interface SessionDetail {
   id: string
+  session_key?: string
+  agent_id?: string
+  channel?: string
+  conversation_kind?: "web" | "channel" | "work"
   messages: {
     message_id?: string
     turn_id?: string
     role: "user" | "assistant"
-    author?: "main_bot"
+    author?:
+      | "main_bot"
+      | "internal_bot"
+      | "external_participant"
+      | "operator"
+      | "system"
+    author_id?: string
+    delivery_scope?: string
     content: string
     created_at?: string
     kind?: "normal" | "thought" | "tool_calls"
@@ -233,6 +245,25 @@ export async function setSessionFeedback(
   )
   if (!res.ok) {
     throw new Error(`Failed to save feedback: ${res.status}`)
+  }
+}
+
+export async function addOperatorInstruction(
+  sessionKey: string,
+  content: string,
+): Promise<void> {
+  const res = await launcherFetch(
+    `/api/sessions/${encodeURIComponent(sessionKey)}/instructions`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content }),
+    },
+  )
+  if (!res.ok) {
+    throw new Error(
+      (await res.text()) || `Failed to add instruction: ${res.status}`,
+    )
   }
 }
 

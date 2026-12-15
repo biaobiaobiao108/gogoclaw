@@ -1,6 +1,7 @@
 package pico
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/biaobiaobiao108/gogoclaw/pkg/identity"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/logger"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/memory"
+	"github.com/biaobiaobiao108/gogoclaw/pkg/session"
 )
 
 // handleMessage processes an inbound Pico Protocol message.
@@ -125,6 +127,9 @@ func (c *PicoChannel) handleApprovalRespond(pc *picoConn, msg PicoMessage) {
 	c.approvalMu.Lock()
 	sessionID, ok := c.approvalSessions[approvalID]
 	c.approvalMu.Unlock()
+	if !ok && c.approvalSession != nil {
+		sessionID, ok = c.approvalSession(c.ctx, approvalID)
+	}
 	if !ok || sessionID != pc.sessionID {
 		pc.writeJSON(newErrorWithPayload("approval_not_found", "approval request not found", map[string]any{"request_id": approvalID}))
 		return
@@ -137,8 +142,14 @@ func (c *PicoChannel) handleApprovalRespond(pc *picoConn, msg PicoMessage) {
 		Approve: approve,
 		Scope:   approval.Scope(scope),
 		Reason:  reason,
-		Channel: "pico",
-		ChatID:  "pico:" + pc.sessionID,
+	}
+	if session.IsExplicitSessionKey(pc.sessionID) {
+		// Channel and internal-work approvals keep their original durable session
+		// identity; the Pico connection is only the approval transport.
+		response.SessionKey = pc.sessionID
+	} else {
+		response.Channel = "pico"
+		response.ChatID = "pico:" + pc.sessionID
 	}
 	if err := c.approvalHandler(c.ctx, response); err != nil {
 		pc.writeJSON(newErrorWithPayload("approval_failed", err.Error(), map[string]any{"request_id": approvalID}))
@@ -230,6 +241,23 @@ func (c *PicoChannel) handleMessageSend(pc *picoConn, msg PicoMessage) {
 	}
 
 	sessionID := pc.sessionID
+	targetSessionKey := ""
+	if session.IsExplicitSessionKey(sessionID) {
+		meta, metaErr := inbox.GetSessionMeta(c.ctx, sessionID)
+		if metaErr != nil {
+			_ = pc.writeJSON(newErrorWithPayload("send_failed", metaErr.Error(), map[string]any{"request_id": msg.ID}))
+			return
+		}
+		var scope session.SessionScope
+		if len(meta.Scope) > 0 && json.Unmarshal(meta.Scope, &scope) == nil &&
+			!strings.EqualFold(strings.TrimSpace(scope.Channel), "pico") {
+			if taskAction == "" {
+				_ = pc.writeJSON(newErrorWithPayload("invalid_session", "explicit session keys only accept task actions", map[string]any{"request_id": msg.ID}))
+				return
+			}
+			targetSessionKey = sessionID
+		}
+	}
 
 	chatID := "pico:" + sessionID
 	senderID := "pico-user"
@@ -238,6 +266,9 @@ func (c *PicoChannel) handleMessageSend(pc *picoConn, msg PicoMessage) {
 		"platform":   "pico",
 		"session_id": sessionID,
 		"conn_id":    pc.id,
+	}
+	if pc.agentID != "" {
+		metadata["agent_id"] = pc.agentID
 	}
 	if projectID != "" && taskAction == "" && strings.TrimSpace(regenerateID) == "" && strings.TrimSpace(editID) == "" {
 		metadata[memory.PicoProjectMetadataKey] = projectID
@@ -284,9 +315,11 @@ func (c *PicoChannel) handleMessageSend(pc *picoConn, msg PicoMessage) {
 	inboundCtx.MessageID = requestID
 	inbound := bus.NormalizeInboundMessage(bus.InboundMessage{
 		Context: inboundCtx, Sender: sender, Content: content, Media: media, Attachments: attachments,
+		SessionKey: targetSessionKey,
 		MediaScope: channels.BuildMediaScope(c.Name(), chatID, requestID),
 	})
-	if (strings.TrimSpace(regenerateID) != "" || strings.TrimSpace(editID) != "" || taskAction == "resume_answer") &&
+	if targetSessionKey == "" &&
+		(strings.TrimSpace(regenerateID) != "" || strings.TrimSpace(editID) != "" || taskAction == "resume_answer") &&
 		c.sessionBusy != nil && c.sessionBusy(sessionID) {
 		status, err := inbox.PicoInboundStatus(c.ctx, c.Name(), sessionID, requestID)
 		if err != nil {

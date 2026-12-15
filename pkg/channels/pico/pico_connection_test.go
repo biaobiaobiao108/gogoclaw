@@ -2,16 +2,21 @@ package pico
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"path/filepath"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/biaobiaobiao108/gogoclaw/pkg/agent"
+	"github.com/biaobiaobiao108/gogoclaw/pkg/approval"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/bus"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/channels"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/config"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/memory"
+	"github.com/biaobiaobiao108/gogoclaw/pkg/providers"
+	"github.com/biaobiaobiao108/gogoclaw/pkg/session"
 )
 
 func TestHandleMessageSend_ForwardsMessageMetadata(t *testing.T) {
@@ -208,6 +213,190 @@ func TestPicoInboxAcknowledgesEditRetryDuringActiveTurn(t *testing.T) {
 	channel.handleMessageSend(client, request)
 	if result := mustReceivePicoMessage(t, received); result.Type != TypeError || result.Payload["code"] != "session_busy" {
 		t.Fatalf("unseen request response = %#v", result)
+	}
+}
+
+func TestPicoApprovalRespondResolvesDurableSessionAfterReconnect(t *testing.T) {
+	channel := newTestPicoChannel(t)
+	conn, received, cleanup := newTestPicoWebSocket(t)
+	defer cleanup()
+	var response approval.Response
+	channel.SetApprovalHandler(func(_ context.Context, got approval.Response) error {
+		response = got
+		return nil
+	})
+	channel.SetApprovalSessionResolver(func(_ context.Context, approvalID string) (string, bool) {
+		if approvalID == "approval-reconnected" {
+			return "sk_v1_durable", true
+		}
+		return "", false
+	})
+	channel.handleApprovalRespond(&picoConn{id: "reconnected", conn: conn, sessionID: "sk_v1_durable"}, PicoMessage{
+		Type: TypeApprovalRespond,
+		ID:   "approval-reconnected",
+		Payload: map[string]any{
+			"approve": true,
+			"scope":   "once",
+		},
+	})
+	ack := mustReceivePicoMessage(t, received)
+	if ack.Type != TypeApprovalAck || ack.Payload["approval_id"] != "approval-reconnected" {
+		t.Fatalf("approval acknowledgement = %#v", ack)
+	}
+	if response.ID != "approval-reconnected" || !response.Approve ||
+		response.SessionKey != "sk_v1_durable" || response.Channel != "" || response.ChatID != "" {
+		t.Fatalf("approval response = %#v", response)
+	}
+}
+
+type staticApprovalTestProvider struct{}
+
+func (staticApprovalTestProvider) Chat(
+	context.Context,
+	[]providers.Message,
+	[]providers.ToolDefinition,
+	string,
+	map[string]any,
+) (*providers.LLMResponse, error) {
+	return &providers.LLMResponse{Content: "ok", FinishReason: "stop"}, nil
+}
+
+func (staticApprovalTestProvider) GetDefaultModel() string { return "test-model" }
+
+func TestPicoApprovalRespondResolvesPersistedChannelApproval(t *testing.T) {
+	home := t.TempDir()
+	cfg := &config.Config{
+		Agents: config.AgentsConfig{
+			Defaults: config.AgentDefaults{
+				Workspace:         home,
+				ModelName:         "test-model",
+				MaxTokens:         4096,
+				MaxToolIterations: 10,
+			},
+		},
+	}
+	loop := agent.NewAgentLoop(cfg, bus.NewMessageBus(), staticApprovalTestProvider{})
+	t.Cleanup(loop.Close)
+	instance := loop.GetRegistry().GetDefaultAgent()
+	if instance == nil {
+		t.Fatal("expected default agent")
+	}
+	store, ok := instance.Sessions.(session.TurnCheckpointStore)
+	if !ok {
+		t.Fatal("session store does not support turn checkpoints")
+	}
+	const (
+		sessionKey = "sk_v1_channel_approval"
+		approvalID = "approval-channel-1"
+	)
+	if err := store.SetTurnCheckpoint(sessionKey, session.TurnCheckpoint{
+		TurnID: sessionKey,
+		Status: "awaiting_approval",
+		Approval: &approval.Request{
+			ID: approvalID, SessionKey: sessionKey, Channel: "telegram", ChatID: "telegram-chat-1",
+			Tool: "exec", Status: approval.StatusPending, ExpiresAt: time.Now().Add(time.Hour),
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	channel := newTestPicoChannel(t)
+	channel.SetApprovalHandler(loop.RespondApproval)
+	channel.SetApprovalSessionResolver(func(_ context.Context, approvalID string) (string, bool) {
+		return loop.ApprovalConnectionSession(approvalID)
+	})
+	conn, received, cleanup := newTestPicoWebSocket(t)
+	defer cleanup()
+	pc := &picoConn{id: "channel-approval", conn: conn, sessionID: sessionKey}
+	channel.addConnForTest(pc)
+	channel.handleApprovalRespond(pc, PicoMessage{
+		Type: TypeApprovalRespond,
+		ID:   approvalID,
+		Payload: map[string]any{
+			"approve": true,
+			"scope":   "once",
+		},
+	})
+	ack := mustReceivePicoMessage(t, received)
+	if ack.Type != TypeApprovalAck || ack.Payload["approval_id"] != approvalID {
+		t.Fatalf("approval acknowledgement = %#v", ack)
+	}
+	// A persisted approval has no live humanApprovals entry after restart, so
+	// this exercises the turn-checkpoint fallback through the Pico transport.
+	resolved, err := store.GetTurnCheckpoint(sessionKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resolved.Status != "ready_to_resume" || resolved.Approval == nil ||
+		resolved.Approval.Status != approval.StatusApproved || resolved.Approval.Scope != approval.ScopeOnce {
+		t.Fatalf("resolved checkpoint = %+v", resolved)
+	}
+}
+
+func TestExplicitChannelSessionAcceptsTaskActionsWithoutPicoBusyCheck(t *testing.T) {
+	for _, action := range []string{"stop", "resume_answer"} {
+		t.Run(action, func(t *testing.T) {
+			ctx := t.Context()
+			msgBus := bus.NewMessageBus()
+			defer msgBus.Close()
+			settings := &config.PicoSettings{}
+			settings.SetToken("test-token")
+			channel, err := NewPicoChannel(&config.Channel{Type: config.ChannelPico, Enabled: true}, settings, msgBus)
+			if err != nil {
+				t.Fatal(err)
+			}
+			channel.inboxDir = filepath.Join(t.TempDir(), "sessions")
+			if err := channel.Start(ctx); err != nil {
+				t.Fatal(err)
+			}
+			defer channel.Stop(ctx)
+			store, err := memory.OpenSQLiteStore(channel.inboxDir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sessionKey := "sk_v1_internal_task_session"
+			scope, _ := json.Marshal(session.SessionScope{
+				Version: session.ScopeVersionV1, AgentID: "support", Channel: "delegation",
+			})
+			if err := store.UpsertSessionMeta(ctx, sessionKey, scope, nil); err != nil {
+				_ = store.Close()
+				t.Fatal(err)
+			}
+			if err := store.Close(); err != nil {
+				t.Fatal(err)
+			}
+			busyCalled := false
+			channel.SetSessionBusyHandler(func(string) bool {
+				busyCalled = true
+				return true
+			})
+			conn, received, cleanup := newTestPicoWebSocket(t)
+			defer cleanup()
+			channel.handleMessageSend(&picoConn{id: "explicit", conn: conn, sessionID: sessionKey}, PicoMessage{
+				Type: TypeMessageSend, ID: "action-" + action,
+				Payload: map[string]any{"task_action": action},
+			})
+			if ack := mustReceivePicoMessage(t, received); ack.Type != TypeMessageAck || ack.Payload["status"] != "accepted" {
+				t.Fatalf("action acknowledgement = %#v", ack)
+			}
+			select {
+			case inbound := <-msgBus.InboundChan():
+				if inbound.SessionKey != sessionKey || inbound.Context.Raw["task_action"] != action {
+					t.Fatalf("inbound = %#v", inbound)
+				}
+				if action == "stop" && inbound.Content != "/stop" {
+					t.Fatalf("stop content = %q, want /stop", inbound.Content)
+				}
+				if action == "resume_answer" && inbound.Content != "" {
+					t.Fatalf("resume content = %q, want empty", inbound.Content)
+				}
+			case <-time.After(time.Second):
+				t.Fatal("task action was not dispatched")
+			}
+			if busyCalled {
+				t.Fatal("explicit channel session used the Pico session busy check")
+			}
+		})
 	}
 }
 

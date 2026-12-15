@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/biaobiaobiao108/gogoclaw/pkg/bus"
+	"github.com/biaobiaobiao108/gogoclaw/pkg/config"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/delegation"
 )
 
@@ -49,7 +51,12 @@ func TestConversationTasksToolUsesOnlyRegisteredController(t *testing.T) {
 	if err = json.Unmarshal([]byte(created.ForLLM), &task); err != nil {
 		t.Fatal(err)
 	}
-	state.opts.Dispatch.UserMessage = delegation.ResultNotificationPrefix + " Task ID: " + task.ID
+	state.opts.Dispatch.InboundContext = &bus.InboundContext{
+		AuthorType:    bus.AuthorInternalBot,
+		AuthorID:      "target",
+		DeliveryScope: bus.DeliveryScopeInternalModel,
+		Raw:           map[string]string{"task_id": task.ID},
+	}
 	redirected := tool.Execute(control, map[string]any{"action": "create", "target": "other", "instruction": "change another task"})
 	if !redirected.IsError || !strings.Contains(redirected.ForLLM, "cannot redirect") {
 		t.Fatalf("automatic follow-up redirected: %#v", redirected)
@@ -57,5 +64,55 @@ func TestConversationTasksToolUsesOnlyRegisteredController(t *testing.T) {
 	followup := tool.Execute(control, map[string]any{"action": "create", "instruction": "check the report"})
 	if followup.IsError || !strings.Contains(followup.ForLLM, `"target":"target"`) {
 		t.Fatalf("same-target follow-up = %#v", followup)
+	}
+}
+
+func TestChannelRequestCannotEnumerateChannelWork(t *testing.T) {
+	workspace := t.TempDir()
+	cfg := config.DefaultConfig()
+	cfg.Agents.List = []config.AgentConfig{{ID: "main", Default: true}, {ID: "support"}}
+	cfg.Channels["telegram"].InternalBots = config.FlexibleStringSlice{"support"}
+	tool := newConversationTasksToolWithConfig(workspace, cfg)
+	ctx := context.Background()
+	state := &turnState{sessionKey: "channel-session", channel: "telegram", chatID: "chat-1", agentID: "main"}
+	turnCtx := withTurnState(ctx, state)
+	created := tool.Execute(turnCtx, map[string]any{
+		"action": "create", "bot": "support", "instruction": "inspect the report", "idempotency_key": "request-1",
+	})
+	if created.IsError {
+		t.Fatalf("create = %#v", created)
+	}
+	var task delegation.Task
+	if err := json.Unmarshal([]byte(created.ForLLM), &task); err != nil {
+		t.Fatal(err)
+	}
+	if listed := tool.Execute(turnCtx, map[string]any{"action": "list"}); !listed.IsError {
+		t.Fatalf("channel request listed previous work: %#v", listed)
+	}
+	if fetched := tool.Execute(turnCtx, map[string]any{"action": "get", "task_id": task.ID}); !fetched.IsError {
+		t.Fatalf("channel request read previous work: %#v", fetched)
+	}
+
+	second := tool.Execute(turnCtx, map[string]any{
+		"action": "create", "bot": "support", "instruction": "prepare the appendix", "idempotency_key": "request-2",
+	})
+	if second.IsError {
+		t.Fatalf("second create = %#v", second)
+	}
+	var otherTask delegation.Task
+	if err := json.Unmarshal([]byte(second.ForLLM), &otherTask); err != nil {
+		t.Fatal(err)
+	}
+	state.opts.Dispatch.InboundContext = &bus.InboundContext{
+		AuthorType:    bus.AuthorInternalBot,
+		AuthorID:      "support",
+		DeliveryScope: bus.DeliveryScopeInternalModel,
+		Raw:           map[string]string{"task_id": task.ID},
+	}
+	if other := tool.Execute(turnCtx, map[string]any{"action": "get", "task_id": otherTask.ID}); !other.IsError {
+		t.Fatalf("task result read unrelated work: %#v", other)
+	}
+	if own := tool.Execute(turnCtx, map[string]any{"action": "get", "task_id": task.ID}); own.IsError {
+		t.Fatalf("task result did not read its own work: %#v", own)
 	}
 }

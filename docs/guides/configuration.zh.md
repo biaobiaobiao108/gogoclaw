@@ -25,7 +25,7 @@ GOGOCLAW_CONFIG=/etc/gogoclaw/production.json gogoclaw gateway
 # 在 /opt/gogoclaw 中存储所有数据运行 gogoclaw
 # 配置将从默认的 ~/.gogoclaw/config.json 加载
 # 工作区将在 /opt/gogoclaw/workspace 创建
-GOGOCLAW_HOME=/opt/gogoclaw gogoclaw agent
+GOGOCLAW_HOME=/opt/gogoclaw gogoclaw gateway
 
 # 同时使用两者进行完全自定义设置
 GOGOCLAW_HOME=/srv/gogoclaw GOGOCLAW_CONFIG=/srv/gogoclaw/main.json gogoclaw gateway

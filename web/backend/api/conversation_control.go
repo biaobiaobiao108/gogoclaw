@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/biaobiaobiao108/gogoclaw/pkg/config"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/delegation"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/memory"
 )
@@ -123,6 +124,35 @@ func (h *Handler) controlSessions(ctx context.Context) ([]controlSession, error)
 	return result, nil
 }
 
+func (h *Handler) sessionBelongsToMainBot(ctx context.Context, key string) bool {
+	dir, err := h.sessionsDir()
+	if err != nil {
+		return false
+	}
+	store, err := memory.OpenSQLiteStore(dir)
+	if err != nil {
+		return false
+	}
+	defer store.Close()
+	meta, err := store.GetSessionMeta(ctx, key)
+	if err != nil || len(meta.Scope) == 0 {
+		return false
+	}
+	var scope map[string]any
+	if json.Unmarshal(meta.Scope, &scope) != nil {
+		return false
+	}
+	mainBot := "main"
+	if cfg, cfgErr := config.LoadConfig(h.configPath); cfgErr == nil {
+		mainBot = cfg.Agents.MainBotID()
+	}
+	agentID := ""
+	if value, ok := scope["agent_id"].(string); ok {
+		agentID = strings.ToLower(strings.TrimSpace(value))
+	}
+	return agentID == "" || agentID == mainBot
+}
+
 func (h *Handler) requireControlWorkSession(ctx context.Context, key string) error {
 	sessions, err := h.controlSessions(ctx)
 	if err != nil {
@@ -130,6 +160,9 @@ func (h *Handler) requireControlWorkSession(ctx context.Context, key string) err
 	}
 	for _, session := range sessions {
 		if session.Key == key {
+			if !h.sessionBelongsToMainBot(ctx, key) {
+				return delegation.ErrForbidden
+			}
 			return nil
 		}
 	}
@@ -188,6 +221,10 @@ func (h *Handler) handleAttachControlTarget(w http.ResponseWriter, r *http.Reque
 		}
 	}
 	if !valid[body.Controller] || !valid[body.Target] {
+		controlError(w, delegation.ErrForbidden)
+		return
+	}
+	if !h.sessionBelongsToMainBot(r.Context(), body.Controller) {
 		controlError(w, delegation.ErrForbidden)
 		return
 	}

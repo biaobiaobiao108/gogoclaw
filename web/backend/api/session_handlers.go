@@ -15,6 +15,7 @@ import (
 
 	"github.com/biaobiaobiao108/gogoclaw/pkg/logger"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/memory"
+	"github.com/biaobiaobiao108/gogoclaw/pkg/session"
 )
 
 // handleListSessions returns a list of Pico session summaries.
@@ -128,7 +129,7 @@ func (h *Handler) handleGetSession(w http.ResponseWriter, r *http.Request) {
 		beforeLine = value
 	}
 
-	ref, refErr := h.findPicoJSONLSession(dir, sessionID)
+	ref, refErr := h.findReadableSession(dir, sessionID)
 	var sess sessionFile
 	var page sessionMessagesPage
 	err = refErr
@@ -181,10 +182,17 @@ func (h *Handler) handleGetSession(w http.ResponseWriter, r *http.Request) {
 	uiMeta := h.readChatUIMeta(dir)
 	item := buildSessionListItem(sessionID, sess, toolFeedbackMaxArgsLength)
 	applySessionMeta(&item, uiMeta.Sessions[sessionID])
-	projectID, projectName := "", ""
+	projectID, projectName, agentID, channelName := "", "", "", ""
 	if store, openErr := memory.OpenSQLiteStoreReadOnly(dir); openErr == nil {
 		if project, projectErr := store.SessionChatProject(r.Context(), sessionID); projectErr == nil && project != nil {
 			projectID, projectName = project.ID, project.Name
+		}
+		if meta, metaErr := store.GetSessionMeta(r.Context(), ref.Key); metaErr == nil && len(meta.Scope) > 0 {
+			var scope session.SessionScope
+			if json.Unmarshal(meta.Scope, &scope) == nil {
+				agentID = scope.AgentID
+				channelName = scope.Channel
+			}
 		}
 		_ = store.Close()
 	}
@@ -195,22 +203,44 @@ func (h *Handler) handleGetSession(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
+	sessionKey := ref.Key
+	if sessionKey == "" {
+		sessionKey = sess.Key
+	}
 	json.NewEncoder(w).Encode(map[string]any{
-		"id":           sessionID,
-		"title":        item.Title,
-		"messages":     messages,
-		"next_cursor":  page.NextCursor,
-		"has_more":     page.HasMore,
-		"summary":      sess.Summary,
-		"created":      sess.Created.Format(time.RFC3339),
-		"updated":      sess.Updated.Format(time.RFC3339),
-		"turn":         sess.Turn,
-		"turn_history": sess.TurnHistory,
-		"feedback":     uiMeta.Sessions[sessionID].Feedback,
-		"branches":     publicBranchGroups(branches),
-		"project_id":   projectID,
-		"project_name": projectName,
+		"id":                sessionID,
+		"session_key":       sessionKey,
+		"title":             item.Title,
+		"messages":          messages,
+		"next_cursor":       page.NextCursor,
+		"has_more":          page.HasMore,
+		"summary":           sess.Summary,
+		"created":           sess.Created.Format(time.RFC3339),
+		"updated":           sess.Updated.Format(time.RFC3339),
+		"turn":              sess.Turn,
+		"turn_history":      sess.TurnHistory,
+		"feedback":          uiMeta.Sessions[sessionID].Feedback,
+		"branches":          publicBranchGroups(branches),
+		"project_id":        projectID,
+		"project_name":      projectName,
+		"agent_id":          agentID,
+		"channel":           channelName,
+		"conversation_kind": conversationKindForChannel(channelName),
 	})
+}
+
+func conversationKindForChannel(channel string) string {
+	channel = strings.ToLower(strings.TrimSpace(channel))
+	switch {
+	case channel == "pico":
+		return "web"
+	case isExternalSessionScope(session.SessionScope{Channel: channel}):
+		return "channel"
+	case channel != "":
+		return "work"
+	default:
+		return "web"
+	}
 }
 
 func (h *Handler) loadSessionProjectSources(ctx context.Context, dir, sessionID string, messages []sessionChatMessage) map[string][]sessionChatProjectSource {

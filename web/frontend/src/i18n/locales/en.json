@@ -100,6 +100,8 @@
     "cancel": "Cancel"
   },
   "navigation": {
+    "inbox": "Inbox",
+    "bots": "Bots",
     "chat": "Chat",
     "model_group": "Models",
     "models": "Models",
@@ -114,6 +116,68 @@
     "config": "Config",
     "logs": "Logs",
     "usage": "Usage & Cost"
+  },
+  "workbench": {
+    "inbox": "Inbox",
+    "bots": "Bots",
+    "mainBot": "Main Bot",
+    "internalBot": "Internal Bot",
+    "channels": "Channels: {{channels}}",
+    "workCount": "{{working}} working, {{waiting}} waiting",
+    "chat": "Chat",
+    "markRead": "Mark read",
+    "inboxFailed": "Inbox could not be loaded.",
+    "inboxChanged": "An item changed. The inbox has been refreshed.",
+    "actionFailed": "The action failed. The inbox has been refreshed.",
+    "openFailed": "The conversation could not be opened.",
+    "inboxEmpty": "No unresolved items.",
+    "botsFailed": "Bots could not be loaded.",
+    "channel": "channel",
+    "channelConversation": "Channel conversation · Main Bot is the only external speaker on {{channel}}",
+    "workConversation": "Internal work conversation · read only",
+    "operatorInstruction": "Operator instruction",
+    "internalOnly": "internal context only",
+    "internalBotResult": "Internal Bot result · {{id}}",
+    "systemContext": "System context",
+    "externalParticipant": "External participant · {{id}}",
+    "participant": "participant",
+    "internalInstruction": "Internal instruction",
+    "internalInstructionHint": "Instructions enter Main Bot's model context only and are not sent to the channel.",
+    "internalInstructionPlaceholder": "Tell Main Bot how to handle the next reply…",
+    "internalInstructionSend": "Add instruction",
+    "internalInstructionFailed": "The instruction could not be added.",
+    "messageCount_one": "{{count}} message",
+    "messageCount_other": "{{count}} messages",
+    "item": {
+      "approval": "Approval required",
+      "work": "Work needs attention",
+      "interruption": "Work interrupted",
+      "channel_failure": "Channel delivery needs confirmation"
+    },
+    "kind": {
+      "conversation": "Channel conversation",
+      "approval": "Approval",
+      "work": "Work",
+      "interruption": "Interruption",
+      "channel_failure": "Channel delivery"
+    },
+    "action": {
+      "open": "Open",
+      "approve": "Approve",
+      "deny": "Deny",
+      "resumeReply": "Resume current reply",
+      "stopReply": "Stop current reply",
+      "retryWork": "Retry work",
+      "resumeWork": "Resume work",
+      "pauseWork": "Pause work",
+      "cancelWork": "Cancel delegation"
+    },
+    "status": {
+      "connected": "Channels connected",
+      "working": "Working",
+      "waiting": "Waiting",
+      "idle": "Idle"
+    }
   },
   "usage": {
     "days_one": "{{count}} day",
@@ -695,6 +759,22 @@
     }
   },
   "channels": {
+    "policy": {
+      "title": "Channel policy",
+      "description": "Applies to Main Bot turns entering through this channel. Agent and task permissions still apply.",
+      "loading": "Loading policy options…",
+      "loadError": "Policy options could not be loaded.",
+      "retry": "Retry",
+      "botsLabel": "Allowed internal Bots",
+      "botsHint": "Empty allows every internal Bot permitted by its own agent and task permissions.",
+      "toolsLabel": "Allowed tools",
+      "toolsHint": "Empty keeps the normal Main Bot and task tool permissions.",
+      "projectsLabel": "Allowed projects",
+      "projectsHint": "Empty keeps the normal project permissions.",
+      "noBots": "No internal Bots are configured.",
+      "noTools": "No tools are available.",
+      "noProjects": "No projects are configured."
+    },
     "field": {
       "accountId": "Account ID",
       "allowFrom": "Allowed senders",
@@ -1236,6 +1316,7 @@
     }
   },
   "control": {
+    "executor": "Executor: {{bot}}",
     "open": "Main Bot",
     "title": "Main Bot",
     "description": "Link work conversations you choose and supervise the tasks delegated to them.",
@@ -1254,9 +1335,10 @@
     "delegated": "Delegated work",
     "result": "Result produced by this task",
     "pause": "Pause",
-    "resume": "Allow follow-up",
-    "stop": "Stop",
-    "takeover": "Take over",
+    "resume": "Resume work",
+    "retry": "Retry work",
+    "cancelWork": "Cancel delegation",
+    "takeoverWork": "Take over internal work",
     "state": {
       "queued": "Queued",
       "running": "Running",

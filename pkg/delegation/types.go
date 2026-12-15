@@ -32,10 +32,19 @@ type Task struct {
 	ID              string    `json:"id"`
 	Controller      string    `json:"controller"`
 	Target          string    `json:"target"`
+	Bot             string    `json:"bot,omitempty"`
+	Executor        string    `json:"executor,omitempty"`
+	OriginSession   string    `json:"origin_session,omitempty"`
+	OriginChannel   string    `json:"origin_channel,omitempty"`
+	OriginChatID    string    `json:"origin_chat_id,omitempty"`
+	AllowedBots     []string  `json:"allowed_bots,omitempty"`
+	AllowedTools    []string  `json:"allowed_tools,omitempty"`
+	AllowedProjects []string  `json:"allowed_projects,omitempty"`
 	Instruction     string    `json:"instruction"`
 	State           State     `json:"state"`
 	Result          string    `json:"result,omitempty"`
 	Error           string    `json:"error,omitempty"`
+	PausedFrom      State     `json:"-"`
 	PauseRequested  bool      `json:"-"`
 	CancelRequested bool      `json:"-"`
 	Revoked         bool      `json:"revoked,omitempty"`
@@ -46,11 +55,18 @@ type Task struct {
 }
 
 type CreateRequest struct {
-	Controller     string
-	Target         string
-	Instruction    string
-	IdempotencyKey string
-	Depth          int
+	Controller      string
+	Target          string
+	Bot             string
+	OriginSession   string
+	OriginChannel   string
+	OriginChatID    string
+	AllowedBots     []string
+	AllowedTools    []string
+	AllowedProjects []string
+	Instruction     string
+	IdempotencyKey  string
+	Depth           int
 }
 
 type FinishRequest struct {
@@ -70,10 +86,12 @@ type Event struct {
 }
 
 type Filter struct {
-	Controller string
-	Target     string
-	NeedUser   bool
-	Limit      int
+	Controller    string
+	Target        string
+	OriginChannel string
+	NeedUser      bool
+	Unresolved    bool
+	Limit         int
 }
 
 type Target struct {

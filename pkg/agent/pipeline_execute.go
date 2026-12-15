@@ -201,7 +201,9 @@ toolLoop:
 							Parts:      parts,
 						}
 						if channelManager != nil && ts.channel != "" && !constants.IsInternalChannel(ts.channel) {
-							if err := channelManager.SendMedia(ctx, outboundMedia); err != nil {
+							if err := al.ensureExternalDeliveryAllowed(ts.agent.ID, ts.channel); err != nil {
+								hookResult = tools.ErrorResult(fmt.Sprintf("failed to deliver attachment: %v", err)).WithError(err)
+							} else if err := channelManager.SendMedia(ctx, outboundMedia); err != nil {
 								logger.WarnCF("agent", "Failed to deliver hook media",
 									map[string]any{
 										"agent_id": ts.agent.ID,
@@ -668,7 +670,9 @@ toolLoop:
 				Parts:      parts,
 			}
 			if channelManager != nil && ts.channel != "" && !constants.IsInternalChannel(ts.channel) {
-				if err := channelManager.SendMedia(ctx, outboundMedia); err != nil {
+				if err := al.ensureExternalDeliveryAllowed(ts.agent.ID, ts.channel); err != nil {
+					toolResult = tools.ErrorResult(fmt.Sprintf("failed to deliver attachment: %v", err)).WithError(err)
+				} else if err := channelManager.SendMedia(ctx, outboundMedia); err != nil {
 					logger.WarnCF("agent", "Failed to deliver handled tool media",
 						map[string]any{
 							"agent_id": ts.agent.ID,
@@ -735,12 +739,16 @@ toolLoop:
 			toolResult.ForUser != "" &&
 			(ts.opts.SendResponse || toolResult.ResponseHandled)
 		if shouldSendForUser {
-			al.bus.PublishOutbound(ctx, outboundMessageForTurn(ts, cfg.RedactDiagnostic(toolResult.ForUser)))
-			logger.DebugCF("agent", "Sent tool result to user",
-				map[string]any{
-					"tool":        toolName,
-					"content_len": len(toolResult.ForUser),
-				})
+			if err := al.ensureExternalDeliveryAllowed(ts.agent.ID, ts.channel); err != nil {
+				toolResult = tools.ErrorResult(fmt.Sprintf("failed to deliver tool result: %v", err)).WithError(err)
+			} else {
+				al.bus.PublishOutbound(ctx, outboundMessageForTurn(ts, cfg.RedactDiagnostic(toolResult.ForUser)))
+				logger.DebugCF("agent", "Sent tool result to user",
+					map[string]any{
+						"tool":        toolName,
+						"content_len": len(toolResult.ForUser),
+					})
+			}
 		}
 		contentForLLM := toolResult.ContentForLLM()
 

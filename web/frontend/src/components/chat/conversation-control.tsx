@@ -21,6 +21,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet"
+import { useResourceInvalidation } from "@/hooks/use-resource-invalidation"
 
 export function ConversationControl({ sessionId }: { sessionId: string }) {
   const { t } = useTranslation()
@@ -63,9 +64,17 @@ export function ConversationControl({ sessionId }: { sessionId: string }) {
   useEffect(() => {
     if (!open) return
     void refresh()
-    const timer = window.setInterval(() => void refresh(), 3000)
-    return () => window.clearInterval(timer)
   }, [open, refresh])
+  useResourceInvalidation((resources) => {
+    if (!open) return
+    if (
+      resources.some(
+        (item) => item.resource === "work" || item.resource === "session",
+      )
+    ) {
+      void refresh()
+    }
+  })
 
   const run = async (name: string, action: () => Promise<unknown>) => {
     setPending(name)
@@ -207,6 +216,13 @@ export function ConversationControl({ sessionId }: { sessionId: string }) {
                             ? t("control.submitted")
                             : t("control.delegated")}
                         </p>
+                        {(task.executor || task.bot) && (
+                          <p className="text-muted-foreground text-xs">
+                            {t("control.executor", {
+                              bot: task.executor || task.bot,
+                            })}
+                          </p>
+                        )}
                       </div>
                       <span className="bg-muted shrink-0 rounded-sm px-1.5 py-0.5 text-xs">
                         {stateLabel(task)}
@@ -259,6 +275,22 @@ export function ConversationControl({ sessionId }: { sessionId: string }) {
                           {t("control.resume")}
                         </Button>
                       )}
+                      {isController &&
+                        (task.state === "failed" ||
+                          task.state === "waiting_user") && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={Boolean(pending)}
+                            onClick={() =>
+                              void run(task.id, () =>
+                                actionControlTask(task, "retry"),
+                              )
+                            }
+                          >
+                            {t("control.retry")}
+                          </Button>
+                        )}
                       {!task.revoked &&
                         !["completed", "failed", "stopped"].includes(
                           task.state,
@@ -273,7 +305,7 @@ export function ConversationControl({ sessionId }: { sessionId: string }) {
                               )
                             }
                           >
-                            {t("control.stop")}
+                            {t("control.cancelWork")}
                           </Button>
                         )}
                       {!isController &&
@@ -289,7 +321,7 @@ export function ConversationControl({ sessionId }: { sessionId: string }) {
                               void run(task.id, () => takeoverControlTask(task))
                             }
                           >
-                            {t("control.takeover")}
+                            {t("control.takeoverWork")}
                           </Button>
                         )}
                     </div>

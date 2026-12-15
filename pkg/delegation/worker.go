@@ -28,10 +28,18 @@ type Worker struct {
 	interval time.Duration
 	execute  Executor
 	notify   Notifier
+	validate func(context.Context, Task) error
 }
 
 func NewWorker(service *Service, id string, execute Executor, notify Notifier) *Worker {
 	return &Worker{service: service, id: id, interval: time.Second, execute: execute, notify: notify}
+}
+
+// SetPolicyValidator rechecks revocable scope while work is running. A task
+// that no longer satisfies its channel policy stops as waiting_user instead of
+// continuing with a stale allowlist.
+func (w *Worker) SetPolicyValidator(validate func(context.Context, Task) error) {
+	w.validate = validate
 }
 
 func (w *Worker) Run(ctx context.Context) {
@@ -66,6 +74,12 @@ func (w *Worker) RunOnce(ctx context.Context) bool {
 	if task == nil {
 		return false
 	}
+	if w.validate != nil {
+		if err := w.validate(ctx, *task); err != nil {
+			_, _ = w.service.Finish(ctx, FinishRequest{ID: task.ID, State: StateWaitingUser, Error: err.Error(), Worker: w.id})
+			return true
+		}
+	}
 	executeCtx, cancelExecute := context.WithCancel(ctx)
 	defer cancelExecute()
 	resultCh := make(chan Execution, 1)
@@ -74,6 +88,7 @@ func (w *Worker) RunOnce(ctx context.Context) bool {
 	defer check.Stop()
 	var result Execution
 	interrupted := false
+	policyError := ""
 	for !interrupted {
 		select {
 		case result = <-resultCh:
@@ -82,6 +97,13 @@ func (w *Worker) RunOnce(ctx context.Context) bool {
 		case <-ctx.Done():
 			interrupted = true
 		case <-check.C:
+			if w.validate != nil {
+				if err := w.validate(ctx, *task); err != nil {
+					policyError = err.Error()
+					interrupted = true
+					break
+				}
+			}
 			requested, err := w.service.CancelRequested(ctx, task.ID)
 			if err != nil {
 				logger.WarnCF("delegation", "Failed to check task cancellation", map[string]any{"task_id": task.ID, "error": err.Error()})
@@ -104,8 +126,12 @@ executed:
 	if ctx.Err() != nil || interrupted {
 		// The instruction was already submitted. Preserve it as uncertain rather
 		// than requeueing an operation whose side effects may exist.
+		errorText := "执行被中断；结果尚未确认，不会自动重试。"
+		if policyError != "" {
+			errorText = policyError
+		}
 		if _, err := w.service.Finish(context.Background(), FinishRequest{
-			ID: task.ID, State: StateWaitingUser, Error: "执行被中断；结果尚未确认，不会自动重试。", Worker: w.id,
+			ID: task.ID, State: StateWaitingUser, Error: errorText, Worker: w.id,
 		}); err != nil {
 			logger.WarnCF("delegation", "Failed to preserve interrupted task", map[string]any{"task_id": task.ID, "error": err.Error()})
 		}

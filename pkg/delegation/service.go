@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
 )
 
 var (
@@ -63,29 +64,97 @@ func (s *Service) CanControl(ctx context.Context, key string) (bool, error) {
 func (s *Service) Create(ctx context.Context, req CreateRequest) (Task, error) {
 	req.Controller = strings.TrimSpace(req.Controller)
 	req.Target = strings.TrimSpace(req.Target)
+	req.Bot = strings.ToLower(strings.TrimSpace(req.Bot))
 	req.Instruction = strings.TrimSpace(req.Instruction)
-	if req.Controller == "" || req.Target == "" || req.Instruction == "" {
+	if req.Controller == "" || req.Instruction == "" {
 		return Task{}, ErrInvalid
 	}
-	if req.Controller == req.Target {
+	if req.IsChannelWork() {
+		if !validBotID(req.Bot) || req.Target != "" {
+			return Task{}, fmt.Errorf("%w: channel work must name one allowed bot and create an isolated target", ErrInvalid)
+		}
+		if len(req.AllowedBots) > 0 && !containsFold(req.AllowedBots, req.Bot) {
+			return Task{}, ErrForbidden
+		}
+	} else if req.Target == "" {
+		return Task{}, ErrInvalid
+	}
+	if req.Target != "" && req.Controller == req.Target {
 		return Task{}, fmt.Errorf("%w: a conversation cannot control itself", ErrInvalid)
 	}
-	ok, err := s.store.IsController(ctx, req.Controller)
-	if err != nil {
-		return Task{}, err
-	}
-	if !ok {
-		return Task{}, ErrForbidden
+	if !req.IsChannelWork() {
+		ok, err := s.store.IsController(ctx, req.Controller)
+		if err != nil {
+			return Task{}, err
+		}
+		if !ok {
+			return Task{}, ErrForbidden
+		}
 	}
 	now := time.Now().UTC()
+	id := newID()
+	target := req.Target
+	if req.IsChannelWork() {
+		// A channel task gets a one-task session owned by its executor. It
+		// cannot address an existing conversation or inherit channel history.
+		target = "agent:" + req.Bot + ":work:" + id
+	}
 	task := Task{
-		ID: newID(), Controller: req.Controller, Target: req.Target,
+		ID: id, Controller: req.Controller, Target: target,
+		Bot: req.Bot, OriginSession: strings.TrimSpace(req.OriginSession),
+		OriginChannel: strings.TrimSpace(req.OriginChannel), OriginChatID: strings.TrimSpace(req.OriginChatID),
+		AllowedBots: cloneStrings(req.AllowedBots), AllowedTools: cloneStrings(req.AllowedTools), AllowedProjects: cloneStrings(req.AllowedProjects),
 		Instruction: req.Instruction, State: StateQueued, Version: 1,
 		Depth:     req.Depth,
 		CreatedAt: now, UpdatedAt: now,
 	}
 	created, _, err := s.store.Create(ctx, task, strings.TrimSpace(req.IdempotencyKey))
 	return created, err
+}
+
+func (r CreateRequest) IsChannelWork() bool {
+	return strings.TrimSpace(r.OriginChannel) != ""
+}
+
+func validBotID(value string) bool {
+	if value == "" || len(value) > 64 {
+		return false
+	}
+	for _, r := range value {
+		if !(unicode.IsLetter(r) || unicode.IsDigit(r) || r == '-' || r == '_') {
+			return false
+		}
+	}
+	return true
+}
+
+func cloneStrings(values []string) []string {
+	if len(values) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(values))
+	seen := map[string]bool{}
+	for _, value := range values {
+		value = strings.ToLower(strings.TrimSpace(value))
+		if value == "" || seen[value] {
+			continue
+		}
+		seen[value] = true
+		out = append(out, value)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+func containsFold(values []string, target string) bool {
+	for _, value := range values {
+		if strings.EqualFold(strings.TrimSpace(value), target) {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Service) List(ctx context.Context, filter Filter) ([]Task, error) {
@@ -108,11 +177,15 @@ func (s *Service) Events(ctx context.Context, id string, after int64) ([]Event, 
 
 func (s *Service) Action(ctx context.Context, id, action string, version int64) (Task, error) {
 	switch action {
-	case "pause", "resume", "cancel":
+	case "pause", "resume", "cancel", "retry":
 	default:
 		return Task{}, ErrInvalid
 	}
 	return s.store.Action(ctx, id, action, version, "user")
+}
+
+func (s *Service) CompleteResult(ctx context.Context, id string, version int64) (Task, error) {
+	return s.store.Action(ctx, id, "complete", version, "main_bot")
 }
 
 // Takeover is triggered by a user message in the target conversation. It

@@ -55,8 +55,8 @@ func TestStyleUsageTokensContainsTokens(t *testing.T) {
 		contains []string // substrings that must appear in plain output
 	}{
 		{
-			"gogoclaw agent <message>",
-			[]string{"gogoclaw agent", "<message>"},
+			"gogoclaw status <message>",
+			[]string{"gogoclaw status", "<message>"},
 		},
 		{
 			"gogoclaw [command] [flags]",

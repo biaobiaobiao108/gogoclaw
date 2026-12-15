@@ -100,6 +100,8 @@
     "cancel": "取消"
   },
   "navigation": {
+    "inbox": "收件箱",
+    "bots": "Bot",
     "chat": "对话",
     "model_group": "模型",
     "models": "模型",
@@ -114,6 +116,68 @@
     "config": "配置",
     "logs": "日志",
     "usage": "用量与成本"
+  },
+  "workbench": {
+    "inbox": "收件箱",
+    "bots": "Bot",
+    "mainBot": "主 Bot",
+    "internalBot": "内部 Bot",
+    "channels": "已连接频道：{{channels}}",
+    "workCount": "{{working}} 项执行中，{{waiting}} 项等待中",
+    "chat": "发消息",
+    "markRead": "标为已读",
+    "inboxFailed": "收件箱加载失败。",
+    "inboxChanged": "事项已变化，收件箱已刷新。",
+    "actionFailed": "操作失败，收件箱已刷新。",
+    "openFailed": "无法打开该对话。",
+    "inboxEmpty": "没有未解决的事项。",
+    "botsFailed": "Bot 加载失败。",
+    "channel": "频道",
+    "channelConversation": "频道对话 · {{channel}} 上只有主 Bot 对外回复",
+    "workConversation": "内部工作对话 · 只读",
+    "operatorInstruction": "操作者内部指示",
+    "internalOnly": "只进入内部上下文",
+    "internalBotResult": "内部 Bot 结果 · {{id}}",
+    "systemContext": "系统上下文",
+    "externalParticipant": "外部参与者 · {{id}}",
+    "participant": "参与者",
+    "internalInstruction": "添加内部指示",
+    "internalInstructionHint": "指示只进入主 Bot 的模型上下文，不会发送到频道。",
+    "internalInstructionPlaceholder": "告诉主 Bot 如何处理下一次回复…",
+    "internalInstructionSend": "添加指示",
+    "internalInstructionFailed": "无法添加内部指示。",
+    "messageCount_one": "{{count}} 条消息",
+    "messageCount_other": "{{count}} 条消息",
+    "item": {
+      "approval": "需要审批",
+      "work": "工作需要处理",
+      "interruption": "工作已中断",
+      "channel_failure": "频道投递需要确认"
+    },
+    "kind": {
+      "conversation": "频道对话",
+      "approval": "审批",
+      "work": "工作",
+      "interruption": "中断",
+      "channel_failure": "频道投递"
+    },
+    "action": {
+      "open": "打开",
+      "approve": "批准",
+      "deny": "拒绝",
+      "resumeReply": "恢复当前回复",
+      "stopReply": "停止当前回复",
+      "retryWork": "重试工作",
+      "resumeWork": "继续工作",
+      "pauseWork": "暂停工作",
+      "cancelWork": "取消整个委托"
+    },
+    "status": {
+      "connected": "频道已连接",
+      "working": "执行中",
+      "waiting": "等待中",
+      "idle": "空闲"
+    }
   },
   "usage": {
     "days_one": "{{count}} 天",
@@ -695,6 +759,22 @@
     }
   },
   "channels": {
+    "policy": {
+      "title": "频道策略",
+      "description": "作用于经此频道进入的主 Bot 回合；Bot 自身和任务的权限仍然生效。",
+      "loading": "正在加载策略选项…",
+      "loadError": "策略选项加载失败。",
+      "retry": "重试",
+      "botsLabel": "允许使用的内部 Bot",
+      "botsHint": "留空时不额外限制，可由该 Bot 自身和任务权限允许的内部 Bot 处理。",
+      "toolsLabel": "允许使用的工具",
+      "toolsHint": "留空时沿用主 Bot 与任务的正常工具权限。",
+      "projectsLabel": "允许使用的项目",
+      "projectsHint": "留空时沿用正常的项目权限。",
+      "noBots": "尚未配置内部 Bot。",
+      "noTools": "当前没有可用工具。",
+      "noProjects": "尚未配置项目。"
+    },
     "field": {
       "accountId": "账号 ID",
       "allowFrom": "允许的来源",
@@ -1236,6 +1316,7 @@
     }
   },
   "control": {
+    "executor": "执行 Bot：{{bot}}",
     "open": "主 Bot",
     "title": "主 Bot",
     "description": "关联你选择的工作对话，管理交给这些对话的任务。",
@@ -1254,9 +1335,10 @@
     "delegated": "委托工作",
     "result": "这项任务产生的结果",
     "pause": "暂停",
-    "resume": "允许继续",
-    "stop": "停止",
-    "takeover": "接管",
+    "resume": "继续工作",
+    "retry": "重试工作",
+    "cancelWork": "取消整个委托",
+    "takeoverWork": "接管内部工作",
     "state": {
       "queued": "排队中",
       "running": "执行中",

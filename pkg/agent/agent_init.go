@@ -132,7 +132,7 @@ func registerSharedTools(
 	allowReadPaths := buildAllowReadPatterns(cfg)
 	for _, agentID := range registry.ListAgentIDs() {
 		if agent, ok := registry.GetAgent(agentID); ok {
-			agent.Tools.Register(newConversationTasksTool(cfg.WorkspacePath()))
+			agent.Tools.Register(newConversationTasksToolWithConfig(cfg.WorkspacePath(), cfg))
 		}
 	}
 	var ttsProvider tts.TTSProvider
@@ -200,6 +200,10 @@ func registerSharedTools(
 				mediaParts []bus.MediaPart,
 			) error {
 				runtime := al.runtimeSnapshot()
+				toolAgentID := tools.ToolAgentID(ctx)
+				if bus.IsExternalMessagingChannel(channel) && !isMainBotAgent(runtime.cfg, toolAgentID) {
+					return fmt.Errorf("only the main bot may send to external channels")
+				}
 				channelManager := runtime.channelManager
 				outboundCtx := bus.NewOutboundContext(channel, chatID, replyToMessageID)
 				outboundAgentID, outboundSessionKey, outboundScope := outboundTurnMetadata(
@@ -207,6 +211,9 @@ func registerSharedTools(
 					tools.ToolSessionKey(ctx),
 					tools.ToolSessionScope(ctx),
 				)
+				if channel == "pico" && !isMainBotAgent(runtime.cfg, toolAgentID) {
+					return fmt.Errorf("internal bots cannot send into another Web conversation")
+				}
 				if len(mediaParts) > 0 {
 					outboundMedia := bus.OutboundMediaMessage{
 						Channel:    channel,
@@ -229,11 +236,13 @@ func registerSharedTools(
 					ChatID:           chatID,
 					Context:          outboundCtx,
 					AgentID:          outboundAgentID,
+					AuthorType:       deliveryAuthorType(runtime.cfg, channel, outboundAgentID),
 					SessionKey:       outboundSessionKey,
 					Scope:            outboundScope,
 					Content:          content,
 					ReplyToMessageID: replyToMessageID,
 				}
+				outboundMessage.AuthorID = outboundAgentID
 				if channelManager != nil && channel != "" {
 					if al.tracksPlatformDelivery(outboundSessionKey, channel) {
 						return al.sendTrackedPlatformMessage(ctx, outboundMessage, channelManager.SendMessage)
@@ -249,6 +258,9 @@ func registerSharedTools(
 		if cfg.Tools.IsToolEnabled("reaction") {
 			reactionTool := tools.NewReactionTool()
 			reactionTool.SetReactionCallback(func(ctx context.Context, channel, chatID, messageID string) error {
+				if !isMainBotAgent(al.runtimeSnapshot().cfg, tools.ToolAgentID(ctx)) {
+					return fmt.Errorf("only the main bot may manage channel reactions")
+				}
 				channelManager := al.runtimeSnapshot().channelManager
 				if channelManager == nil {
 					return fmt.Errorf("channel manager not configured")

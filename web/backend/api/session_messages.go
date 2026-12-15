@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/biaobiaobiao108/gogoclaw/pkg/bus"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/delegation"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/providers"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/providers/messageutil"
@@ -116,26 +117,39 @@ func sessionTranscriptMessages(
 			continue
 
 		case "user":
-			if strings.HasPrefix(strings.TrimSpace(msg.Content), delegation.ResultNotificationPrefix) {
-				continue
-			}
 			pendingSources = pendingSources[:0]
 			content := msg.Content
-			author := ""
-			if strings.HasPrefix(strings.TrimSpace(content), delegation.InstructionPrefix) {
-				content = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(content), delegation.InstructionPrefix))
-				author = "main_bot"
+			author := msg.AuthorType
+			deliveryScope := msg.DeliveryScope
+			if author == "" {
+				// Pre-author records kept their old display boundary. New records
+				// always carry explicit author and delivery metadata.
+				switch {
+				case strings.HasPrefix(strings.TrimSpace(content), delegation.InstructionPrefix):
+					content = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(content), delegation.InstructionPrefix))
+					author = "main_bot"
+					deliveryScope = bus.DeliveryScopeInternalModel
+				case strings.HasPrefix(strings.TrimSpace(content), delegation.ResultNotificationPrefix):
+					author = "system"
+					deliveryScope = bus.DeliveryScopeInternalModel
+				}
+			}
+			if author == "" {
+				author = "external_participant"
 			}
 			chatMsg := sessionChatMessage{
-				ID:          msg.ID,
-				Role:        "user",
-				TurnID:      msg.SteeringTurnID,
-				Content:     content,
-				Author:      author,
-				ModelName:   msg.ModelName,
-				CreatedAt:   msg.CreatedAt,
-				Media:       append([]string(nil), msg.Media...),
-				Attachments: attachments,
+				ID:            msg.ID,
+				Role:          "user",
+				TurnID:        msg.SteeringTurnID,
+				Content:       content,
+				Author:        author,
+				AuthorType:    author,
+				AuthorID:      msg.AuthorID,
+				DeliveryScope: deliveryScope,
+				ModelName:     msg.ModelName,
+				CreatedAt:     msg.CreatedAt,
+				Media:         append([]string(nil), msg.Media...),
+				Attachments:   attachments,
 			}
 			if sessionChatMessageVisible(chatMsg) {
 				transcript = append(transcript, chatMsg)
@@ -181,6 +195,9 @@ func sessionTranscriptMessages(
 				Role:        "assistant",
 				TurnID:      turnID,
 				Content:     content,
+				Author:      msg.AuthorType,
+				AuthorType:  msg.AuthorType,
+				AuthorID:    msg.AuthorID,
 				ModelName:   msg.ModelName,
 				CreatedAt:   msg.CreatedAt,
 				Media:       append([]string(nil), msg.Media...),

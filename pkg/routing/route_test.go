@@ -46,6 +46,45 @@ func TestResolveRoute_DefaultAgent_NoBindings(t *testing.T) {
 	}
 }
 
+func TestResolveRoute_ExternalChannelsAlwaysUseMainBot(t *testing.T) {
+	cfg := testConfig([]config.AgentConfig{
+		{ID: "alpha", Default: true},
+		{ID: "support"},
+	})
+	cfg.Agents.MainBot = "alpha"
+	cfg.Agents.Dispatch = &config.DispatchConfig{
+		Rules: []config.DispatchRule{{
+			Agent: "support",
+			When:  config.DispatchSelector{Channel: "telegram"},
+		}},
+	}
+	route := NewRouteResolver(cfg).ResolveRoute(bus.InboundContext{
+		Channel: "telegram", ChatType: "direct", SenderID: "user1",
+	})
+	if route.AgentID != "alpha" || route.MainBotID != "alpha" || !route.External {
+		t.Fatalf("route = %#v, want the configured main bot on an external channel", route)
+	}
+}
+
+func TestResolveRoute_WebChannelCanSelectInternalBot(t *testing.T) {
+	cfg := testConfig([]config.AgentConfig{
+		{ID: "main", Default: true},
+		{ID: "support"},
+	})
+	cfg.Agents.Dispatch = &config.DispatchConfig{
+		Rules: []config.DispatchRule{{
+			Agent: "support",
+			When:  config.DispatchSelector{Channel: "pico"},
+		}},
+	}
+	route := NewRouteResolver(cfg).ResolveRoute(bus.InboundContext{
+		Channel: "pico", ChatType: "direct", SenderID: "pico-user",
+	})
+	if route.AgentID != "support" || route.External {
+		t.Fatalf("route = %#v, want the internal bot selected by the Web rule", route)
+	}
+}
+
 func TestResolveRoute_UsesNormalizedInboundContextFields(t *testing.T) {
 	cfg := testConfig([]config.AgentConfig{{ID: "sales", Default: true}})
 	r := NewRouteResolver(cfg)
@@ -107,8 +146,8 @@ func TestResolveRoute_DispatchFirstMatchWins(t *testing.T) {
 		SenderID: "12345",
 	})
 
-	if route.AgentID != "support" {
-		t.Fatalf("AgentID = %q, want support", route.AgentID)
+	if route.AgentID != "main" {
+		t.Fatalf("AgentID = %q, want main", route.AgentID)
 	}
 	if route.MatchedBy != "dispatch.rule:support-group" {
 		t.Fatalf("MatchedBy = %q, want dispatch.rule:support-group", route.MatchedBy)
@@ -143,8 +182,8 @@ func TestResolveRoute_DispatchOverridesSessionDimensions(t *testing.T) {
 		SenderID: "user-1",
 	})
 
-	if route.AgentID != "support" {
-		t.Fatalf("AgentID = %q, want support", route.AgentID)
+	if route.AgentID != "main" {
+		t.Fatalf("AgentID = %q, want main", route.AgentID)
 	}
 	if got := route.SessionPolicy.Dimensions; len(got) != 2 || got[0] != "chat" || got[1] != "sender" {
 		t.Fatalf("SessionPolicy.Dimensions = %v, want [chat sender]", got)
@@ -182,8 +221,8 @@ func TestResolveRoute_DispatchMentionedRule(t *testing.T) {
 		Mentioned: true,
 	})
 
-	if route.AgentID != "support" {
-		t.Fatalf("AgentID = %q, want support", route.AgentID)
+	if route.AgentID != "main" {
+		t.Fatalf("AgentID = %q, want main", route.AgentID)
 	}
 }
 

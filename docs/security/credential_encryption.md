@@ -15,9 +15,10 @@ export GOGOCLAW_KEY_PASSPHRASE="your-passphrase"
 
 **2. Encrypt an API key**
 
-Run `gogoclaw onboard` — it prompts for your passphrase and generates the SSH key,
-then automatically re-encrypts any plaintext `api_key` entries in your config on
-the next `SaveConfig` call. The resulting value will look like:
+Provide an SSH private key at `~/.ssh/gogoclaw_ed25519.key` or set
+`GOGOCLAW_SSH_KEY_PATH`. GoGoClaw does not prompt for input during startup;
+the next `SaveConfig` call rewrites any plaintext `api_key` entries in your
+config using the passphrase and key. The resulting value will look like:
 
 ```
 enc://v2:AAAA...base64...
@@ -134,11 +135,11 @@ If `GOGOCLAW_SSH_KEY_PATH` is not set, GoGoClaw looks for the gogoclaw-specific 
 ```
 
 This dedicated file avoids conflicts with the user's existing SSH keys.
-Run `gogoclaw onboard` to generate it automatically.
+Create or provision the key file before enabling encrypted configuration values.
 
 `os.UserHomeDir()` is used for cross-platform home directory resolution (reads `USERPROFILE` on Windows, `HOME` on Unix/macOS).
 
-> **Note:** An SSH key file is required for credential encryption. If no key is found and `GOGOCLAW_SSH_KEY_PATH` is not set, encryption/decryption will fail. Run `gogoclaw onboard` to generate the key automatically.
+> **Note:** An SSH key file is required for credential encryption. If no key is found and `GOGOCLAW_SSH_KEY_PATH` is not set, encryption/decryption will fail.
 
 ---
 
@@ -156,7 +157,7 @@ Legacy `enc://` values remain readable after migration. The next configuration s
 
 ## Security Considerations
 
-- **Both passphrase and SSH key are required.** Losing either input prevents decryption. Run `gogoclaw onboard` to generate the SSH key if it does not exist.
+- **Both passphrase and SSH key are required.** Losing either input prevents decryption.
 - **The passphrase remains a security boundary.** If the config and SSH key leak together, use of a high-entropy, independent passphrase is what makes offline guessing impractical.
 - **The SSH key is read-only at runtime.** GoGoClaw never writes to or modifies the SSH key file.
 - **Plaintext keys remain supported.** Existing configs without `enc://` are unaffected.

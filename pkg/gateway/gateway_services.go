@@ -233,6 +233,7 @@ func configurePicoChannel(agentLoop *agent.AgentLoop, channel channels.Channel) 
 	}
 	if approvalChannel, ok := channel.(interface {
 		SetApprovalHandler(func(context.Context, approval.Response) error)
+		SetApprovalSessionResolver(func(context.Context, string) (string, bool))
 		SendApprovalRequest(context.Context, approval.Request) error
 		SetDeliveryAckHandler(func(context.Context, string, string, string) error)
 		SetBranchHandler(func(context.Context, string, string) error)
@@ -240,6 +241,9 @@ func configurePicoChannel(agentLoop *agent.AgentLoop, channel channels.Channel) 
 		SetAttachmentResolver(func(string, string) (string, int64, error))
 	}); ok {
 		approvalChannel.SetApprovalHandler(agentLoop.RespondApproval)
+		approvalChannel.SetApprovalSessionResolver(func(_ context.Context, approvalID string) (string, bool) {
+			return agentLoop.ApprovalConnectionSession(approvalID)
+		})
 		agentLoop.SetApprovalNotifier(approvalChannel.SendApprovalRequest)
 		approvalChannel.SetDeliveryAckHandler(agentLoop.AcknowledgeDelivery)
 		approvalChannel.SetBranchHandler(agentLoop.SelectBranch)

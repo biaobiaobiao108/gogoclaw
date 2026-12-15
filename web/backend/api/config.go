@@ -228,6 +228,7 @@ func (h *Handler) handlePatchConfig(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, fmt.Sprintf("Failed to save config: %v", err), http.StatusInternalServerError)
 		return
 	}
+	h.recordResourceChange(r.Context(), "work", "", "config")
 
 	h.applyRuntimeLogLevel()
 	logger.Infof("configuration updated successfully")
@@ -249,6 +250,7 @@ func (h *Handler) handleResetConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.configMu.Unlock()
+	h.recordResourceChange(r.Context(), "work", "", "config")
 
 	h.applyRuntimeLogLevel()
 	logger.Infof("configuration reset to factory defaults")

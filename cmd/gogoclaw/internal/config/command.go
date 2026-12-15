@@ -2,7 +2,6 @@ package config
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -24,20 +23,13 @@ func newResetCommand() *cobra.Command {
 	var force bool
 
 	cmd := &cobra.Command{
-		Use:   "reset",
-		Short: "Reset configuration to factory defaults",
-		Args:  cobra.NoArgs,
-		Example: `  gogoclaw config reset
-  gogoclaw config reset --force`,
+		Use:     "reset",
+		Short:   "Reset configuration to factory defaults",
+		Args:    cobra.NoArgs,
+		Example: `  gogoclaw config reset --force`,
 		RunE: func(_ *cobra.Command, _ []string) error {
 			if !force {
-				fmt.Print("Reset config to factory defaults? API keys will be preserved. (y/n): ")
-				var response string
-				fmt.Scanln(&response)
-				if strings.ToLower(strings.TrimSpace(response)) != "y" {
-					fmt.Println("Aborted.")
-					return nil
-				}
+				return fmt.Errorf("reset requires --force")
 			}
 
 			configPath := internal.GetConfigPath()

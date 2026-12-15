@@ -140,6 +140,11 @@ func (p *Pipeline) SetupTurn(ctx context.Context, ts *turnState) (*turnExecution
 
 	if newUserTurn {
 		rootMsg := userPromptMessage(ts.userMessage, ts.media)
+		if inbound := ts.opts.Dispatch.InboundContext; inbound != nil {
+			rootMsg.AuthorType = string(inbound.AuthorType)
+			rootMsg.AuthorID = inbound.AuthorID
+			rootMsg.DeliveryScope = inbound.DeliveryScope
+		}
 		rootMsg.Attachments = providerAttachmentsFromInbound(ts.opts.Dispatch.Attachments)
 		rootMsg.ID = ts.opts.Dispatch.MessageID()
 		if rootMsg.ID == "" {

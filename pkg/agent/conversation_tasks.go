@@ -7,14 +7,23 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/biaobiaobiao108/gogoclaw/pkg/bus"
+	"github.com/biaobiaobiao108/gogoclaw/pkg/config"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/delegation"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/tools"
 )
 
-type conversationTasksTool struct{ workspace string }
+type conversationTasksTool struct {
+	workspace string
+	cfg       *config.Config
+}
 
 func newConversationTasksTool(workspace string) tools.Tool {
 	return &conversationTasksTool{workspace: workspace}
+}
+
+func newConversationTasksToolWithConfig(workspace string, cfg *config.Config) tools.Tool {
+	return &conversationTasksTool{workspace: workspace, cfg: cfg}
 }
 
 func (*conversationTasksTool) Name() string { return "conversation_tasks" }
@@ -29,6 +38,7 @@ func (*conversationTasksTool) Parameters() map[string]any {
 		"properties": map[string]any{
 			"action":          map[string]any{"type": "string", "enum": []string{"targets", "create", "list", "get"}},
 			"target":          map[string]any{"type": "string", "description": "Conversation ID selected by the user, never a title."},
+			"bot":             map[string]any{"type": "string", "description": "Allowed internal bot for channel-originated isolated work."},
 			"instruction":     map[string]any{"type": "string"},
 			"task_id":         map[string]any{"type": "string"},
 			"idempotency_key": map[string]any{"type": "string", "description": "Stable ID for retrying the same user-requested submission."},
@@ -62,42 +72,89 @@ func (t *conversationTasksTool) Execute(ctx context.Context, args map[string]any
 	if ts == nil || ts.sessionKey == "" {
 		return tools.ErrorResult("conversation_tasks requires a Web control conversation")
 	}
-	if ok, err := service.CanControl(ctx, ts.sessionKey); err != nil || !ok {
-		return tools.ErrorResult("this conversation is not a registered control conversation")
+	channelSource := bus.IsExternalMessagingChannel(ts.channel)
+	if t.cfg != nil && !isMainBotAgent(t.cfg, ts.agentID) && ts.agentID != "" {
+		return tools.ErrorResult("only the main bot can manage conversation work")
+	}
+	if !channelSource {
+		if ok, err := service.CanControl(ctx, ts.sessionKey); err != nil || !ok {
+			return tools.ErrorResult("this conversation is not a registered control conversation")
+		}
 	}
 	var parent *delegation.Task
-	userText := strings.TrimSpace(ts.opts.Dispatch.UserMessage)
-	if strings.HasPrefix(userText, delegation.ResultNotificationPrefix) {
-		if index := strings.Index(userText, "Task ID: "); index >= 0 {
-			fields := strings.Fields(userText[index+len("Task ID: "):])
-			if len(fields) > 0 {
-				current, getErr := service.Get(ctx, strings.TrimRight(fields[0], ",.;"))
-				if getErr != nil || current.Controller != ts.sessionKey {
-					return tools.ErrorResult("automatic result notification does not identify a task in this control conversation")
-				}
-				parent = &current
+	inbound := ts.opts.Dispatch.InboundContext
+	if inbound != nil {
+		if taskID := strings.TrimSpace(inbound.Raw["task_id"]); taskID != "" {
+			if inbound.DeliveryScope != bus.DeliveryScopeInternalModel ||
+				(inbound.AuthorType != bus.AuthorInternalBot && inbound.AuthorType != bus.AuthorSystem) {
+				return tools.ErrorResult("task notifications require internal system metadata")
 			}
-		}
-		if parent == nil {
-			return tools.ErrorResult("automatic result notification is missing its task ID")
+			current, getErr := service.Get(ctx, taskID)
+			if getErr != nil || current.Controller != ts.sessionKey {
+				return tools.ErrorResult("task notification does not identify a task in this control conversation")
+			}
+			parent = &current
 		}
 	}
 	var value any
 	var err error
+	if channelSource {
+		action := stringArg(args, "action")
+		if parent == nil && action != "targets" && action != "create" {
+			return tools.ErrorResult("channel requests can only create isolated work")
+		}
+		if parent != nil && action != "get" && action != "create" {
+			return tools.ErrorResult("task results can only be read and followed up for that task")
+		}
+	}
 	switch stringArg(args, "action") {
 	case "targets":
-		targets, listErr := service.Targets(ctx, ts.sessionKey)
-		if listErr == nil && parent != nil {
+		var targets []delegation.Target
+		if channelSource {
+			targets = channelTaskTargets(t.cfg, ts.channel)
+		} else {
+			var listErr error
+			targets, listErr = service.Targets(ctx, ts.sessionKey)
+			if listErr != nil {
+				err = listErr
+			}
+		}
+		if err == nil && parent != nil {
+			allowedBot := parent.Bot
 			allowed := make([]delegation.Target, 0, 1)
 			for _, target := range targets {
-				if target.Key == parent.Target {
+				if target.Key == parent.Target || (allowedBot != "" && strings.EqualFold(target.Key, allowedBot)) {
 					allowed = append(allowed, target)
 				}
 			}
 			targets = allowed
 		}
-		value, err = targets, listErr
+		value = targets
 	case "create":
+		if channelSource {
+			if stringArg(args, "target") != "" {
+				return tools.ErrorResult("channel work can only create an isolated task; it cannot target an existing conversation")
+			}
+			allowed := channelTaskTargets(t.cfg, ts.channel)
+			bot := strings.ToLower(stringArg(args, "bot"))
+			if parent != nil && bot == "" {
+				bot = parent.Bot
+			}
+			if bot == "" || !targetsContainBot(allowed, bot) {
+				return tools.ErrorResult("the requested bot is not enabled for this channel")
+			}
+			req := delegation.CreateRequest{
+				Controller: ts.sessionKey, Bot: bot, Instruction: stringArg(args, "instruction"),
+				IdempotencyKey: stringArg(args, "idempotency_key"), OriginSession: ts.sessionKey,
+				OriginChannel: ts.channel, OriginChatID: ts.chatID, AllowedBots: targetKeys(allowed),
+			}
+			if channel := channelConfig(t.cfg, ts.channel); channel != nil {
+				req.AllowedTools = append([]string(nil), channel.AllowedTools...)
+				req.AllowedProjects = append([]string(nil), channel.AllowedProjects...)
+			}
+			value, err = service.Create(ctx, req)
+			break
+		}
 		target := stringArg(args, "target")
 		depth := 0
 		if parent != nil {
@@ -141,6 +198,10 @@ func (t *conversationTasksTool) Execute(ctx context.Context, args map[string]any
 			task = delegation.Task{}
 			err = delegation.ErrForbidden
 		}
+		if err == nil && channelSource && (parent == nil || task.ID != parent.ID) {
+			task = delegation.Task{}
+			err = delegation.ErrForbidden
+		}
 		if err == nil && parent != nil && task.Target != parent.Target {
 			task = delegation.Task{}
 			err = delegation.ErrForbidden
@@ -164,4 +225,45 @@ func (t *conversationTasksTool) Execute(ctx context.Context, args map[string]any
 		return tools.ErrorResult("encode conversation task result")
 	}
 	return tools.NewToolResult(string(payload))
+}
+
+func channelConfig(cfg *config.Config, channelName string) *config.Channel {
+	if cfg == nil {
+		return nil
+	}
+	return cfg.Channels.Get(channelName)
+}
+
+func channelTaskTargets(cfg *config.Config, channelName string) []delegation.Target {
+	channel := channelConfig(cfg, channelName)
+	if channel == nil || cfg == nil {
+		return []delegation.Target{}
+	}
+	mainBot := cfg.Agents.MainBotID()
+	targets := make([]delegation.Target, 0, len(channel.InternalBots))
+	for _, id := range channel.InternalBots {
+		id = strings.ToLower(strings.TrimSpace(id))
+		if id == "" || id == mainBot {
+			continue
+		}
+		targets = append(targets, delegation.Target{Key: id, Label: id})
+	}
+	return targets
+}
+
+func targetsContainBot(targets []delegation.Target, bot string) bool {
+	for _, target := range targets {
+		if strings.EqualFold(target.Key, bot) {
+			return true
+		}
+	}
+	return false
+}
+
+func targetKeys(targets []delegation.Target) []string {
+	out := make([]string, 0, len(targets))
+	for _, target := range targets {
+		out = append(out, target.Key)
+	}
+	return out
 }

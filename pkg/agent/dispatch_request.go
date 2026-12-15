@@ -11,15 +11,17 @@ import (
 // DispatchRequest is the normalized runtime input passed into the agent loop
 // after routing and session allocation have completed.
 type DispatchRequest struct {
-	SessionKey     string
-	SessionAliases []string
-	InboundContext *bus.InboundContext
-	RouteResult    *routing.ResolvedRoute
-	SessionScope   *session.SessionScope
-	UserMessage    string
-	Media          []string
-	Attachments    []bus.InboundAttachment
-	ThinkingLevel  string
+	SessionKey       string
+	SessionAliases   []string
+	InboundContext   *bus.InboundContext
+	RouteResult      *routing.ResolvedRoute
+	SessionScope     *session.SessionScope
+	UserMessage      string
+	Media            []string
+	Attachments      []bus.InboundAttachment
+	ThinkingLevel    string
+	ToolAllowlist    []string
+	ProjectAllowlist []string
 }
 
 func (r DispatchRequest) Channel() string {

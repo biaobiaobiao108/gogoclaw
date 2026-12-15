@@ -47,6 +47,9 @@ func (p *Pipeline) loadProjectTurnContext(ctx context.Context, ts *turnState, pe
 	if project == nil {
 		return nil, nil
 	}
+	if len(ts.opts.ProjectAllowlist) > 0 && !stringListContainsFold(ts.opts.ProjectAllowlist, project.ID) {
+		return nil, nil
+	}
 	files, err := store.ListChatProjectFiles(ctx, project.ID)
 	if err != nil {
 		return nil, fmt.Errorf("list project files: %w", err)

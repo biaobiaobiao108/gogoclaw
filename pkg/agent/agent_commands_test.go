@@ -364,8 +364,8 @@ func TestProcessMessage_ClearCommandClearsRoutedAgentSession(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resolveMessageRoute() error = %v", err)
 	}
-	if routedAgent != supportAgent {
-		t.Fatalf("routed agent = %s, want support", routedAgent.ID)
+	if routedAgent != mainAgent {
+		t.Fatalf("routed agent = %s, want %s", routedAgent.ID, mainAgent.ID)
 	}
 	sessionKey := al.allocateRouteSession(route, msg).SessionKey
 

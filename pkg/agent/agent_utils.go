@@ -7,9 +7,31 @@ import (
 	"strings"
 
 	"github.com/biaobiaobiao108/gogoclaw/pkg/bus"
+	"github.com/biaobiaobiao108/gogoclaw/pkg/config"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/providers"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/session"
 )
+
+func mainBotID(cfg *config.Config) string {
+	if cfg == nil {
+		return "main"
+	}
+	return strings.ToLower(strings.TrimSpace(cfg.Agents.MainBotID()))
+}
+
+func isMainBotAgent(cfg *config.Config, agentID string) bool {
+	return strings.ToLower(strings.TrimSpace(agentID)) == mainBotID(cfg)
+}
+
+func deliveryAuthorType(cfg *config.Config, channel, agentID string) bus.AuthorType {
+	if bus.IsExternalMessagingChannel(channel) {
+		return bus.AuthorMainBot
+	}
+	if isMainBotAgent(cfg, agentID) {
+		return bus.AuthorMainBot
+	}
+	return bus.AuthorInternalBot
+}
 
 func outboundContextFromInbound(
 	inbound *bus.InboundContext,
@@ -63,7 +85,7 @@ func outboundTurnMetadata(
 
 func outboundMessageForTurn(ts *turnState, content string) bus.OutboundMessage {
 	agentID, sessionKey, scope := outboundTurnMetadata(ts.agent.ID, ts.sessionKey, ts.opts.Dispatch.SessionScope)
-	return bus.OutboundMessage{
+	msg := bus.OutboundMessage{
 		Channel: ts.channel,
 		ChatID:  ts.chatID,
 		Context: outboundContextFromInbound(
@@ -77,6 +99,11 @@ func outboundMessageForTurn(ts *turnState, content string) bus.OutboundMessage {
 		Scope:      scope,
 		Content:    content,
 	}
+	if bus.IsExternalMessagingChannel(ts.channel) {
+		msg.AuthorType = bus.AuthorMainBot
+		msg.AuthorID = agentID
+	}
+	return msg
 }
 
 func markFinalOutbound(msg *bus.OutboundMessage) {

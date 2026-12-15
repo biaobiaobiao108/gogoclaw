@@ -25,6 +25,7 @@ type picoConn struct {
 	id        string
 	conn      *websocket.Conn
 	sessionID string
+	agentID   string
 	writeMu   sync.Mutex
 	closed    atomic.Bool
 	cancel    context.CancelFunc // cancels per-connection goroutines (e.g. pingLoop)
@@ -72,6 +73,7 @@ type PicoChannel struct {
 	broadcastFn       func(chatID string, msg PicoMessage) error
 	turnStatus        func(chatID string, includeRecovery bool) map[string]any
 	approvalHandler   func(context.Context, approval.Response) error
+	approvalSession   func(context.Context, string) (string, bool)
 	branchHandler     func(context.Context, string, string) error
 	sessionBusy       func(string) bool
 	attachmentResolve func(string, string) (string, int64, error)
@@ -92,6 +94,12 @@ func (c *PicoChannel) SetTurnStatusProvider(provider func(string, bool) map[stri
 
 func (c *PicoChannel) SetApprovalHandler(handler func(context.Context, approval.Response) error) {
 	c.approvalHandler = handler
+}
+
+// SetApprovalSessionResolver restores the connection binding for a pending
+// approval after a gateway restart.
+func (c *PicoChannel) SetApprovalSessionResolver(resolver func(context.Context, string) (string, bool)) {
+	c.approvalSession = resolver
 }
 
 // SetBranchHandler lets the gateway switch the live agent context to a
@@ -125,7 +133,14 @@ func (c *PicoChannel) SendApprovalRequest(ctx context.Context, req approval.Requ
 	if strings.TrimSpace(req.ID) == "" || strings.TrimSpace(req.ChatID) == "" {
 		return fmt.Errorf("approval request is missing id or chat id")
 	}
-	c.rememberApprovalSession(req.ID, req.ChatID, req.ExpiresAt)
+	sessionID := approvalConnectionSession(req)
+	if sessionID == "" {
+		return fmt.Errorf("approval request is missing its session")
+	}
+	c.rememberApprovalSession(req.ID, sessionID, req.ExpiresAt)
+	if !strings.EqualFold(req.Channel, "pico") && !strings.HasPrefix(req.ChatID, "pico:") {
+		return nil
+	}
 
 	payload := map[string]any{
 		"approval_id": req.ID,
@@ -144,8 +159,14 @@ func (c *PicoChannel) SendApprovalRequest(ctx context.Context, req approval.Requ
 	return ctx.Err()
 }
 
-func (c *PicoChannel) rememberApprovalSession(approvalID, chatID string, expiresAt time.Time) {
-	sessionID := strings.TrimPrefix(chatID, "pico:")
+func approvalConnectionSession(req approval.Request) string {
+	if strings.EqualFold(strings.TrimSpace(req.Channel), "pico") || strings.HasPrefix(req.ChatID, "pico:") {
+		return strings.TrimPrefix(strings.TrimSpace(req.ChatID), "pico:")
+	}
+	return strings.TrimSpace(req.SessionKey)
+}
+
+func (c *PicoChannel) rememberApprovalSession(approvalID, sessionID string, expiresAt time.Time) {
 	c.approvalMu.Lock()
 	if c.approvalSessions == nil {
 		c.approvalSessions = make(map[string]string)
@@ -177,7 +198,7 @@ func (c *PicoChannel) rememberApprovalFromTurnStatus(sessionID string, payload m
 	if !req.ExpiresAt.IsZero() && time.Now().After(req.ExpiresAt) {
 		return
 	}
-	c.rememberApprovalSession(req.ID, req.ChatID, req.ExpiresAt)
+	c.rememberApprovalSession(req.ID, approvalConnectionSession(*req), req.ExpiresAt)
 }
 
 // NewPicoChannel creates a new Pico Protocol channel.

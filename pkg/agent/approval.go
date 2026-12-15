@@ -222,6 +222,21 @@ func (m *humanApprovalManager) pendingForSession(sessionKey string) *approval.Re
 	return nil
 }
 
+func (m *humanApprovalManager) pendingByID(id string) *approval.Request {
+	if m == nil {
+		return nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	pending, ok := m.pending[id]
+	if !ok {
+		return nil
+	}
+	request := pending.request
+	request.Arguments = cloneStringAnyMap(request.Arguments)
+	return &request
+}
+
 func (m *humanApprovalManager) removePending(id string) {
 	m.mu.Lock()
 	delete(m.pending, id)
@@ -340,6 +355,52 @@ func (al *AgentLoop) RespondApproval(ctx context.Context, response approval.Resp
 		return err
 	}
 	return al.respondPersistedApproval(ctx, response)
+}
+
+// ApprovalConnectionSession returns the Pico connection identity allowed to
+// resolve an approval. Pico conversations use their browser session ID; channel
+// and internal-work approvals use the durable agent session key surfaced by the
+// inbox.
+func (al *AgentLoop) ApprovalConnectionSession(approvalID string) (string, bool) {
+	approvalID = strings.TrimSpace(approvalID)
+	if approvalID == "" {
+		return "", false
+	}
+	if request := al.humanApprovals.pendingByID(approvalID); request != nil {
+		sessionID := approvalConnectionID(*request)
+		return sessionID, sessionID != ""
+	}
+	registry := al.GetRegistry()
+	if registry == nil {
+		return "", false
+	}
+	for _, agentID := range registry.ListAgentIDs() {
+		agent, ok := registry.GetAgent(agentID)
+		if !ok || agent == nil {
+			continue
+		}
+		store, ok := agent.Sessions.(session.TurnCheckpointStore)
+		if !ok {
+			continue
+		}
+		for _, sessionKey := range agent.Sessions.ListSessions() {
+			checkpoint, err := store.GetTurnCheckpoint(sessionKey)
+			if err != nil || checkpoint.Approval == nil || checkpoint.Approval.ID != approvalID {
+				continue
+			}
+			sessionID := approvalConnectionID(*checkpoint.Approval)
+			return sessionID, sessionID != ""
+		}
+	}
+	return "", false
+}
+
+func approvalConnectionID(request approval.Request) string {
+	if strings.EqualFold(strings.TrimSpace(request.Channel), config.ChannelPico) ||
+		strings.HasPrefix(strings.TrimSpace(request.ChatID), "pico:") {
+		return strings.TrimPrefix(strings.TrimSpace(request.ChatID), "pico:")
+	}
+	return strings.TrimSpace(request.SessionKey)
 }
 
 func (al *AgentLoop) PendingApprovalByConversation(channel, chatID string) *approval.Request {

@@ -27,6 +27,19 @@ func NormalizeInboundMessage(msg InboundMessage) InboundMessage {
 	if msg.Context.MessageID == "" {
 		msg.Context.MessageID = msg.MessageID
 	}
+	if msg.Context.AuthorType == "" {
+		switch {
+		case strings.EqualFold(msg.Context.Channel, "pico"):
+			msg.Context.AuthorType = AuthorOperator
+			msg.Context.AuthorID = "operator"
+		case IsExternalMessagingChannel(msg.Context.Channel):
+			msg.Context.AuthorType = AuthorExternalParticipant
+			msg.Context.AuthorID = msg.Context.SenderID
+		default:
+			msg.Context.AuthorType = AuthorSystem
+			msg.Context.AuthorID = msg.Context.Channel
+		}
+	}
 	return msg
 }
 
@@ -57,6 +70,8 @@ func normalizeInboundContext(ctx InboundContext) InboundContext {
 	ctx.SpaceType = normalizeKind(ctx.SpaceType)
 	ctx.SenderID = strings.TrimSpace(ctx.SenderID)
 	ctx.MessageID = strings.TrimSpace(ctx.MessageID)
+	ctx.AuthorID = strings.TrimSpace(ctx.AuthorID)
+	ctx.DeliveryScope = strings.TrimSpace(ctx.DeliveryScope)
 	ctx.ReplyToMessageID = strings.TrimSpace(ctx.ReplyToMessageID)
 	ctx.ReplyToSenderID = strings.TrimSpace(ctx.ReplyToSenderID)
 	ctx.ReplyHandles = cloneStringMap(ctx.ReplyHandles)

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/url"
 	"os"
 	"os/exec"
@@ -352,21 +351,4 @@ func defaultServerProbe(
 	}
 
 	return probeResult{ToolCount: len(conn.Tools)}, nil
-}
-
-func confirmOverwrite(r io.Reader, w io.Writer, name string) (bool, error) {
-	if _, err := fmt.Fprintf(w, "MCP server %q already exists. Overwrite? [y/N]: ", name); err != nil {
-		return false, err
-	}
-
-	var answer string
-	if _, err := fmt.Fscanln(r, &answer); err != nil {
-		if errors.Is(err, io.EOF) {
-			return false, nil
-		}
-		return false, err
-	}
-
-	answer = strings.TrimSpace(strings.ToLower(answer))
-	return answer == "y" || answer == "yes", nil
 }

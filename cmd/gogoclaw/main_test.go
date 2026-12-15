@@ -37,7 +37,6 @@ func TestNewGogoclawCommand(t *testing.T) {
 	assert.Nil(t, cmd.PersistentPostRun)
 
 	allowedCommands := []string{
-		"agent",
 		"auth",
 		"config",
 		"cron",
@@ -59,6 +58,8 @@ func TestNewGogoclawCommand(t *testing.T) {
 		found := slices.Contains(allowedCommands, subcmd.Name())
 		assert.True(t, found, "unexpected subcommand %q", subcmd.Name())
 
-		assert.False(t, subcmd.Hidden)
+		if subcmd.Name() != "onboard" {
+			assert.False(t, subcmd.Hidden)
+		}
 	}
 }

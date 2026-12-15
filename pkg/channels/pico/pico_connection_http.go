@@ -119,6 +119,7 @@ func (c *PicoChannel) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 		_ = conn.Close()
 		return
 	}
+	pc.agentID = strings.ToLower(strings.TrimSpace(r.URL.Query().Get("agent_id")))
 
 	logger.InfoCF("pico", "WebSocket client connected", map[string]any{
 		"conn_id":    pc.id,

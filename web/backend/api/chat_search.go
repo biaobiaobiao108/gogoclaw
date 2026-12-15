@@ -8,14 +8,17 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/biaobiaobiao108/gogoclaw/pkg/chatmeta"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/logger"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/memory"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/providers"
+	"github.com/biaobiaobiao108/gogoclaw/pkg/session"
 )
 
 func (h *Handler) handleSearchSessions(w http.ResponseWriter, r *http.Request) {
@@ -59,6 +62,47 @@ func (h *Handler) handleSearchSessions(w http.ResponseWriter, r *http.Request) {
 func searchSQLiteSessions(
 	ctx context.Context, store *memory.SQLiteStore, normalizedQuery, query string, archived bool, limit int,
 ) ([]sessionSearchResult, error) {
+	picoResults, err := searchPicoSQLiteSessions(ctx, store, normalizedQuery, query, archived, limit)
+	if err != nil {
+		return nil, err
+	}
+	explicitResults, err := searchExplicitSQLiteSessions(ctx, store, normalizedQuery, query, archived, limit)
+	if err != nil {
+		return nil, err
+	}
+	results := append(picoResults, explicitResults...)
+	sort.SliceStable(results, func(i, j int) bool {
+		if results[i].Pinned != results[j].Pinned {
+			return results[i].Pinned
+		}
+		left, leftErr := time.Parse(time.RFC3339Nano, results[i].Updated)
+		right, rightErr := time.Parse(time.RFC3339Nano, results[j].Updated)
+		if leftErr == nil && rightErr == nil && !left.Equal(right) {
+			return left.After(right)
+		}
+		if results[i].Updated != results[j].Updated {
+			return results[i].Updated > results[j].Updated
+		}
+		return results[i].ID > results[j].ID
+	})
+	seen := make(map[string]struct{}, len(results))
+	unique := results[:0]
+	for _, result := range results {
+		if _, exists := seen[result.ID]; exists {
+			continue
+		}
+		seen[result.ID] = struct{}{}
+		unique = append(unique, result)
+		if len(unique) == limit {
+			break
+		}
+	}
+	return unique, nil
+}
+
+func searchPicoSQLiteSessions(
+	ctx context.Context, store *memory.SQLiteStore, normalizedQuery, query string, archived bool, limit int,
+) ([]sessionSearchResult, error) {
 	results := make([]sessionSearchResult, 0, limit)
 	for entry, err := range store.SearchPicoSessions(ctx, legacyPicoSessionPrefix, archived, normalizedQuery) {
 		if err != nil {
@@ -82,6 +126,102 @@ func searchSQLiteSessions(
 		}
 	}
 	return results, nil
+}
+
+func searchExplicitSQLiteSessions(
+	ctx context.Context, store *memory.SQLiteStore, normalizedQuery, query string, archived bool, limit int,
+) ([]sessionSearchResult, error) {
+	metas, err := store.ListSessionMeta(ctx)
+	if err != nil {
+		return nil, err
+	}
+	results := make([]sessionSearchResult, 0, limit)
+	for _, meta := range metas {
+		if len(meta.Scope) == 0 || (meta.Count <= meta.Skip && strings.TrimSpace(meta.Summary) == "") {
+			continue
+		}
+		var scope session.SessionScope
+		if json.Unmarshal(meta.Scope, &scope) != nil {
+			continue
+		}
+		channel := strings.ToLower(strings.TrimSpace(scope.Channel))
+		if channel == "" || channel == "pico" {
+			continue
+		}
+		ui, err := explicitSearchUIMeta(ctx, store, meta.Key)
+		if err != nil {
+			return nil, err
+		}
+		if ui.Archived != archived {
+			continue
+		}
+		title := strings.TrimSpace(ui.Title)
+		if title == "" || ui.TitleSource == "auto" {
+			title = explicitSessionSearchTitle(scope)
+		}
+		item := sessionListItem{
+			ID: meta.Key, Title: title, Preview: strings.TrimSpace(meta.Summary),
+			MessageCount: max(meta.Count-meta.Skip, 0), Created: meta.CreatedAt.UTC().Format(time.RFC3339Nano),
+			Updated: meta.UpdatedAt.UTC().Format(time.RFC3339Nano), Pinned: ui.Pinned, Archived: ui.Archived,
+		}
+		result, matched := searchSessionResultForItem(item, normalizedQuery)
+		if !matched {
+			match, found, matchErr := store.FindSessionMessage(ctx, meta.Key, normalizedQuery)
+			if matchErr != nil {
+				return nil, matchErr
+			}
+			if !found {
+				continue
+			}
+			result = sessionSearchResultFromItem(item)
+			result.MessageID = match.ID
+			result.MessageRole = match.Role
+			result.Snippet = searchSnippet(match.Content, query, 120)
+			if result.Preview == "" {
+				result.Preview = truncateRunes(match.Content, maxSessionPreviewRunes)
+			}
+		}
+		project, projectErr := store.SessionChatProject(ctx, meta.Key)
+		if projectErr != nil {
+			return nil, projectErr
+		}
+		if project != nil {
+			result.ProjectID = project.ID
+			result.ProjectName = project.Name
+		}
+		results = append(results, result)
+	}
+	return results, nil
+}
+
+type explicitSearchUIState struct {
+	Title       string `json:"title"`
+	TitleSource string `json:"title_source"`
+	Pinned      bool   `json:"pinned"`
+	Archived    bool   `json:"archived"`
+}
+
+func explicitSearchUIMeta(ctx context.Context, store *memory.SQLiteStore, sessionKey string) (explicitSearchUIState, error) {
+	raw, err := store.ChatUIMeta(ctx, sessionKey)
+	if err != nil || len(raw) == 0 {
+		return explicitSearchUIState{}, err
+	}
+	var state explicitSearchUIState
+	if err := json.Unmarshal(raw, &state); err != nil {
+		return explicitSearchUIState{}, err
+	}
+	return state, nil
+}
+
+func explicitSessionSearchTitle(scope session.SessionScope) string {
+	if strings.EqualFold(strings.TrimSpace(scope.Channel), "delegation") {
+		agentID := strings.TrimSpace(scope.AgentID)
+		if agentID == "" {
+			return "Internal work"
+		}
+		return "Internal work · " + agentID
+	}
+	return channelConversationTitle(scope)
 }
 
 func sessionSearchResultFromItem(item sessionListItem) sessionSearchResult {

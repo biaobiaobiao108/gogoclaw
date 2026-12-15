@@ -78,6 +78,34 @@ func (s *SQLiteStore) GetHistory(ctx context.Context, sessionKey string) ([]prov
 	return s.readMessages(ctx, sessionKey, true)
 }
 
+type SessionMessageMatch struct {
+	ID      string
+	Role    string
+	Content string
+}
+
+// FindSessionMessage returns the first user or assistant message containing
+// query. Callers normalize query to lower case for gogoclaw_lower.
+func (s *SQLiteStore) FindSessionMessage(ctx context.Context, sessionKey, query string) (SessionMessageMatch, bool, error) {
+	var match SessionMessageMatch
+	var messageID sql.NullString
+	err := s.db.QueryRowContext(sqliteContext(ctx), `
+		SELECT json_extract(CAST(payload_json AS TEXT), '$.message_id'), role, content
+		FROM session_messages
+		WHERE session_key = ? AND role IN ('user', 'assistant')
+		  AND instr(gogoclaw_lower(content), ?) > 0
+		ORDER BY id LIMIT 1`, sessionKey, query,
+	).Scan(&messageID, &match.Role, &match.Content)
+	if errors.Is(err, sql.ErrNoRows) {
+		return SessionMessageMatch{}, false, nil
+	}
+	if err != nil {
+		return SessionMessageMatch{}, false, err
+	}
+	match.ID = messageID.String
+	return match, true, nil
+}
+
 // FirstUserText reads the earliest nonblank user message in the transcript.
 func (s *SQLiteStore) FirstUserText(ctx context.Context, sessionKey string) (string, error) {
 	rows, err := s.db.QueryContext(sqliteContext(ctx),

@@ -26,6 +26,7 @@ import { FeishuForm } from "@/components/channels/channel-forms/feishu-form"
 import { GenericForm } from "@/components/channels/channel-forms/generic-form"
 import { TelegramForm } from "@/components/channels/channel-forms/telegram-form"
 import { WeixinForm } from "@/components/channels/channel-forms/weixin-form"
+import { ChannelPolicyFields } from "@/components/channels/channel-policy-fields"
 import { ConfigChangeNotice } from "@/components/config-change-notice"
 import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
@@ -92,11 +93,20 @@ function serializeGroupTriggerForSubmit(value: unknown): unknown {
 
 const CHANNEL_COMMON_CONFIG_KEYS = new Set([
   "allow_from",
+  "internal_bots",
+  "allowed_tools",
+  "allowed_projects",
   "group_trigger",
   "placeholder",
   "reasoning_channel_id",
   "typing",
 ])
+
+const CHANNEL_POLICY_KEYS = [
+  "internal_bots",
+  "allowed_tools",
+  "allowed_projects",
+]
 
 function normalizeConfig(
   _channel: SupportedChannel,
@@ -344,7 +354,7 @@ export function ChannelConfigPage({ channelName }: ChannelConfigPageProps) {
     return getChannelDisplayName(channel, t)
   }, [channel, channelName, t])
 
-  const hiddenKeys = useMemo(() => [], [])
+  const hiddenKeys = useMemo(() => CHANNEL_POLICY_KEYS, [])
   const requiredKeys = useMemo(
     () => getRequiredFieldKeys(channelName),
     [channelName],
@@ -572,6 +582,13 @@ export function ChannelConfigPage({ channelName }: ChannelConfigPageProps) {
             }
 
             {renderForm()}
+
+            {channel && channel.name !== "pico" && (
+              <ChannelPolicyFields
+                config={editConfig}
+                onChange={handleChange}
+              />
+            )}
 
             {serverError && (
               <p className="text-destructive text-sm">{serverError}</p>

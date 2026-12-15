@@ -68,6 +68,10 @@ export function historyMetadataPatch(
     historyTurn: history.historyTurn,
     branches: history.branches ?? [],
     activeProjectId: history.projectId || undefined,
+    activeAgentId: history.agentId || undefined,
+    activeSessionKey: history.sessionKey || undefined,
+    activeSessionChannel: history.channel || undefined,
+    conversationKind: history.conversationKind,
   }
 }
 
@@ -86,6 +90,10 @@ export async function loadSessionHistory(
   hasOlder: boolean
   branches?: ChatBranchGroup[]
   projectId?: string
+  agentId?: string
+  sessionKey?: string
+  channel?: string
+  conversationKind?: "web" | "channel" | "work"
 }> {
   const detail = await getSessionHistory(sessionId, { limit: 80, signal })
   const messages = detail.messages.map((message, index) => {
@@ -95,6 +103,8 @@ export async function loadSessionHistory(
       turnId: message.turn_id,
       role: message.role,
       author: message.author,
+      authorId: message.author_id,
+      deliveryScope: message.delivery_scope,
       content: message.content,
       kind:
         message.role === "assistant" ? (message.kind ?? "normal") : undefined,
@@ -161,6 +171,9 @@ export async function loadSessionHistory(
   const turn = detail.turn
   return {
     title: detail.title,
+    sessionKey: detail.session_key,
+    channel: detail.channel,
+    conversationKind: detail.conversation_kind,
     messages,
     contextUsage: turn?.usage,
     plan: turn?.plan ?? [],
@@ -210,6 +223,7 @@ export async function loadSessionHistory(
       })),
     })),
     projectId: detail.project_id,
+    agentId: detail.agent_id,
   }
 }
 
@@ -230,6 +244,8 @@ export async function loadOlderSessionHistory(
         turnId: message.turn_id,
         role: message.role,
         author: message.author,
+        authorId: message.author_id,
+        deliveryScope: message.delivery_scope,
         content: message.content,
         kind:
           message.role === "assistant" ? (message.kind ?? "normal") : undefined,

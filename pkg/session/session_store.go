@@ -14,6 +14,10 @@ type TurnCheckpoint struct {
 	Usage       *bus.ContextUsage     `json:"usage,omitempty"`
 	TurnID      string                `json:"turn_id"`
 	ReplyTurnID string                `json:"reply_turn_id,omitempty"`
+	Channel     string                `json:"channel,omitempty"`
+	ChatID      string                `json:"chat_id,omitempty"`
+	ChatType    string                `json:"chat_type,omitempty"`
+	AccountID   string                `json:"account_id,omitempty"`
 	Status      string                `json:"status"`
 	EndReason   string                `json:"end_reason,omitempty"`
 	Iteration   int                   `json:"iteration"`

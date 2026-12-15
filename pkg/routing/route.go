@@ -17,6 +17,8 @@ type SessionPolicy struct {
 // ResolvedRoute is the result of agent routing.
 type ResolvedRoute struct {
 	AgentID       string
+	MainBotID     string
+	External      bool
 	Channel       string
 	AccountID     string
 	SessionPolicy SessionPolicy
@@ -41,10 +43,20 @@ func (r *RouteResolver) ResolveRoute(inbound bus.InboundContext) ResolvedRoute {
 	accountID := NormalizeAccountID(inbound.Account)
 	identityLinks := cloneIdentityLinks(r.cfg.Session.IdentityLinks)
 	view := buildDispatchView(inbound, identityLinks)
+	mainBotID := r.pickAgentID(r.cfg.Agents.MainBotID())
+	// Messaging channels share one external identity. Only Pico, the Web
+	// transport, can address an internal bot directly.
+	external := bus.IsExternalMessagingChannel(channel)
 
 	if rule := r.matchDispatchRule(view); rule != nil {
+		agentID := mainBotID
+		if !external {
+			agentID = r.pickAgentID(rule.Agent)
+		}
 		return ResolvedRoute{
-			AgentID:       r.pickAgentID(rule.Agent),
+			AgentID:       agentID,
+			MainBotID:     mainBotID,
+			External:      external,
 			Channel:       channel,
 			AccountID:     accountID,
 			SessionPolicy: r.sessionPolicy(rule),
@@ -52,8 +64,14 @@ func (r *RouteResolver) ResolveRoute(inbound bus.InboundContext) ResolvedRoute {
 		}
 	}
 
+	agentID := r.pickAgentID(r.resolveDefaultAgentID())
+	if external {
+		agentID = mainBotID
+	}
 	return ResolvedRoute{
-		AgentID:       r.pickAgentID(r.resolveDefaultAgentID()),
+		AgentID:       agentID,
+		MainBotID:     mainBotID,
+		External:      external,
 		Channel:       channel,
 		AccountID:     accountID,
 		SessionPolicy: r.sessionPolicy(nil),

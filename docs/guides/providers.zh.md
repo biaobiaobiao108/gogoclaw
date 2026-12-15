@@ -446,8 +446,10 @@ GoGoClaw 按协议族路由 Provider：
 
 **3. 运行**
 
+启动 Gateway 后，在 Web 控制台配置模型并发送消息：
+
 ```bash
-gogoclaw agent -m "你好"
+gogoclaw gateway
 ```
 
 </details>

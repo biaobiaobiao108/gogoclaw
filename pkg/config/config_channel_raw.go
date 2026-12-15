@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 
@@ -27,6 +28,9 @@ type Channel struct {
 	name               string
 	Enabled            bool                `json:"enabled"                 yaml:"-"`
 	Type               string              `json:"type"                    yaml:"-"`
+	InternalBots       FlexibleStringSlice `json:"internal_bots,omitempty"  yaml:"-"`
+	AllowedTools       FlexibleStringSlice `json:"allowed_tools,omitempty"  yaml:"-"`
+	AllowedProjects    FlexibleStringSlice `json:"allowed_projects,omitempty" yaml:"-"`
 	AllowFrom          FlexibleStringSlice `json:"allow_from,omitempty"    yaml:"-"`
 	ReasoningChannelID string              `json:"reasoning_channel_id"    yaml:"-"`
 	GroupTrigger       GroupTriggerConfig  `json:"group_trigger,omitempty" yaml:"-"`
@@ -34,6 +38,21 @@ type Channel struct {
 	Placeholder        PlaceholderConfig   `json:"placeholder,omitempty"   yaml:"-"`
 	Settings           RawNode             `json:"settings,omitzero"       yaml:"settings,omitempty"`
 	extend             any
+}
+
+// AllowsInternalBot reports whether an external request on this channel may
+// hand work to botID. The main bot always remains available to itself.
+func (b Channel) AllowsInternalBot(botID, mainBotID string) bool {
+	botID = strings.ToLower(strings.TrimSpace(botID))
+	if botID == "" || botID == strings.ToLower(strings.TrimSpace(mainBotID)) {
+		return true
+	}
+	for _, allowed := range b.InternalBots {
+		if strings.ToLower(strings.TrimSpace(allowed)) == botID {
+			return true
+		}
+	}
+	return false
 }
 
 // MarshalJSON implements json.Marshaler for Channel.

@@ -11,9 +11,11 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AgentRouteImport } from './routes/agent'
+import { Route as BotsRouteImport } from './routes/bots'
 import { Route as ChannelsRouteRouteImport } from './routes/channels/route'
 import { Route as ChatRouteImport } from './routes/chat'
 import { Route as ConfigRouteImport } from './routes/config'
+import { Route as InboxRouteImport } from './routes/inbox'
 import { Route as LauncherLoginRouteImport } from './routes/launcher-login'
 import { Route as LauncherSetupRouteImport } from './routes/launcher-setup'
 import { Route as LogsRouteImport } from './routes/logs'
@@ -36,6 +38,11 @@ const AgentRoute = AgentRouteImport.update({
   path: '/agent',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BotsRoute = BotsRouteImport.update({
+  id: '/bots',
+  path: '/bots',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ChannelsRouteRoute = ChannelsRouteRouteImport.update({
   id: '/channels',
   path: '/channels',
@@ -49,6 +56,11 @@ const ChatRoute = ChatRouteImport.update({
 const ConfigRoute = ConfigRouteImport.update({
   id: '/config',
   path: '/config',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InboxRoute = InboxRouteImport.update({
+  id: '/inbox',
+  path: '/inbox',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LauncherLoginRoute = LauncherLoginRouteImport.update({
@@ -111,8 +123,10 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/channels': typeof ChannelsRouteRouteWithChildren
   '/agent': typeof AgentRouteWithChildren
+  '/bots': typeof BotsRoute
   '/chat': typeof ChatRoute
   '/config': typeof ConfigRouteWithChildren
+  '/inbox': typeof InboxRoute
   '/launcher-login': typeof LauncherLoginRoute
   '/launcher-setup': typeof LauncherSetupRoute
   '/logs': typeof LogsRoute
@@ -129,8 +143,10 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/channels': typeof ChannelsRouteRouteWithChildren
   '/agent': typeof AgentRouteWithChildren
+  '/bots': typeof BotsRoute
   '/chat': typeof ChatRoute
   '/config': typeof ConfigRouteWithChildren
+  '/inbox': typeof InboxRoute
   '/launcher-login': typeof LauncherLoginRoute
   '/launcher-setup': typeof LauncherSetupRoute
   '/logs': typeof LogsRoute
@@ -148,8 +164,10 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/channels': typeof ChannelsRouteRouteWithChildren
   '/agent': typeof AgentRouteWithChildren
+  '/bots': typeof BotsRoute
   '/chat': typeof ChatRoute
   '/config': typeof ConfigRouteWithChildren
+  '/inbox': typeof InboxRoute
   '/launcher-login': typeof LauncherLoginRoute
   '/launcher-setup': typeof LauncherSetupRoute
   '/logs': typeof LogsRoute
@@ -168,8 +186,10 @@ export interface FileRouteTypes {
     | '/'
     | '/channels'
     | '/agent'
+    | '/bots'
     | '/chat'
     | '/config'
+    | '/inbox'
     | '/launcher-login'
     | '/launcher-setup'
     | '/logs'
@@ -186,8 +206,10 @@ export interface FileRouteTypes {
     | '/'
     | '/channels'
     | '/agent'
+    | '/bots'
     | '/chat'
     | '/config'
+    | '/inbox'
     | '/launcher-login'
     | '/launcher-setup'
     | '/logs'
@@ -204,8 +226,10 @@ export interface FileRouteTypes {
     | '/'
     | '/channels'
     | '/agent'
+    | '/bots'
     | '/chat'
     | '/config'
+    | '/inbox'
     | '/launcher-login'
     | '/launcher-setup'
     | '/logs'
@@ -223,8 +247,10 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ChannelsRouteRoute: typeof ChannelsRouteRouteWithChildren
   AgentRoute: typeof AgentRouteWithChildren
+  BotsRoute: typeof BotsRoute
   ChatRoute: typeof ChatRoute
   ConfigRoute: typeof ConfigRouteWithChildren
+  InboxRoute: typeof InboxRoute
   LauncherLoginRoute: typeof LauncherLoginRoute
   LauncherSetupRoute: typeof LauncherSetupRoute
   LogsRoute: typeof LogsRoute
@@ -249,6 +275,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AgentRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/bots': {
+      id: '/bots'
+      path: '/bots'
+      fullPath: '/bots'
+      preLoaderRoute: typeof BotsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/channels': {
       id: '/channels'
       path: '/channels'
@@ -268,6 +301,13 @@ declare module '@tanstack/react-router' {
       path: '/config'
       fullPath: '/config'
       preLoaderRoute: typeof ConfigRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/inbox': {
+      id: '/inbox'
+      path: '/inbox'
+      fullPath: '/inbox'
+      preLoaderRoute: typeof InboxRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/launcher-login': {
@@ -391,8 +431,10 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ChannelsRouteRoute: ChannelsRouteRouteWithChildren,
   AgentRoute: AgentRouteWithChildren,
+  BotsRoute: BotsRoute,
   ChatRoute: ChatRoute,
   ConfigRoute: ConfigRouteWithChildren,
+  InboxRoute: InboxRoute,
   LauncherLoginRoute: LauncherLoginRoute,
   LauncherSetupRoute: LauncherSetupRoute,
   LogsRoute: LogsRoute,

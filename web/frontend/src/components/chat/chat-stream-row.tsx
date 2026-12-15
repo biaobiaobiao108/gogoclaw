@@ -47,6 +47,7 @@ interface ChatStreamRowContentProps {
   waitingForApproval?: boolean
   expandedProcesses: Record<string, boolean>
   onToggleProcess: (messageId: string) => void
+  conversationKind?: "web" | "channel" | "work"
 }
 
 export function ChatStreamRowContent({
@@ -76,8 +77,11 @@ export function ChatStreamRowContent({
   waitingForApproval,
   expandedProcesses,
   onToggleProcess,
+  conversationKind = "web",
 }: ChatStreamRowContentProps) {
   const { t } = useTranslation()
+  const channelConversation = conversationKind === "channel"
+  const webConversation = conversationKind === "web"
 
   if (row.kind === "loadOlder") {
     return (
@@ -159,13 +163,15 @@ export function ChatStreamRowContent({
       <UserMessage
         content={row.message.content}
         author={row.message.author}
+        authorId={row.message.authorId}
+        channelConversation={channelConversation}
         attachments={row.message.attachments}
         timestamp={row.message.timestamp}
         deliveryStatus={row.message.deliveryStatus}
-        onEdit={() => onEditMessage(row.message)}
+        onEdit={webConversation ? () => onEditMessage(row.message) : undefined}
         interactionsDisabled={messageActionsDisabled}
         onRetry={
-          connectionState === "connected"
+          webConversation && connectionState === "connected"
             ? () => onRetryMessage(row.message.id)
             : undefined
         }
@@ -202,10 +208,12 @@ export function ChatStreamRowContent({
                 <UserMessage
                   content={part.message.content}
                   author={part.message.author}
+                  authorId={part.message.authorId}
+                  channelConversation={channelConversation}
                   attachments={part.message.attachments}
                   deliveryStatus={part.message.deliveryStatus}
                   onRetry={
-                    connectionState === "connected"
+                    webConversation && connectionState === "connected"
                       ? () => onRetryMessage(part.message.id)
                       : undefined
                   }
@@ -222,6 +230,9 @@ export function ChatStreamRowContent({
                 sources={part.message.sources}
                 projectSources={part.message.projectSources}
                 isStreaming={part.message.id === streamingMessageId}
+                authorLabel={
+                  channelConversation ? t("workbench.mainBot") : undefined
+                }
               />
             )
           }

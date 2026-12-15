@@ -14,7 +14,7 @@ case "$1" in
             fi
             if [ ! -f "${HOME}/.gogoclaw/config.json" ]; then
                 echo "error: ${HOME}/.gogoclaw/config.json is missing." >&2
-                echo "Run 'docker compose -f docker/docker-compose.yml --profile gateway run --rm --entrypoint gogoclaw gogoclaw-gateway onboard' and restart." >&2
+                echo "Set GOGOCLAW_BOOTSTRAP=1 for unattended bootstrap or mount an existing config." >&2
                 exit 78
             fi
         fi
@@ -26,7 +26,7 @@ case "$1" in
     gogoclaw-launcher)
         exec "$@"
         ;;
-    agent|auth|config|cron|mcp|migrate|model|onboard|skills|status|storage|version)
+    auth|config|cron|mcp|migrate|model|skills|status|storage|version)
         exec gogoclaw "$@"
         ;;
     *)

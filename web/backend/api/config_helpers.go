@@ -26,6 +26,12 @@ func validateConfig(cfg *config.Config) []string {
 	if err := cfg.ValidateTurnProfile(); err != nil {
 		errs = append(errs, err.Error())
 	}
+	if err := cfg.Agents.ValidateMainBot(); err != nil {
+		errs = append(errs, err.Error())
+	}
+	if err := config.ValidateChannelBotPolicies(cfg); err != nil {
+		errs = append(errs, err.Error())
+	}
 
 	// Gateway port range
 	if cfg.Gateway.Port != 0 && (cfg.Gateway.Port < 1 || cfg.Gateway.Port > 65535) {
@@ -165,6 +171,15 @@ func normalizeChannelArrayFields(raw map[string]any) error {
 				return fmt.Errorf("channel_list.%s.allow_from: %w", channelName, err)
 			}
 			chMap["allow_from"] = normalized
+		}
+		for _, fieldName := range []string{"internal_bots", "allowed_tools", "allowed_projects"} {
+			if rawValue, exists := chMap[fieldName]; exists {
+				normalized, err := normalizeStringArrayValue(rawValue, stringArrayParserOptions{})
+				if err != nil {
+					return fmt.Errorf("channel_list.%s.%s: %w", channelName, fieldName, err)
+				}
+				chMap[fieldName] = normalized
+			}
 		}
 
 		if groupTrigger, ok := asMapField(chMap, "group_trigger"); ok {

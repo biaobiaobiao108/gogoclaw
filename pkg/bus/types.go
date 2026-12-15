@@ -2,6 +2,21 @@ package bus
 
 import "context"
 
+// Author identifies who produced a message without inferring identity from
+// message prefixes. Only main_bot output may be delivered to an external
+// messaging channel.
+type AuthorType string
+
+const (
+	AuthorMainBot             AuthorType = "main_bot"
+	AuthorInternalBot         AuthorType = "internal_bot"
+	AuthorExternalParticipant AuthorType = "external_participant"
+	AuthorOperator            AuthorType = "operator"
+	AuthorSystem              AuthorType = "system"
+)
+
+const DeliveryScopeInternalModel = "internal_model"
+
 // SenderInfo provides structured sender identity information.
 type SenderInfo struct {
 	Platform    string `json:"platform,omitempty"`     // "telegram", "discord", "slack", ...
@@ -25,8 +40,15 @@ type InboundContext struct {
 	SpaceID   string `json:"space_id,omitempty"`
 	SpaceType string `json:"space_type,omitempty"` // guild / team / workspace / tenant
 
-	SenderID  string `json:"sender_id"`
-	MessageID string `json:"message_id,omitempty"`
+	SenderID   string     `json:"sender_id"`
+	MessageID  string     `json:"message_id,omitempty"`
+	AuthorType AuthorType `json:"author_type,omitempty"`
+	AuthorID   string     `json:"author_id,omitempty"`
+	// DeliveryScope is internal_model for operator instructions that may enter
+	// model context but never become an external channel message.
+	DeliveryScope    string   `json:"delivery_scope,omitempty"`
+	ToolAllowlist    []string `json:"tool_allowlist,omitempty"`
+	ProjectAllowlist []string `json:"project_allowlist,omitempty"`
 
 	Mentioned bool `json:"mentioned,omitempty"`
 
@@ -132,6 +154,8 @@ type OutboundMessage struct {
 	ChatID           string         `json:"chat_id"`
 	Context          InboundContext `json:"context"`
 	AgentID          string         `json:"agent_id,omitempty"`
+	AuthorType       AuthorType     `json:"author_type,omitempty"`
+	AuthorID         string         `json:"author_id,omitempty"`
 	SessionKey       string         `json:"session_key,omitempty"`
 	Scope            *OutboundScope `json:"scope,omitempty"`
 	Content          string         `json:"content"`

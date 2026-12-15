@@ -41,15 +41,7 @@ func newAddCommand() *cobra.Command {
 			}
 
 			if _, exists := cfg.Tools.MCP.Servers[name]; exists && !opts.Force {
-				var overwrite bool
-
-				overwrite, err = confirmOverwrite(cmd.InOrStdin(), cmd.OutOrStdout(), name)
-				if err != nil {
-					return fmt.Errorf("failed to confirm overwrite: %w", err)
-				}
-				if !overwrite {
-					return fmt.Errorf("aborted: MCP server %q already exists", name)
-				}
+				return fmt.Errorf("MCP server %q already exists; use --force to overwrite", name)
 			}
 
 			server, err := buildServerConfig(target, targetArgs, opts)

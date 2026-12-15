@@ -228,7 +228,7 @@ func TestMCPAddShowsClearErrorForRemoteURLWithoutTransport(t *testing.T) {
 	assert.Contains(t, err.Error(), `Use --transport http or --transport sse`)
 }
 
-func TestMCPAddOverwritePromptDecline(t *testing.T) {
+func TestMCPAddExistingServerRequiresForce(t *testing.T) {
 	configPath := setupMCPConfigEnv(t)
 	writeMCPConfig(t, configPath, &config.Config{
 		Tools: config.ToolsConfig{
@@ -246,16 +246,16 @@ func TestMCPAddOverwritePromptDecline(t *testing.T) {
 	})
 
 	cmd := NewMCPCommand()
-	output, err := executeCommand(cmd, []string{"add", "filesystem", "new-command"}, "n\n")
+	_, err := executeCommand(cmd, []string{"add", "filesystem", "new-command"}, "")
 	require.Error(t, err)
-	assert.Contains(t, output, `Overwrite? [y/N]:`)
-	assert.Contains(t, err.Error(), "aborted")
+	assert.Contains(t, err.Error(), "already exists")
+	assert.Contains(t, err.Error(), "--force")
 
 	cfg := readMCPConfig(t, configPath)
 	assert.Equal(t, "old", cfg.Tools.MCP.Servers["filesystem"].Command)
 }
 
-func TestMCPAddOverwriteWithConfirmation(t *testing.T) {
+func TestMCPAddOverwriteWithForce(t *testing.T) {
 	configPath := setupMCPConfigEnv(t)
 	writeMCPConfig(t, configPath, &config.Config{
 		Tools: config.ToolsConfig{
@@ -273,7 +273,7 @@ func TestMCPAddOverwriteWithConfirmation(t *testing.T) {
 	})
 
 	cmd := NewMCPCommand()
-	_, err := executeCommand(cmd, []string{"add", "filesystem", "new-command"}, "y\n")
+	_, err := executeCommand(cmd, []string{"add", "filesystem", "new-command", "--force"}, "")
 	require.NoError(t, err)
 
 	cfg := readMCPConfig(t, configPath)

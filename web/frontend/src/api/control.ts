@@ -21,6 +21,8 @@ export interface ControlTask {
   id: string
   controller: string
   target: string
+  bot?: string
+  executor?: string
   instruction: string
   state: ControlTaskState
   result?: string
@@ -82,7 +84,7 @@ export async function attachControlTarget(
 
 export async function actionControlTask(
   task: ControlTask,
-  action: "pause" | "resume" | "cancel",
+  action: "pause" | "resume" | "retry" | "cancel",
 ) {
   return json<ControlTask>(
     await launcherFetch(`/api/control/tasks/${task.id}/actions`, {

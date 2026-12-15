@@ -134,6 +134,9 @@ func defaultChannelConfig(configKey string) *config.Channel {
 
 func addChannelCommonConfig(settings map[string]any, bc *config.Channel) {
 	settings["enabled"] = bc.Enabled
+	settings["internal_bots"] = []string(bc.InternalBots)
+	settings["allowed_tools"] = []string(bc.AllowedTools)
+	settings["allowed_projects"] = []string(bc.AllowedProjects)
 	if len(bc.AllowFrom) > 0 {
 		settings["allow_from"] = []string(bc.AllowFrom)
 	}

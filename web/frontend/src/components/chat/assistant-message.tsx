@@ -49,6 +49,7 @@ interface AssistantMessageProps {
   isStreaming?: boolean
   sources?: ChatSource[]
   projectSources?: ChatProjectSource[]
+  authorLabel?: string
 }
 
 export const AssistantMessage = memo(function AssistantMessage({
@@ -60,6 +61,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   isStreaming = false,
   sources = [],
   projectSources = [],
+  authorLabel,
 }: AssistantMessageProps) {
   const { t } = useTranslation()
   const isThought = kind === "thought"
@@ -84,6 +86,11 @@ export const AssistantMessage = memo(function AssistantMessage({
     : t("chat.toolCallsLabel")
   return (
     <div className="group relative flex w-full flex-col gap-2 py-2">
+      {authorLabel && !isCollapsedBlock && (
+        <span className="text-muted-foreground text-xs font-medium">
+          {authorLabel}
+        </span>
+      )}
       {(hasText || isCollapsedBlock || hasToolCalls) && (
         <div
           className={cn(

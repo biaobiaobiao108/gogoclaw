@@ -11,7 +11,46 @@ import (
 type AgentsConfig struct {
 	Defaults AgentDefaults   `json:"defaults"`
 	List     []AgentConfig   `json:"list,omitempty"`
+	MainBot  string          `json:"main_bot,omitempty"`
 	Dispatch *DispatchConfig `json:"dispatch,omitempty"`
+}
+
+// MainBotID returns the single agent exposed to messaging channels. Existing
+// installations without main_bot keep their previous default agent.
+func (a AgentsConfig) MainBotID() string {
+	if id := strings.ToLower(strings.TrimSpace(a.MainBot)); id != "" {
+		return id
+	}
+	for _, agent := range a.List {
+		if agent.Default && strings.TrimSpace(agent.ID) != "" {
+			return strings.ToLower(strings.TrimSpace(agent.ID))
+		}
+	}
+	if len(a.List) > 0 && strings.TrimSpace(a.List[0].ID) != "" {
+		return strings.ToLower(strings.TrimSpace(a.List[0].ID))
+	}
+	return "main"
+}
+
+// ValidateMainBot rejects a configured main_bot that does not identify one of
+// the declared agents.
+func (a AgentsConfig) ValidateMainBot() error {
+	id := strings.ToLower(strings.TrimSpace(a.MainBot))
+	if id == "" {
+		return nil
+	}
+	if len(a.List) == 0 {
+		if id == "main" {
+			return nil
+		}
+		return fmt.Errorf("agents.main_bot %q does not exist; only the implicit main agent is available", a.MainBot)
+	}
+	for _, agent := range a.List {
+		if strings.ToLower(strings.TrimSpace(agent.ID)) == id {
+			return nil
+		}
+	}
+	return fmt.Errorf("agents.main_bot %q does not exist", a.MainBot)
 }
 
 // AgentModelConfig supports both string and structured model config.

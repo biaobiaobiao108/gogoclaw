@@ -187,6 +187,39 @@ func (h *Handler) findPicoJSONLSession(dir, sessionID string) (picoJSONLSessionR
 	return picoJSONLSessionRef{}, os.ErrNotExist
 }
 
+// findReadableSession accepts either a browser-facing Pico session ID or an
+// explicit session key. Channel and isolated work sessions use their durable
+// keys directly, so the inbox and chat viewer can open them without creating a
+// second browser-only identifier.
+func (h *Handler) findReadableSession(dir, sessionID string) (picoJSONLSessionRef, error) {
+	if session.IsExplicitSessionKey(sessionID) {
+		store, err := memory.OpenSQLiteStoreReadOnly(dir)
+		if errors.Is(err, os.ErrNotExist) {
+			return picoJSONLSessionRef{}, err
+		}
+		if err != nil {
+			return picoJSONLSessionRef{}, err
+		}
+		defer store.Close()
+		exists, err := store.SessionExists(context.Background(), sessionID)
+		if err != nil {
+			return picoJSONLSessionRef{}, err
+		}
+		if !exists {
+			return picoJSONLSessionRef{}, os.ErrNotExist
+		}
+		meta, err := store.GetSessionMeta(context.Background(), sessionID)
+		if err != nil {
+			return picoJSONLSessionRef{}, err
+		}
+		if meta.Count <= meta.Skip && strings.TrimSpace(meta.Summary) == "" {
+			return picoJSONLSessionRef{}, os.ErrNotExist
+		}
+		return picoJSONLSessionRef{ID: sessionID, Key: sessionID, Storage: "sqlite"}, nil
+	}
+	return h.findPicoJSONLSession(dir, sessionID)
+}
+
 func (h *Handler) findDirectSQLitePicoSession(dir, sessionID string) (picoJSONLSessionRef, bool, error) {
 	if strings.TrimSpace(sessionID) == "" {
 		return picoJSONLSessionRef{}, false, nil

@@ -83,6 +83,9 @@ type sessionChatMessage struct {
 	TurnID         string                     `json:"turn_id,omitempty"`
 	Role           string                     `json:"role"`
 	Author         string                     `json:"author,omitempty"`
+	AuthorType     string                     `json:"author_type,omitempty"`
+	AuthorID       string                     `json:"author_id,omitempty"`
+	DeliveryScope  string                     `json:"delivery_scope,omitempty"`
 	Content        string                     `json:"content"`
 	Kind           string                     `json:"kind,omitempty"`
 	ModelName      string                     `json:"model_name,omitempty"`

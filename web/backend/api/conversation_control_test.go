@@ -8,8 +8,10 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/biaobiaobiao108/gogoclaw/pkg/bus"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/delegation"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/memory"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/providers"
@@ -70,13 +72,25 @@ func TestConversationControlBindsOnlyWebWorkSessions(t *testing.T) {
 	}
 }
 
-func TestDelegatedInstructionKeepsItsAuthor(t *testing.T) {
+func TestDelegatedMessagesKeepExplicitInternalAuthors(t *testing.T) {
 	messages := []providers.Message{
 		{Role: "user", Content: delegation.InstructionPrefix + "write the report"},
 		{Role: "user", Content: delegation.ResultNotificationPrefix + " Task ID: task_1"},
+		{Role: "user", Content: "The report is ready.", AuthorType: string(bus.AuthorInternalBot), AuthorID: "support", DeliveryScope: bus.DeliveryScopeInternalModel},
 	}
 	visible := detailSessionMessages("target", messages, 0)
-	if len(visible) != 1 || visible[0].Author != "main_bot" || visible[0].Content != "write the report" {
+	if len(visible) != 3 {
 		t.Fatalf("delegated messages = %#v", visible)
+	}
+	if visible[0].Author != string(bus.AuthorMainBot) || visible[0].Content != "write the report" {
+		t.Fatalf("legacy delegated instruction = %#v", visible[0])
+	}
+	if visible[1].Author != string(bus.AuthorSystem) || visible[1].DeliveryScope != bus.DeliveryScopeInternalModel ||
+		!strings.Contains(visible[1].Content, "Task ID: task_1") {
+		t.Fatalf("legacy result notification = %#v", visible[1])
+	}
+	if visible[2].Author != string(bus.AuthorInternalBot) || visible[2].AuthorID != "support" ||
+		visible[2].DeliveryScope != bus.DeliveryScopeInternalModel || visible[2].Content != "The report is ready." {
+		t.Fatalf("explicit internal result = %#v", visible[2])
 	}
 }

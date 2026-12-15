@@ -26,6 +26,38 @@ type sqliteQueryer interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }
 
+// SessionTurnSnapshot exposes the durable turn checkpoint used to derive
+// unresolved inbox items. Callers must not persist a second copy of these
+// states.
+type SessionTurnSnapshot struct {
+	Key   string
+	Scope json.RawMessage
+	Turn  json.RawMessage
+}
+
+func (s *SQLiteStore) ListSessionTurnSnapshots(ctx context.Context) ([]SessionTurnSnapshot, error) {
+	rows, err := s.db.QueryContext(sqliteContext(ctx), `
+		SELECT session_key, scope_json, turn_json
+		FROM session_meta
+		WHERE turn_json IS NOT NULL AND length(turn_json) > 2
+		ORDER BY updated_at DESC, session_key`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SessionTurnSnapshot{}
+	for rows.Next() {
+		var item SessionTurnSnapshot
+		var scope []byte
+		if err := rows.Scan(&item.Key, &scope, &item.Turn); err != nil {
+			return nil, err
+		}
+		item.Scope = cloneRawJSON(scope)
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+
 func (s *SQLiteStore) getSessionMeta(ctx context.Context, q sqliteQueryer, sessionKey string) (SessionMeta, error) {
 	var createdAt, updatedAt int64
 	var scope, turn, turnHistory []byte

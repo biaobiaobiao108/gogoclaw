@@ -27,7 +27,7 @@ GOGOCLAW_CONFIG=/etc/gogoclaw/production.json gogoclaw gateway
 # Run gogoclaw with all its data stored in /opt/gogoclaw
 # Config will be loaded from the default ~/.gogoclaw/config.json
 # Workspace will be created at /opt/gogoclaw/workspace
-GOGOCLAW_HOME=/opt/gogoclaw gogoclaw agent
+GOGOCLAW_HOME=/opt/gogoclaw gogoclaw gateway
 
 # Use both for a fully customized setup
 GOGOCLAW_HOME=/srv/gogoclaw GOGOCLAW_CONFIG=/srv/gogoclaw/main.json gogoclaw gateway

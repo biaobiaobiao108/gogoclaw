@@ -8,25 +8,17 @@ import (
 
 var embeddedFiles = gogoclaw.OnboardWorkspace
 
+// NewOnboardCommand is the unattended container bootstrap entrypoint. User
+// configuration is performed in the Web console, so this command never reads
+// from a terminal.
 func NewOnboardCommand() *cobra.Command {
-	var encrypt bool
-
-	cmd := &cobra.Command{
-		Use:     "onboard",
-		Aliases: []string{"o"},
-		Short:   "Initialize gogoclaw configuration and workspace",
-		// Run without subcommands → original onboard flow
-		Run: func(cmd *cobra.Command, args []string) {
-			if len(args) == 0 {
-				onboard(encrypt)
-			} else {
-				_ = cmd.Help()
-			}
+	return &cobra.Command{
+		Use:    "onboard",
+		Short:  "Bootstrap missing configuration for container startup",
+		Args:   cobra.NoArgs,
+		Hidden: true,
+		RunE: func(*cobra.Command, []string) error {
+			return bootstrap()
 		},
 	}
-
-	cmd.Flags().BoolVar(&encrypt, "enc", false,
-		"Enable credential encryption (generates SSH key and prompts for passphrase)")
-
-	return cmd
 }

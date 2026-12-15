@@ -46,10 +46,31 @@ func LoadConfig(path string) (*Config, error) {
 		logger.Warn(fmt.Sprintf("content is [%s]", string(data)))
 		return DefaultConfig(), nil
 	}
+	var migrationLock *fileutil.FileLock
+	if versionInfo.Version != CurrentVersion {
+		migrationLock, err = fileutil.AcquireFileLock(path + ".migration.lock")
+		if err != nil {
+			return nil, fmt.Errorf("lock config migration: %w", err)
+		}
+		defer func() { _ = migrationLock.Unlock() }()
+		data, secureData, err = readConfigFiles(path)
+		if err != nil {
+			return nil, err
+		}
+		if err = json.Unmarshal(data, &versionInfo); err != nil {
+			return nil, wrapJSONError(data, err, "config.json")
+		}
+		if versionInfo.Version != CurrentVersion {
+			if err = MakeBackup(path); err != nil {
+				return nil, fmt.Errorf("backup before config migration: %w", err)
+			}
+		}
+	}
 
 	// Load config based on detected version
 	var cfg *Config
 	needsMigrationSave := false
+	preserveSecurityOnSave := false
 	switch versionInfo.Version {
 	case 0:
 		logger.InfoF(
@@ -88,6 +109,10 @@ func LoadConfig(path string) (*Config, error) {
 		if migrateErr != nil {
 			return nil, fmt.Errorf("V2→V3 migration failed: %w", migrateErr)
 		}
+		migrateErr = migrateV3ToV4(m)
+		if migrateErr != nil {
+			return nil, fmt.Errorf("V3→V4 migration failed: %w", migrateErr)
+		}
 
 		var migrated []byte
 		migrated, err = json.Marshal(m)
@@ -96,11 +121,6 @@ func LoadConfig(path string) (*Config, error) {
 		}
 
 		cfg, err = loadConfig(migrated)
-		if err != nil {
-			return nil, err
-		}
-
-		err = MakeBackup(path)
 		if err != nil {
 			return nil, err
 		}
@@ -140,6 +160,10 @@ func LoadConfig(path string) (*Config, error) {
 		if migrateErr != nil {
 			return nil, fmt.Errorf("V2→V3 migration failed: %w", migrateErr)
 		}
+		migrateErr = migrateV3ToV4(m)
+		if migrateErr != nil {
+			return nil, fmt.Errorf("V3→V4 migration failed: %w", migrateErr)
+		}
 
 		var migrated []byte
 		migrated, err = json.Marshal(m)
@@ -148,11 +172,6 @@ func LoadConfig(path string) (*Config, error) {
 		}
 
 		cfg, err = loadConfig(migrated)
-		if err != nil {
-			return nil, err
-		}
-
-		err = MakeBackup(path)
 		if err != nil {
 			return nil, err
 		}
@@ -186,6 +205,10 @@ func LoadConfig(path string) (*Config, error) {
 		if migrateErr != nil {
 			return nil, fmt.Errorf("V2→V3 migration failed: %w", migrateErr)
 		}
+		migrateErr = migrateV3ToV4(m)
+		if migrateErr != nil {
+			return nil, fmt.Errorf("V3→V4 migration failed: %w", migrateErr)
+		}
 
 		var migrated []byte
 		migrated, err = json.Marshal(m)
@@ -198,12 +221,30 @@ func LoadConfig(path string) (*Config, error) {
 			return nil, err
 		}
 
-		err = MakeBackup(path)
+		needsMigrationSave = true
+	case 3:
+		logger.InfoF(
+			"config migrate start",
+			map[string]any{"from": versionInfo.Version, "to": CurrentVersion},
+		)
+		var m map[string]any
+		m, err = decodeConfigMap(data, secureData)
 		if err != nil {
 			return nil, err
 		}
-
+		if err = migrateV3ToV4(m); err != nil {
+			return nil, fmt.Errorf("V3→V4 migration failed: %w", err)
+		}
+		migrated, marshalErr := json.Marshal(m)
+		if marshalErr != nil {
+			return nil, marshalErr
+		}
+		cfg, err = loadConfig(migrated)
+		if err != nil {
+			return nil, err
+		}
 		needsMigrationSave = true
+		preserveSecurityOnSave = true
 	case CurrentVersion:
 		// Current version
 		cfg, err = loadConfig(data)
@@ -239,6 +280,12 @@ func LoadConfig(path string) (*Config, error) {
 	}
 
 	if err = InitChannelList(cfg.Channels); err != nil {
+		return nil, err
+	}
+	if err = cfg.Agents.ValidateMainBot(); err != nil {
+		return nil, err
+	}
+	if err = ValidateChannelBotPolicies(cfg); err != nil {
 		return nil, err
 	}
 	if err = cfg.ValidateTurnProfile(); err != nil {
@@ -277,7 +324,15 @@ func LoadConfig(path string) (*Config, error) {
 	secureDigest := sha256.Sum256(secureData)
 	cfg.fileRevision = append(publicDigest[:], secureDigest[:]...)
 	if needsMigrationSave {
-		if err := SaveConfig(path, cfg); err != nil {
+		if preserveSecurityOnSave {
+			data, marshalErr := json.MarshalIndent(cfg, "", "  ")
+			if marshalErr != nil {
+				return nil, fmt.Errorf("save migrated config: %w", marshalErr)
+			}
+			if err := writeConfigFiles(path, data, secureData); err != nil {
+				return nil, fmt.Errorf("save migrated config: %w", err)
+			}
+		} else if err := SaveConfig(path, cfg); err != nil {
 			return nil, fmt.Errorf("save migrated config: %w", err)
 		}
 		logger.InfoF(
@@ -287,6 +342,36 @@ func LoadConfig(path string) (*Config, error) {
 	}
 
 	return cfg, nil
+}
+
+// ValidateChannelBotPolicies rejects channel internal_bots entries that do
+// not name a declared internal agent or list the Main Bot itself.
+func ValidateChannelBotPolicies(cfg *Config) error {
+	if cfg == nil {
+		return nil
+	}
+	known := map[string]bool{cfg.Agents.MainBotID(): true}
+	for _, agent := range cfg.Agents.List {
+		known[strings.ToLower(strings.TrimSpace(agent.ID))] = true
+	}
+	for name, channel := range cfg.Channels {
+		if channel == nil {
+			continue
+		}
+		for _, botID := range channel.InternalBots {
+			id := strings.ToLower(strings.TrimSpace(botID))
+			if id == "" {
+				continue
+			}
+			if !known[id] {
+				return fmt.Errorf("channel_list.%s.internal_bots references unknown bot %q", name, botID)
+			}
+			if id == cfg.Agents.MainBotID() {
+				return fmt.Errorf("channel_list.%s.internal_bots must not list the main bot", name)
+			}
+		}
+	}
+	return nil
 }
 
 func applySkillsRegistryEnvCompat(cfg *Config) {

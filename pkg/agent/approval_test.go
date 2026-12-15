@@ -259,6 +259,40 @@ func TestRespondPersistedApprovalRejectsClosedAndExpiredRequests(t *testing.T) {
 	}
 }
 
+func TestApprovalConnectionSessionUsesPersistedDestination(t *testing.T) {
+	tests := []struct {
+		name        string
+		sessionKey  string
+		channel     string
+		chatID      string
+		wantSession string
+	}{
+		{name: "external channel", sessionKey: "sk_v1_channel", channel: "telegram", chatID: "chat-1", wantSession: "sk_v1_channel"},
+		{name: "pico browser", sessionKey: "sk_v1_durable", channel: "pico", chatID: "pico:web-1", wantSession: "web-1"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			al, agent, cleanup := newTurnCoordTestLoop(t, &simpleConvProvider{})
+			defer cleanup()
+			store := agent.Sessions.(session.TurnCheckpointStore)
+			approvalID := "approval-" + tt.channel
+			if err := store.SetTurnCheckpoint(tt.sessionKey, session.TurnCheckpoint{
+				TurnID: "turn-1", Status: "awaiting_approval",
+				Approval: &approval.Request{
+					ID: approvalID, SessionKey: tt.sessionKey, Channel: tt.channel, ChatID: tt.chatID,
+					Tool: "exec", Status: approval.StatusPending, ExpiresAt: time.Now().Add(time.Hour),
+				},
+			}); err != nil {
+				t.Fatal(err)
+			}
+			got, ok := al.ApprovalConnectionSession(approvalID)
+			if !ok || got != tt.wantSession {
+				t.Fatalf("ApprovalConnectionSession() = %q, %v; want %q, true", got, ok, tt.wantSession)
+			}
+		})
+	}
+}
+
 func TestCanceledApprovalCannotBeApprovedLater(t *testing.T) {
 	manager := newHumanApprovalManager(time.Hour)
 	notified := make(chan approval.Request, 1)
