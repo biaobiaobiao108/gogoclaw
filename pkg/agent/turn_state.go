@@ -126,6 +126,7 @@ type turnExecution struct {
 	thinkingLevel       string
 	gracefulTerminal    bool
 	useNativeSearch     bool
+	webSearchEnabled    bool
 	ownedProviders      []providers.LLMProvider
 
 	// Abort signaling for coordinator (set by Pipeline methods)
