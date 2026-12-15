@@ -168,10 +168,16 @@
 
 .app-shell {
   display: grid;
-  height: 100dvh;
+  height: 100vh;
   grid-template-columns: 248px minmax(0, 1fr);
   overflow: hidden;
   background: var(--card);
+}
+
+@supports (height: 100dvh) {
+  .app-shell {
+    height: 100dvh;
+  }
 }
 
 .app-shell.chat-only {

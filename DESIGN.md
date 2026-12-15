@@ -53,6 +53,7 @@ Use conventional casing. Do not use tracked uppercase labels, editorial serif he
 - Supported matrix: 320x800, 375x812, 768x1024, 1024x768, 1280x800, 1440x900, 1920x1080; 100%, 150%, and 200% zoom.
 - Controls use 4px radii. Popovers and dialogs use 8px. User messages use 22px and the composer uses 28px.
 - Use 1px borders. Shadows belong only to overlays. Hover changes color and boundary, never elevation.
+- The application shell declares `100vh` before `100dvh`, so embedded browsers without dynamic viewport units still keep the composer at the viewport bottom.
 
 ## Shell And Navigation
 
