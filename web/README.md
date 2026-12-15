@@ -174,7 +174,7 @@ environment:
 
 ### Prerequisites
 
-- Go `1.27.4+`
+- Go `1.27.5+`
 - Bun `1.4.4+`
 
 If you want to prepare the frontend workspace manually, you can still install dependencies yourself:
