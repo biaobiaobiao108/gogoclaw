@@ -19,6 +19,9 @@ type modelsAPIResponse struct {
 	Data []modelEntry `json:"data"`
 }
 
+// Upper bound for a /models response body, matching the launcher backend.
+const maxOpenAIModelsResponseBytes = 4 << 20
+
 // fetchOpenAIModels GETs <baseURL>/models with Bearer auth and accepts both the
 // {data:[…]} envelope and a bare array shape used by various OpenAI-compatible servers.
 func fetchOpenAIModels(baseURL, apiKey string) ([]modelEntry, error) {
@@ -52,9 +55,12 @@ func fetchOpenAIModels(baseURL, apiKey string) ([]modelEntry, error) {
 		return nil, fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
 	}
 
-	body, err := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxOpenAIModelsResponseBytes+1))
 	if err != nil {
 		return nil, fmt.Errorf("read response: %w", err)
+	}
+	if len(body) > maxOpenAIModelsResponseBytes {
+		return nil, fmt.Errorf("read response: exceeds %d bytes limit", maxOpenAIModelsResponseBytes)
 	}
 
 	// {"data": [...]} envelope. Distinguish "envelope shape with empty list"

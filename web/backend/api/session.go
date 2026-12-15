@@ -116,6 +116,8 @@ const (
 	// use line scanning and are not subject to this limit.
 	maxSessionJSONLLineSize = 64 * 1024 * 1024
 	maxSessionPreviewRunes  = 60
+	// Upper bound for a legacy session meta JSON file.
+	maxSessionMetaFileBytes = 16 * 1024 * 1024
 
 	handledToolResponseSummaryText = messageutil.HandledToolResponseSummary
 )

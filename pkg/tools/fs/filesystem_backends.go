@@ -58,8 +58,11 @@ func (h *hostFs) WriteFile(path string, data []byte) error {
 
 func (h *hostFs) WriteFileIfUnchanged(path string, expected, data []byte) error {
 	return fileutil.WriteFileAtomicChecked(path, data, 0o600, func() error {
-		current, err := fileutil.ReadFileShared(path)
+		current, err := fileutil.ReadFileShared(path, int64(len(expected)))
 		if err != nil {
+			if errors.Is(err, fileutil.ErrReadFileTooLarge) {
+				return ErrFileChanged
+			}
 			return err
 		}
 		if !bytes.Equal(current, expected) {

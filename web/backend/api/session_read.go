@@ -28,7 +28,7 @@ func (h *Handler) readLegacySession(path string) (sessionFile, error) {
 }
 
 func (h *Handler) readSessionMeta(path, sessionKey string) (memory.SessionMeta, error) {
-	data, err := fileutil.ReadFileShared(path)
+	data, err := fileutil.ReadFileShared(path, maxSessionMetaFileBytes)
 	if os.IsNotExist(err) {
 		return memory.SessionMeta{Key: sessionKey}, nil
 	}

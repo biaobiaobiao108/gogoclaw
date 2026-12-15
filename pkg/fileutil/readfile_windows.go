@@ -3,16 +3,17 @@
 package fileutil
 
 import (
-	"io"
 	"os"
 
 	"golang.org/x/sys/windows"
 )
 
-// ReadFileShared reads a file while allowing concurrent replacement.
+// ReadFileShared reads a file while allowing concurrent replacement. It
+// fails with ErrReadFileTooLarge when the file is longer than limit; a
+// non-positive limit disables the check.
 // Windows readers must opt into FILE_SHARE_DELETE for atomic rename-based
 // writers to replace the file while it is open.
-func ReadFileShared(path string) ([]byte, error) {
+func ReadFileShared(path string, limit int64) ([]byte, error) {
 	pathPtr, err := windows.UTF16PtrFromString(path)
 	if err != nil {
 		return nil, &os.PathError{Op: "open", Path: path, Err: err}
@@ -31,5 +32,5 @@ func ReadFileShared(path string) ([]byte, error) {
 	}
 	file := os.NewFile(uintptr(handle), path)
 	defer file.Close()
-	return io.ReadAll(file)
+	return readSharedLimited(file, limit)
 }
