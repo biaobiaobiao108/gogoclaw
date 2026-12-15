@@ -61,6 +61,7 @@ export interface SessionDetail {
     message_id?: string
     turn_id?: string
     role: "user" | "assistant"
+    author?: "main_bot"
     content: string
     created_at?: string
     kind?: "normal" | "thought" | "tool_calls"

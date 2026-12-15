@@ -1235,6 +1235,39 @@
       "empty": "所选时间范围内没有模型调用记录"
     }
   },
+  "control": {
+    "open": "主 Bot",
+    "title": "主 Bot",
+    "description": "关联你选择的工作对话，管理交给这些对话的任务。",
+    "saveFirst": "先在这个对话中发送一条消息，再将它设为主 Bot。",
+    "mainBot": "控制对话",
+    "isMain": "这个对话可以管理工作对话。",
+    "chooseMain": "将这个对话设为唯一的主 Bot。",
+    "useAsMain": "设为主 Bot",
+    "target": "工作对话",
+    "chooseTarget": "选择对话",
+    "attach": "关联",
+    "tasks": "任务",
+    "empty": "这个对话还没有任务。",
+    "conversation": "对话",
+    "submitted": "主 Bot 提交",
+    "delegated": "委托工作",
+    "result": "这项任务产生的结果",
+    "pause": "暂停",
+    "resume": "允许继续",
+    "stop": "停止",
+    "takeover": "接管",
+    "state": {
+      "queued": "排队中",
+      "running": "执行中",
+      "awaiting_controller": "等待主 Bot",
+      "waiting_user": "需要你处理",
+      "paused": "已暂停",
+      "completed": "已完成",
+      "failed": "失败",
+      "stopped": "已停止"
+    }
+  },
   "tour": {
     "skip": "跳过引导",
     "prev": "上一步",

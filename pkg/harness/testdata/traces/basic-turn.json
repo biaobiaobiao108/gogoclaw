@@ -21,6 +21,7 @@
             }
           ],
           "tool_names": [
+            "conversation_tasks",
             "reaction",
             "update_plan"
           ],
@@ -52,7 +53,7 @@
             "MessagesCount": 2,
             "Model": "harness-model",
             "Temperature": 0.7,
-            "ToolsCount": 2
+            "ToolsCount": 3
           },
           "attrs": {
             "agent_source": "runTurn",
@@ -153,6 +154,7 @@
         }
       ],
       "tool_names": [
+        "conversation_tasks",
         "reaction",
         "update_plan"
       ],
@@ -184,7 +186,7 @@
         "MessagesCount": 2,
         "Model": "harness-model",
         "Temperature": 0.7,
-        "ToolsCount": 2
+        "ToolsCount": 3
       },
       "attrs": {
         "agent_source": "runTurn",

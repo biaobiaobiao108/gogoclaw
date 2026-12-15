@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/biaobiaobiao108/gogoclaw/pkg/delegation"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/providers"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/providers/messageutil"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/session"
@@ -115,12 +116,22 @@ func sessionTranscriptMessages(
 			continue
 
 		case "user":
+			if strings.HasPrefix(strings.TrimSpace(msg.Content), delegation.ResultNotificationPrefix) {
+				continue
+			}
 			pendingSources = pendingSources[:0]
+			content := msg.Content
+			author := ""
+			if strings.HasPrefix(strings.TrimSpace(content), delegation.InstructionPrefix) {
+				content = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(content), delegation.InstructionPrefix))
+				author = "main_bot"
+			}
 			chatMsg := sessionChatMessage{
 				ID:          msg.ID,
 				Role:        "user",
 				TurnID:      msg.SteeringTurnID,
-				Content:     msg.Content,
+				Content:     content,
+				Author:      author,
 				ModelName:   msg.ModelName,
 				CreatedAt:   msg.CreatedAt,
 				Media:       append([]string(nil), msg.Media...),

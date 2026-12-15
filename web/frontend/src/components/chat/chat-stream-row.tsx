@@ -158,6 +158,7 @@ export function ChatStreamRowContent({
     return (
       <UserMessage
         content={row.message.content}
+        author={row.message.author}
         attachments={row.message.attachments}
         timestamp={row.message.timestamp}
         deliveryStatus={row.message.deliveryStatus}
@@ -200,6 +201,7 @@ export function ChatStreamRowContent({
                 <span className="text-xs">{t("chat.steeringInstruction")}</span>
                 <UserMessage
                   content={part.message.content}
+                  author={part.message.author}
                   attachments={part.message.attachments}
                   deliveryStatus={part.message.deliveryStatus}
                   onRetry={

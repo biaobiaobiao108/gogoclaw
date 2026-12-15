@@ -14,6 +14,7 @@ import type { ChatAttachment, MessageDeliveryStatus } from "@/store/chat"
 
 interface UserMessageProps {
   content: string
+  author?: "main_bot"
   attachments?: ChatAttachment[]
   timestamp?: string | number
   deliveryStatus?: MessageDeliveryStatus
@@ -24,6 +25,7 @@ interface UserMessageProps {
 
 export function UserMessage({
   content,
+  author,
   attachments = [],
   timestamp = "",
   deliveryStatus,
@@ -34,6 +36,7 @@ export function UserMessage({
   const { t } = useTranslation()
   const { copy, isCopied } = useCopyToClipboard()
   const hasText = content.trim().length > 0
+  const isDelegated = author === "main_bot"
   const isCommand = content.trim().startsWith("/")
   const imageAttachments = attachments.filter(
     (attachment) => attachment.type === "image",
@@ -48,7 +51,12 @@ export function UserMessage({
     timestamp !== "" ? formatMessageTime(timestamp) : ""
 
   return (
-    <div className="group flex w-full flex-col items-end gap-1.5 py-1">
+    <div
+      className={cn(
+        "group flex w-full flex-col gap-1.5 py-1",
+        isDelegated ? "items-stretch" : "items-end",
+      )}
+    >
       {imageAttachments.length > 0 && (
         <div className="flex max-w-[85%] flex-wrap justify-end gap-2 sm:max-w-[70%]">
           {imageAttachments.map((attachment, index) => (
@@ -85,13 +93,25 @@ export function UserMessage({
       )}
 
       {hasText && (
-        <div className="relative max-w-[85%] sm:max-w-[75%]">
+        <div
+          className={cn(
+            "relative max-w-[85%] sm:max-w-[75%]",
+            isDelegated && "self-start",
+          )}
+        >
+          {isDelegated && (
+            <span className="text-muted-foreground mb-1 block px-1 text-xs">
+              {t("control.submitted")}
+            </span>
+          )}
           <div
             className={cn(
               "px-4.5 py-3 text-base leading-relaxed break-words whitespace-pre-wrap shadow-xs",
               isCommand
                 ? "border-border/80 bg-muted/40 text-foreground rounded-2xl border font-mono text-sm"
-                : "text-foreground rounded-[24px] bg-[var(--chat-user)] font-normal",
+                : isDelegated
+                  ? "border-border bg-card text-foreground rounded-lg border font-normal"
+                  : "text-foreground rounded-[24px] bg-[var(--chat-user)] font-normal",
             )}
           >
             {isCommand ? (
@@ -107,8 +127,13 @@ export function UserMessage({
       )}
 
       {(hasText || attachments.length > 0) && (
-        <div className="mt-1 flex justify-end gap-1 px-1">
-          {onEdit && (
+        <div
+          className={cn(
+            "mt-1 flex gap-1 px-1",
+            isDelegated ? "justify-start" : "justify-end",
+          )}
+        >
+          {onEdit && !isDelegated && (
             <Button
               type="button"
               variant="ghost"

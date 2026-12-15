@@ -20,6 +20,7 @@ import (
 	"github.com/biaobiaobiao108/gogoclaw/pkg/bus"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/commands"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/config"
+	"github.com/biaobiaobiao108/gogoclaw/pkg/delegation"
 	runtimeevents "github.com/biaobiaobiao108/gogoclaw/pkg/events"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/logger"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/media"
@@ -55,6 +56,8 @@ type AgentLoop struct {
 	mediaStore     media.MediaStore
 	transcriber    asr.Transcriber
 	cmdRegistry    *commands.Registry
+	delegationMu   sync.RWMutex
+	delegations    *delegation.Service
 	mcp            mcpRuntime
 	evolution      *evolutionBridge
 	hookRuntime    hookRuntime
@@ -197,6 +200,9 @@ func (al *AgentLoop) Run(ctx context.Context) error {
 		return err
 	}
 	al.startBackground(func() { al.runDeliveryOutbox(runCtx) })
+	if err := al.startConversationDelegations(runCtx); err != nil {
+		return err
+	}
 	al.startSystemMessageWorker(runCtx)
 
 	idleTicker := time.NewTicker(100 * time.Millisecond)
@@ -230,6 +236,11 @@ func (al *AgentLoop) Run(ctx context.Context) error {
 					media.Unpin(mediaStore, msg.Media)
 				}
 				continue
+			}
+			if msg.Channel == config.ChannelPico {
+				if err := al.interruptDelegatedWork(runCtx, sessionKey); err != nil {
+					logger.WarnCF("delegation", "Failed to pause delegated work after a user message", map[string]any{"error": err.Error()})
+				}
 			}
 
 			// Atomically claim the session key with a unique placeholder sentinel

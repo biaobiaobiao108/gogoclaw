@@ -15,6 +15,7 @@ import (
 
 // registerSessionRoutes binds session list and detail endpoints to the ServeMux.
 func (h *Handler) registerSessionRoutes(mux *http.ServeMux) {
+	h.registerConversationControlRoutes(mux)
 	mux.HandleFunc("GET /api/sessions", h.handleListSessions)
 	mux.HandleFunc("GET /api/sessions/search", h.handleSearchSessions)
 	mux.HandleFunc("GET /api/sessions/{id}/branches", h.handleListBranches)
@@ -81,6 +82,7 @@ type sessionChatMessage struct {
 	ID             string                     `json:"message_id,omitempty"`
 	TurnID         string                     `json:"turn_id,omitempty"`
 	Role           string                     `json:"role"`
+	Author         string                     `json:"author,omitempty"`
 	Content        string                     `json:"content"`
 	Kind           string                     `json:"kind,omitempty"`
 	ModelName      string                     `json:"model_name,omitempty"`

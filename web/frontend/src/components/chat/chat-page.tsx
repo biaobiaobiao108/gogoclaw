@@ -21,6 +21,7 @@ import {
 } from "@/components/chat/chat-page-notices"
 import { ChatStreamRowContent } from "@/components/chat/chat-stream-row"
 import { getCachedUploadLimit } from "@/components/chat/chat-upload-limit"
+import { ConversationControl } from "@/components/chat/conversation-control"
 import { ModelSelector } from "@/components/chat/model-selector"
 import { SessionHistoryMenu } from "@/components/chat/session-history-menu"
 import { PageHeader } from "@/components/page-header"
@@ -631,6 +632,7 @@ export function ChatPage() {
           )
         }
       >
+        <ConversationControl sessionId={activeSessionId} />
         <Button
           variant="ghost"
           size="sm"

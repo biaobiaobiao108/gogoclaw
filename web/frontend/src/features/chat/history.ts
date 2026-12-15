@@ -94,6 +94,7 @@ export async function loadSessionHistory(
       id,
       turnId: message.turn_id,
       role: message.role,
+      author: message.author,
       content: message.content,
       kind:
         message.role === "assistant" ? (message.kind ?? "normal") : undefined,
@@ -228,6 +229,7 @@ export async function loadOlderSessionHistory(
         id,
         turnId: message.turn_id,
         role: message.role,
+        author: message.author,
         content: message.content,
         kind:
           message.role === "assistant" ? (message.kind ?? "normal") : undefined,

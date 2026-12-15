@@ -120,3 +120,9 @@ The app header places the gateway status dot next to the brand and exposes the s
 The ready chat state uses one text-led task list, not a card grid or icon tiles. A fixed category column aligns the four rows; the prompt itself is the button label. Starters cover creator work, writing, personal tasks, and verification rather than software engineering. Keep the empty state free of narration, sparkles, and decorative containers.
 
 History rows are windowed at 40px with six overscan rows, reusing TanStack Virtual. Scrolling near the loaded end requests the next cursor page; failures stop automatic requests and expose a compact retry that preserves the cursor and loaded rows. Filtering applies only to loaded entries and pauses pagination.
+
+### Conversation control
+
+The conversation header exposes one Main Bot control. Its right-side Sheet keeps chat content at the normal reading width and contains setup, linked-target selection and the tasks involving the open conversation. An ordinary chat can become the single control conversation from this Sheet. Task rows show instruction, state, provenance and only the result produced by that task; full results remain visually separated from controls and use plain selectable text.
+
+The control uses the existing surface, border, muted, destructive and radius tokens. State labels never rely on color. Pausing and taking over are distinct from stopping the target's running turn, and a revoked task exposes no further action. At narrow widths the Sheet takes the full viewport. The trigger keeps its accessible name when only the icon is visible.

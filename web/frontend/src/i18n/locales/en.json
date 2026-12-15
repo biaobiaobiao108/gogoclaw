@@ -1235,6 +1235,39 @@
       "empty": "No model calls in the selected period"
     }
   },
+  "control": {
+    "open": "Main Bot",
+    "title": "Main Bot",
+    "description": "Link work conversations you choose and supervise the tasks delegated to them.",
+    "saveFirst": "Send a message in this conversation before making it the Main Bot.",
+    "mainBot": "Control conversation",
+    "isMain": "This conversation can manage linked work conversations.",
+    "chooseMain": "Use this conversation as the one Main Bot.",
+    "useAsMain": "Use as Main Bot",
+    "target": "Work conversation",
+    "chooseTarget": "Choose a conversation",
+    "attach": "Link",
+    "tasks": "Tasks",
+    "empty": "No tasks in this conversation.",
+    "conversation": "Conversation",
+    "submitted": "Submitted by Main Bot",
+    "delegated": "Delegated work",
+    "result": "Result produced by this task",
+    "pause": "Pause",
+    "resume": "Allow follow-up",
+    "stop": "Stop",
+    "takeover": "Take over",
+    "state": {
+      "queued": "Queued",
+      "running": "Running",
+      "awaiting_controller": "Awaiting Main Bot",
+      "waiting_user": "Needs you",
+      "paused": "Paused",
+      "completed": "Completed",
+      "failed": "Failed",
+      "stopped": "Stopped"
+    }
+  },
   "tour": {
     "skip": "Skip tour",
     "prev": "Previous",

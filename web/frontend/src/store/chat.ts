@@ -92,6 +92,7 @@ export interface ChatMessage {
   id: string
   turnId?: string
   role: "user" | "assistant"
+  author?: "main_bot"
   content: string
   timestamp: number | string
   kind?: AssistantMessageKind
