@@ -35,6 +35,7 @@ import {
   type SessionSummary,
 } from "@/api/sessions"
 import { ProjectSettingsDialog } from "@/components/chat/project-settings-dialog"
+import { groupRows, itemSnippet } from "@/components/chat/session-history-rows"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -66,43 +67,14 @@ import {
 import { Input } from "@/components/ui/input"
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
 import { useIsHistorySheet } from "@/hooks/use-mobile"
-import {
-  type SessionHistoryGroupState,
-  useSessionHistory,
-} from "@/hooks/use-session-history"
+import { useSessionHistory } from "@/hooks/use-session-history"
 import { chatAtom } from "@/store/chat"
 
-const UNCATEGORIZED_KEY = "none"
 const TREE_ROW_HEIGHT = 40
 const pendingSessionIdAtom = selectAtom(
   chatAtom,
   (state) => state.pendingSessionId,
 )
-
-type HistoryItem = SessionSummary | SessionSearchResult
-
-type HistoryRow =
-  | {
-      kind: "project-header"
-      key: string
-      project?: ChatProject
-      label: string
-      groupKey: string
-      collapsed: boolean
-    }
-  | {
-      kind: "session"
-      key: string
-      session: SessionSummary
-      groupKey: string
-      groupIndex: number
-    }
-  | {
-      kind: "group-status"
-      key: string
-      groupKey: string
-      status: "loading" | "empty" | "error"
-    }
 
 interface SessionHistoryMenuProps {
   collapsed: boolean
@@ -112,72 +84,6 @@ interface SessionHistoryMenuProps {
   onSwitchSession: (sessionId: string, title: string) => void
   onDeletedActiveSession: () => void
   onNewChatInProject: (projectId: string) => void
-}
-
-function itemSnippet(item: HistoryItem): string | undefined {
-  return "snippet" in item ? item.snippet : undefined
-}
-
-function groupRows(
-  projects: ChatProject[],
-  groups: Record<string, SessionHistoryGroupState>,
-  collapsedProjects: Record<string, boolean>,
-  uncategorizedLabel: string,
-): HistoryRow[] {
-  const rows: HistoryRow[] = []
-  const folders = [
-    { key: UNCATEGORIZED_KEY, label: uncategorizedLabel, project: undefined },
-    ...projects.map((project) => ({
-      key: project.id,
-      label: project.name,
-      project,
-    })),
-  ]
-  for (const folder of folders) {
-    const isCollapsed = collapsedProjects[folder.key] !== false
-    rows.push({
-      kind: "project-header",
-      key: `folder:${folder.key}`,
-      project: folder.project,
-      label: folder.label,
-      groupKey: folder.key,
-      collapsed: isCollapsed,
-    })
-    if (isCollapsed) continue
-    const group = groups[folder.key]
-    if (!group || (!group.hasLoaded && group.isLoading)) {
-      rows.push({
-        kind: "group-status",
-        key: `status:${folder.key}:loading`,
-        groupKey: folder.key,
-        status: "loading",
-      })
-      continue
-    }
-    for (const [groupIndex, session] of group.items.entries()) {
-      rows.push({
-        kind: "session",
-        key: `session:${session.id}`,
-        session,
-        groupKey: folder.key,
-        groupIndex,
-      })
-    }
-    if (group.loadError || group.isLoading || group.items.length === 0) {
-      const status = group.loadError
-        ? "error"
-        : group.isLoading
-          ? "loading"
-          : "empty"
-      rows.push({
-        kind: "group-status",
-        key: `status:${folder.key}`,
-        groupKey: folder.key,
-        status,
-      })
-    }
-  }
-  return rows
 }
 
 export const SessionHistoryMenu = memo(function SessionHistoryMenu({
