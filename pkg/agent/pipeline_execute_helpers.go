@@ -3,13 +3,17 @@
 package agent
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"path/filepath"
 	"sort"
 	"strings"
 
 	"github.com/biaobiaobiao108/gogoclaw/pkg/config"
+	"github.com/biaobiaobiao108/gogoclaw/pkg/logger"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/providers"
+	"github.com/biaobiaobiao108/gogoclaw/pkg/session"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/tools"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/utils"
 )
@@ -194,4 +198,119 @@ func inferSkillNamesFromToolCall(ts *turnState, toolName string, toolArgs map[st
 	}
 	sort.Strings(names)
 	return names
+}
+
+func (p *Pipeline) finishToolExecution(
+	ctx context.Context,
+	turnCtx context.Context,
+	ts *turnState,
+	exec *turnExecution,
+	messages []providers.Message,
+	normalizedToolCalls []providers.ToolCall,
+	handledAttachments []providers.Attachment,
+	iteration int,
+) ToolControl {
+	al := p.al
+	channelManager := p.ChannelManager
+	exec.messages = messages
+	if ts.hasPendingAsyncDeliveries() {
+		// A background task completed while tools were running. Return to the
+		// model so the single delivery consumer injects it before finalization.
+		exec.allResponsesHandled = false
+		return ToolControlContinue
+	}
+
+	// Continue if pending steering exists (regardless of allResponsesHandled).
+	// This covers the case where tools were partially executed and skipped due to steering,
+	// but one tool had ResponseHandled=false (so allResponsesHandled=false).
+	if len(exec.pendingMessages) > 0 {
+		logger.InfoCF("agent", "Pending steering after partial tool execution; continuing turn",
+			map[string]any{
+				"agent_id":            ts.agent.ID,
+				"pending_count":       len(exec.pendingMessages),
+				"allResponsesHandled": exec.allResponsesHandled,
+			})
+		exec.allResponsesHandled = false
+		return ToolControlContinue
+	}
+
+	// Poll for newly arrived steering
+	if steerMsgs := al.dequeueSteeringMessagesForScope(ts.sessionKey); len(steerMsgs) > 0 {
+		logger.InfoCF("agent", "Steering arrived after tool delivery; continuing turn",
+			map[string]any{
+				"agent_id":       ts.agent.ID,
+				"steering_count": len(steerMsgs),
+			})
+		exec.pendingMessages = append(exec.pendingMessages, steerMsgs...)
+		exec.allResponsesHandled = false
+		return ToolControlContinue
+	}
+
+	// No pending steering: finalize or break depending on allResponsesHandled
+	if exec.allResponsesHandled {
+		summaryMsg := providers.Message{
+			Role:        "assistant",
+			Content:     handledToolResponseSummary,
+			Attachments: append([]providers.Attachment(nil), handledAttachments...),
+		}
+		if !ts.opts.NoHistory {
+			if err := session.AppendChecked(ts.agent.Sessions, ts.sessionKey, summaryMsg); err != nil {
+				exec.executionErr = fmt.Errorf("write delivered result: %w", err)
+				return ToolControlBreak
+			}
+			ts.recordPersistedMessage(summaryMsg)
+			if err := ts.ingestMessage(turnCtx, al, summaryMsg); err != nil {
+				exec.executionErr = err
+				return ToolControlBreak
+			}
+			if err := ts.agent.Sessions.Save(ts.sessionKey); err != nil {
+				exec.executionErr = fmt.Errorf("save delivered result: %w", err)
+				return ToolControlBreak
+			}
+		}
+		if !ts.opts.NoHistory && ts.opts.EnableSummary {
+			if err := p.ContextManager.Compact(turnCtx, &CompactRequest{
+				SessionKey: ts.sessionKey,
+				Reason:     ContextCompressReasonSummarize,
+				Budget:     ts.agent.ContextWindow,
+			}); err != nil {
+				logger.WarnCF("agent", "Post-tool compaction failed", map[string]any{
+					"session_key": ts.sessionKey,
+					"turn_id":     ts.turnID,
+					"error":       err.Error(),
+				})
+			}
+		}
+		ts.setFinalContent("")
+		if channelManager != nil && ts.channel != "" {
+			channelManager.DismissToolFeedback(ctx, ts.channel, ts.chatID, ts.opts.InboundContext)
+		}
+		logger.InfoCF("agent", "Tool output satisfied delivery; ending turn without follow-up LLM",
+			map[string]any{
+				"agent_id":   ts.agent.ID,
+				"iteration":  iteration,
+				"tool_count": len(normalizedToolCalls),
+			})
+		return ToolControlBreak
+	}
+
+	// allResponsesHandled=false and no pending steering: continue so coordinator
+	// makes another LLM call. The tool result is in messages and the LLM will
+	// return it as finalContent in the next iteration.
+	// A discovery result must remain available for the next model call even
+	// when its configured lifetime is one iteration.
+	discovered := false
+	for _, tc := range normalizedToolCalls {
+		if tc.Name == tools.BM25SearchToolName {
+			discovered = true
+			break
+		}
+	}
+	if !discovered {
+		ts.toolRegistry().TickTTL()
+	}
+	logger.DebugCF("agent", "TTL tick after tool execution", map[string]any{
+		"agent_id": ts.agent.ID, "iteration": iteration,
+	})
+	return ToolControlContinue
 }
