@@ -151,6 +151,15 @@ func TestSQLiteLargeDatabaseStartupDrill(t *testing.T) {
 	}
 	const sessions = 1000
 	const messagesPerSession = 10
+	// Insert in one transaction. The point of this drill is reopening a
+	// large database, not per-message commits: on Windows the store closes
+	// idle connections, so 10000 separate commits means 10000 WAL
+	// checkpoints and flushes, which blows the package timeout on CI.
+	tx, err := store.db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
 	for sessionIndex := 0; sessionIndex < sessions; sessionIndex++ {
 		key := fmt.Sprintf("startup-%04d", sessionIndex)
 		for messageIndex := 0; messageIndex < messagesPerSession; messageIndex++ {
@@ -158,10 +167,13 @@ func TestSQLiteLargeDatabaseStartupDrill(t *testing.T) {
 				Role:    "user",
 				Content: "startup drill message",
 			}
-			if err := store.AddFullMessage(ctx, key, msg); err != nil {
+			if err := appendSQLiteMessage(ctx, tx, key, msg); err != nil {
 				t.Fatal(err)
 			}
 		}
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
 	}
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
