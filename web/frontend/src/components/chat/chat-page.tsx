@@ -1,4 +1,3 @@
-import { IconLayoutSidebar, IconLoader2, IconSearch } from "@tabler/icons-react"
 import { Link } from "@tanstack/react-router"
 import { useAtom, useAtomValue } from "jotai"
 import {
@@ -15,13 +14,13 @@ import { useTranslation } from "react-i18next"
 
 import { deleteSessionAttachment } from "@/api/sessions"
 import { ChatComposer } from "@/components/chat/chat-composer"
+import { ChatHeader } from "@/components/chat/chat-header"
 import {
   ChatScrollToBottom,
   ChatTurnControls,
 } from "@/components/chat/chat-page-notices"
 import { ChatStreamRowContent } from "@/components/chat/chat-stream-row"
 import { getCachedUploadLimit } from "@/components/chat/chat-upload-limit"
-import { ModelSelector } from "@/components/chat/model-selector"
 import { SessionHistoryMenu } from "@/components/chat/session-history-menu"
 import { Button } from "@/components/ui/button"
 import { useWorkspaceShell } from "@/components/workspace-shell"
@@ -622,64 +621,25 @@ export function ChatPage() {
           ref={chatColumnRef}
           className="relative flex min-w-0 flex-1 flex-col"
         >
-          <div className="flex h-14 shrink-0 items-center gap-2 px-3 md:px-5">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="text-muted-foreground"
-              aria-label={t("chat.history")}
-              aria-expanded={isHistorySheet ? historyOpen : !chatRailCollapsed}
-              onClick={() => {
-                if (isHistorySheet) setHistoryOpen(true)
-                else toggleChatRail()
-              }}
-            >
-              {isHistorySheet && pendingSessionId ? (
-                <IconLoader2 className="size-4 animate-spin motion-reduce:animate-none" />
-              ) : (
-                <IconLayoutSidebar className="size-4" />
-              )}
-            </Button>
-            <div className="flex min-w-0 flex-1 items-center gap-2 pl-1">
-              {activeSessionProjectName && (
-                <>
-                  <span className="text-muted-foreground hidden max-w-[35%] truncate text-xs sm:inline">
-                    {activeSessionProjectName}
-                  </span>
-                  <span
-                    className="text-muted-foreground hidden text-xs sm:inline"
-                    aria-hidden="true"
-                  >
-                    /
-                  </span>
-                </>
-              )}
-              <span className="text-foreground min-w-0 truncate text-sm font-medium">
-                {activeSessionTitle || t("chat.newChat")}
-              </span>
-            </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="text-muted-foreground shrink-0 md:hidden"
-              onClick={openCommandPalette}
-              aria-label={t("commandPalette.open")}
-              title={t("commandPalette.open")}
-            >
-              <IconSearch className="size-4" aria-hidden="true" />
-            </Button>
-            <div className="shrink-0">
-              {hasAvailableModels && (
-                <ModelSelector
-                  defaultModelName={defaultModelName}
-                  apiKeyModels={apiKeyModels}
-                  localModels={localModels}
-                  disabled={settingDefault}
-                  onValueChange={handleSetDefault}
-                />
-              )}
-            </div>
-          </div>
+          <ChatHeader
+            isHistorySheet={isHistorySheet}
+            historyOpen={historyOpen}
+            chatRailCollapsed={chatRailCollapsed}
+            pendingSessionId={pendingSessionId}
+            onToggleHistory={() => {
+              if (isHistorySheet) setHistoryOpen(true)
+              else toggleChatRail()
+            }}
+            projectName={activeSessionProjectName}
+            sessionTitle={activeSessionTitle}
+            onOpenCommandPalette={openCommandPalette}
+            hasAvailableModels={hasAvailableModels}
+            defaultModelName={defaultModelName}
+            apiKeyModels={apiKeyModels}
+            localModels={localModels}
+            settingDefault={settingDefault}
+            onModelChange={handleSetDefault}
+          />
           {firstReplyReady && (
             <div className="border-border flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2 text-xs">
               <span className="mr-auto">{t("firstUse.replyReady")}</span>

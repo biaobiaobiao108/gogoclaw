@@ -27,7 +27,7 @@ export function PageHeader({
   const shell = useContext(WorkspaceShellContext)
 
   return (
-    <div
+    <header
       className={cn(
         "border-border bg-card z-30 flex shrink-0 flex-col gap-2 border-b px-4 py-2.5 sm:min-h-16 sm:flex-row sm:items-center sm:justify-between sm:gap-x-4 sm:px-6 sm:py-2 lg:px-8",
         className,
@@ -64,6 +64,6 @@ export function PageHeader({
           {children}
         </div>
       )}
-    </div>
+    </header>
   )
 }

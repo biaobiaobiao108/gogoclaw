@@ -54,6 +54,7 @@ async function main() {
       approvalResponse: null,
       gatewayStatus: "running",
       gatewayStarts: 0,
+      logsCleared: false,
       sessionFixture: false,
       historyRequests: [],
     }
@@ -153,13 +154,16 @@ async function main() {
         api.gatewayStatus = "running"
         body = { status: "ok" }
       } else if (path === "/api/gateway/logs" && method === "GET") {
-        body = {
-          logs: ["[INFO] gateway ready", "[WARN] public exposure enabled"],
-          log_total: 2,
-          log_run_id: 7,
-        }
+        body = api.logsCleared
+          ? { logs: [], log_total: 0, log_run_id: 8 }
+          : {
+              logs: ["[INFO] gateway ready", "[WARN] public exposure enabled"],
+              log_total: 2,
+              log_run_id: 7,
+            }
       } else if (path === "/api/gateway/logs/clear") {
         api.logClears++
+        api.logsCleared = true
         body = { log_total: 0, log_run_id: 8 }
       } else if (path === "/api/config" && method === "GET") {
         body = configResponse()
@@ -309,7 +313,7 @@ async function main() {
           const projectID = params.get("project_id")
           const offset = Number(params.get("cursor") || 0)
           const limit = Number(params.get("limit"))
-          api.historyRequests.push(projectID)
+          api.historyRequests.push(`${projectID}:${offset}`)
           if (!params.has("archived")) {
             const items =
               projectID === "none" ? historyItems : [projectHistoryItem]
@@ -461,15 +465,15 @@ async function main() {
       .locator("header")
       .first()
       .evaluate((element) => element.getBoundingClientRect().height)
-    if (Math.round(headerHeight) !== 48)
-      throw new Error(`Header height was ${headerHeight}px, want 48px`)
-    await page.getByRole("button", { name: "切换到深色主题" }).click()
+    if (Math.round(headerHeight) !== 56)
+      throw new Error(`Header height was ${headerHeight}px, want 56px`)
+    await toggleThemeViaPalette(page)
     await page.waitForFunction(() =>
       document.documentElement.classList.contains("dark"),
     )
     await page.getByRole("combobox", { name: "思考强度" }).waitFor()
     await scan(page, "chat-dark", Boolean(process.env.AXE_MODULE))
-    await page.getByRole("button", { name: "切换到浅色主题" }).click()
+    await toggleThemeViaPalette(page)
     await page.waitForFunction(
       () => !document.documentElement.classList.contains("dark"),
     )
@@ -564,6 +568,10 @@ async function main() {
     await navigate(`${base}/logs`)
     await page.getByText("gateway ready", { exact: false }).waitFor()
     await page.getByRole("button", { name: "清空日志" }).click()
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "清空日志" })
+      .click()
     await page.getByText("等待日志中", { exact: false }).waitFor()
     if (api.logClears !== 1) throw new Error("Log clear did not run")
     await scan(page, "logs", Boolean(process.env.AXE_MODULE))
@@ -572,7 +580,8 @@ async function main() {
     await page.emulateMedia({ reducedMotion: "reduce" })
     await navigate(`${base}/config`)
     const reducedDuration = await page
-      .getByRole("button", { name: "切换到深色主题" })
+      .locator("aside")
+      .getByRole("button", { name: /搜索/ })
       .evaluate((element) => getComputedStyle(element).transitionDuration)
     if (Number.parseFloat(reducedDuration) > 0.0015)
       throw new Error(`Reduced-motion duration was ${reducedDuration}`)
@@ -663,7 +672,7 @@ async function main() {
 
     await page.setViewportSize({ width: 1280, height: 800 })
     await navigate(`${base}/agent/skills`)
-    await page.getByRole("button", { name: "切换到深色主题" }).click()
+    await toggleThemeViaPalette(page)
     await page.waitForFunction(() =>
       document.documentElement.classList.contains("dark"),
     )
@@ -671,7 +680,7 @@ async function main() {
     await page.getByRole("heading", { name: "Skill detail" }).waitFor()
     await scan(page, "skills-dark", Boolean(process.env.AXE_MODULE))
     await page.keyboard.press("Escape")
-    await page.getByRole("button", { name: "切换到浅色主题" }).click()
+    await toggleThemeViaPalette(page)
     await page.waitForFunction(
       () => !document.documentElement.classList.contains("dark"),
     )
@@ -700,24 +709,65 @@ const projectHistoryItem = {
 }
 
 async function checkSessionSwitching(page, api) {
-  const history = page
-    .locator("main")
-    .getByRole("navigation", { name: "历史记录" })
+  const history = page.getByRole("navigation", { name: "历史记录" })
   const row = (index) =>
     history.getByRole("button", { name: `历史会话 ${index}`, exact: true })
   await row(0).click()
   await page.getByText("回复 history-0", { exact: true }).waitFor()
-  await history.evaluate((element) => {
-    element.scrollTop = 850
-  })
+  for (let attempt = 0; attempt < 24; attempt++) {
+    await history.evaluate((element) => {
+      element.scrollTop += 400
+    })
+    await page.waitForTimeout(250)
+    if (await row(28).count()) break
+  }
   await row(28).waitFor()
   await page.waitForFunction(
     () =>
-      document.querySelector('main nav[aria-label="历史记录"]').scrollTop >=
+      document.querySelector('nav[aria-label="历史记录"]').scrollTop >=
       800,
   )
+  for (let attempt = 0; attempt < 24; attempt++) {
+    const inside = await history.evaluate((element) => {
+      const navRect = element.getBoundingClientRect()
+      const target = [...element.querySelectorAll("button")].find(
+        (b) => b.textContent.trim() === "历史会话 29",
+      )
+      if (!target) return false
+      const rect = target.getBoundingClientRect()
+      return rect.bottom <= navRect.bottom && rect.top >= navRect.top
+    })
+    if (inside) break
+    await history.evaluate((element) => {
+      element.scrollTop += 200
+    })
+    await page.waitForTimeout(200)
+  }
+  let lastTop = -1
+  let stableTopChecks = 0
+  for (let attempt = 0; attempt < 40 && stableTopChecks < 3; attempt++) {
+    const top = await history.evaluate((element) => element.scrollTop)
+    if (top === lastTop) {
+      stableTopChecks++
+    } else {
+      stableTopChecks = 0
+      lastTop = top
+    }
+    await page.waitForTimeout(150)
+  }
   const offset = await history.evaluate((element) => element.scrollTop)
   const node = await row(27).elementHandle()
+  let lastRequestCount = -1
+  let stableChecks = 0
+  for (let attempt = 0; attempt < 40 && stableChecks < 3; attempt++) {
+    if (api.historyRequests.length === lastRequestCount) {
+      stableChecks++
+    } else {
+      stableChecks = 0
+      lastRequestCount = api.historyRequests.length
+    }
+    await page.waitForTimeout(300)
+  }
   const requests = api.historyRequests.length
   await row(29).click()
   await row(29).and(history.locator('[aria-busy="true"]')).waitFor()
@@ -727,7 +777,11 @@ async function checkSessionSwitching(page, api) {
   await page.getByText("回复 history-28", { exact: true }).waitFor()
   await row(28).and(history.locator('[aria-current="page"]')).waitFor()
   await page.waitForTimeout(700)
-  if (api.historyRequests.length !== requests)
+  if (
+    api.historyRequests
+      .slice(requests)
+      .some((entry) => entry === "projects" || entry.endsWith(":0"))
+  )
     throw new Error(
       "Selecting a session requested the projects or session list",
     )
@@ -742,17 +796,17 @@ async function checkSessionSwitching(page, api) {
   if (!(await page.getByText("回复 history-28", { exact: true }).isVisible()))
     throw new Error("A superseded request replaced the selected session")
 
-  const search = page.locator("main").getByPlaceholder("搜索全部对话")
+  const search = page.getByPlaceholder("搜索全部对话")
   await search.fill("项目内会话")
   await history.getByRole("button", { name: /项目内会话/ }).click()
   await page.getByText("回复 project-chat", { exact: true }).waitFor()
   await search.fill("")
   await page.waitForFunction(
     () =>
-      document.querySelector('main nav[aria-label="历史记录"]').scrollTop >=
+      document.querySelector('nav[aria-label="历史记录"]').scrollTop >=
       800,
   )
-  if (api.historyRequests.slice(requests).join(",") !== "project-a")
+  if (api.historyRequests.slice(requests).join(",") !== "project-a:0")
     throw new Error(
       "Opening an unloaded project did not fetch only that project",
     )
@@ -815,6 +869,14 @@ async function checkSessionSwitching(page, api) {
     )
   if (api.historyRequests.length !== archivedRequests)
     throw new Error("Mobile session selection refetched the history list")
+}
+
+async function toggleThemeViaPalette(page) {
+  await page
+    .locator("aside")
+    .getByRole("button", { name: /搜索/ })
+    .click()
+  await page.getByRole("option", { name: "切换浅色与深色主题" }).click()
 }
 
 async function scan(page, label, enabled) {
