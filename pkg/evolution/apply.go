@@ -29,13 +29,10 @@ func NewApplier(paths Paths, now func() time.Time) *Applier {
 	}
 }
 
-func (a *Applier) ApplyDraft(ctx context.Context, workspace string, draft SkillDraft) error {
-	rollback, err := a.applyDraftWithRollback(ctx, workspace, draft)
-	if err != nil {
-		return err
-	}
-	_ = rollback
-	return nil
+// ApplyDraft applies a skill draft and returns the rollback closure for callers
+// that must undo the write if a later publication step fails.
+func (a *Applier) ApplyDraft(ctx context.Context, workspace string, draft SkillDraft) (func() error, error) {
+	return a.applyDraftWithRollback(ctx, workspace, draft)
 }
 
 func (a *Applier) applyDraftWithRollback(

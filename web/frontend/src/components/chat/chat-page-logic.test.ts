@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test"
 import type { ChatMessage } from "@/store/chat"
 
 import {
+  buildChatStreamRows,
   type ChatStreamRow,
   chatStreamRowKey,
   estimateChatStreamRow,
@@ -17,6 +18,21 @@ const userMessage: ChatMessage = {
 }
 
 describe("chat page logic", () => {
+  test("builds history, message, and activity rows in render order", () => {
+    const rows = buildChatStreamRows({
+      messages: [userMessage],
+      hasOlderHistory: true,
+      isTyping: false,
+      isHistoryLoading: false,
+    })
+
+    expect(rows.map((row) => row.kind)).toEqual([
+      "loadOlder",
+      "message",
+      "activity",
+    ])
+  })
+
   test("prioritizes default model setup, then gateway and connection state", () => {
     expect(
       resolveChatInputDisabledReason({

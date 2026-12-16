@@ -624,6 +624,8 @@ export function EditModelSheet({
           model: form.modelId,
           apiBase: effectiveApiBase,
           apiKey: form.apiKey,
+          proxy: form.proxy,
+          customHeadersJson: form.customHeaders,
 
           modelIndex: model?.index,
         }}

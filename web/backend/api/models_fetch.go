@@ -260,7 +260,3 @@ func normalizeAPIBaseForCompare(raw string) string {
 	}
 	return strings.ToLower(u.Scheme) + "://" + strings.ToLower(u.Host) + strings.TrimRight(u.Path, "/")
 }
-
-// handleTestModel tests connectivity to a model endpoint.
-//
-//	POST /api/models/{index}/test

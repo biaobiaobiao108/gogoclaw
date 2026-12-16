@@ -29,7 +29,7 @@ func TestApplier_CreateDraftWritesSkillFile(t *testing.T) {
 		Status:          evolution.DraftStatusAccepted,
 	}
 
-	if err := applier.ApplyDraft(context.Background(), workspace, draft); err != nil {
+	if _, err := applier.ApplyDraft(context.Background(), workspace, draft); err != nil {
 		t.Fatalf("ApplyDraft: %v", err)
 	}
 
@@ -40,6 +40,51 @@ func TestApplier_CreateDraftWritesSkillFile(t *testing.T) {
 	}
 	if !strings.Contains(string(data), "# Weather") {
 		t.Fatalf("unexpected content: %s", string(data))
+	}
+}
+
+func TestApplier_ApplyDraftReturnsUsableRollback(t *testing.T) {
+	workspace := t.TempDir()
+	applier := evolution.NewApplier(evolution.NewPaths(workspace, ""), func() time.Time {
+		return time.Unix(1700000000, 0).UTC()
+	})
+	draft := evolution.SkillDraft{
+		ID:              "draft-rollback",
+		WorkspaceID:     workspace,
+		SourceRecordID:  "rule-rollback",
+		TargetSkillName: "rollback-skill",
+		DraftType:       evolution.DraftTypeShortcut,
+		ChangeKind:      evolution.ChangeKindCreate,
+		HumanSummary:    "rollback helper",
+		BodyOrPatch: strings.Join([]string{
+			"---",
+			"name: rollback-skill",
+			"description: rollback helper",
+			"---",
+			"# Rollback Skill",
+			"## Start Here",
+			"Run the check.",
+			"",
+		}, "\n"),
+		Status: evolution.DraftStatusAccepted,
+	}
+
+	rollback, err := applier.ApplyDraft(context.Background(), workspace, draft)
+	if err != nil {
+		t.Fatalf("ApplyDraft: %v", err)
+	}
+	skillPath := filepath.Join(workspace, "skills", "rollback-skill", "SKILL.md")
+	if _, err := os.Stat(skillPath); err != nil {
+		t.Fatalf("Stat() after apply: %v", err)
+	}
+	if rollback == nil {
+		t.Fatal("ApplyDraft returned a nil rollback")
+	}
+	if err := rollback(); err != nil {
+		t.Fatalf("rollback: %v", err)
+	}
+	if _, err := os.Stat(skillPath); !os.IsNotExist(err) {
+		t.Fatalf("Stat() after rollback error = %v, want not exist", err)
 	}
 }
 
@@ -77,7 +122,7 @@ func TestApplier_CreateDraftRendersDeployableSkillWithoutLearningTrace(t *testin
 		Status: evolution.DraftStatusAccepted,
 	}
 
-	if err := applier.ApplyDraft(context.Background(), workspace, draft); err != nil {
+	if _, err := applier.ApplyDraft(context.Background(), workspace, draft); err != nil {
 		t.Fatalf("ApplyDraft: %v", err)
 	}
 
@@ -127,7 +172,7 @@ func TestApplier_CreateDraftDoesNotRewriteEvolutionDomainTextOrFrontmatter(t *te
 		Status:          evolution.DraftStatusAccepted,
 	}
 
-	if err := applier.ApplyDraft(context.Background(), workspace, draft); err != nil {
+	if _, err := applier.ApplyDraft(context.Background(), workspace, draft); err != nil {
 		t.Fatalf("ApplyDraft: %v", err)
 	}
 
@@ -174,7 +219,7 @@ func TestApplier_CreateDraftFailsWhenSkillAlreadyExists(t *testing.T) {
 		BodyOrPatch:     "---\nname: weather\ndescription: replacement\n---\n# Weather\nnew body\n",
 	}
 
-	err := applier.ApplyDraft(context.Background(), workspace, draft)
+	_, err := applier.ApplyDraft(context.Background(), workspace, draft)
 	if err == nil {
 		t.Fatal("expected ApplyDraft to fail")
 	}
@@ -208,7 +253,7 @@ func TestApplier_CreateDraftRejectsMismatchedFrontmatterName(t *testing.T) {
 		BodyOrPatch:     "---\nname: other-skill\ndescription: other helper\n---\n# Other\nUse something else.\n",
 	}
 
-	err := applier.ApplyDraft(context.Background(), workspace, draft)
+	_, err := applier.ApplyDraft(context.Background(), workspace, draft)
 	if err == nil {
 		t.Fatal("expected ApplyDraft to fail")
 	}
@@ -248,7 +293,7 @@ func TestApplier_RollsBackOnInvalidSkillBody(t *testing.T) {
 		Status:          evolution.DraftStatusAccepted,
 	}
 
-	err := applier.ApplyDraft(context.Background(), workspace, draft)
+	_, err := applier.ApplyDraft(context.Background(), workspace, draft)
 	if err == nil {
 		t.Fatal("expected ApplyDraft to fail")
 	}
@@ -280,7 +325,7 @@ func TestApplier_FailedNewSkillDoesNotLeaveEmptyDirectory(t *testing.T) {
 		Status:          evolution.DraftStatusAccepted,
 	}
 
-	err := applier.ApplyDraft(context.Background(), workspace, draft)
+	_, err := applier.ApplyDraft(context.Background(), workspace, draft)
 	if err == nil {
 		t.Fatal("expected ApplyDraft to fail")
 	}
@@ -312,7 +357,7 @@ func TestApplier_ReplaceDraftFailsWhenSkillDoesNotExist(t *testing.T) {
 		BodyOrPatch:     "---\nname: weather\ndescription: replacement\n---\n# Weather\nnew body\n",
 	}
 
-	err := applier.ApplyDraft(context.Background(), workspace, draft)
+	_, err := applier.ApplyDraft(context.Background(), workspace, draft)
 	if err == nil {
 		t.Fatal("expected ApplyDraft to fail")
 	}
@@ -353,7 +398,7 @@ func TestApplier_AppendDraftPreservesOriginalBody(t *testing.T) {
 		BodyOrPatch:     "\n## Learned Pattern\nPrefer native-name query first.\n",
 	}
 
-	if err := applier.ApplyDraft(context.Background(), workspace, draft); err != nil {
+	if _, err := applier.ApplyDraft(context.Background(), workspace, draft); err != nil {
 		t.Fatalf("ApplyDraft: %v", err)
 	}
 
@@ -412,7 +457,7 @@ func TestApplier_AppendDraftAllowsExistingExtraFrontmatterFields(t *testing.T) {
 		BodyOrPatch:     "\n## Learned Pattern\nPrefer native-name query first.\n",
 	}
 
-	if err := applier.ApplyDraft(context.Background(), workspace, draft); err != nil {
+	if _, err := applier.ApplyDraft(context.Background(), workspace, draft); err != nil {
 		t.Fatalf("ApplyDraft: %v", err)
 	}
 
@@ -452,7 +497,7 @@ func TestApplier_CreateDraftRejectsExtraFrontmatterFields(t *testing.T) {
 		BodyOrPatch:     "---\nname: weather\ndescription: weather helper\nhomepage: https://example.com/weather\n---\n# Weather\nUse weather.\n",
 	}
 
-	err := applier.ApplyDraft(context.Background(), workspace, draft)
+	_, err := applier.ApplyDraft(context.Background(), workspace, draft)
 	if err == nil {
 		t.Fatal("expected ApplyDraft to fail")
 	}
@@ -488,7 +533,7 @@ func TestApplier_AppendDraftDoesNotRewriteExistingLearningTerms(t *testing.T) {
 		BodyOrPatch:     "\n## Learned Pattern\nPrefer native-name query first.\n",
 	}
 
-	if err := applier.ApplyDraft(context.Background(), workspace, draft); err != nil {
+	if _, err := applier.ApplyDraft(context.Background(), workspace, draft); err != nil {
 		t.Fatalf("ApplyDraft: %v", err)
 	}
 
@@ -538,7 +583,7 @@ func TestApplier_AppendDraftStripsPlainMarkdownTopLevelHeading(t *testing.T) {
 		BodyOrPatch:     "# Weather\n## Procedure\nPrefer native-name query first.\n",
 	}
 
-	if err := applier.ApplyDraft(context.Background(), workspace, draft); err != nil {
+	if _, err := applier.ApplyDraft(context.Background(), workspace, draft); err != nil {
 		t.Fatalf("ApplyDraft: %v", err)
 	}
 
@@ -573,7 +618,7 @@ func TestApplier_AppendAndMergeRejectFullDocumentPatchWithMismatchedName(t *test
 				return time.Unix(1700000000, 0).UTC()
 			})
 
-			err := applier.ApplyDraft(context.Background(), workspace, evolution.SkillDraft{
+			_, err := applier.ApplyDraft(context.Background(), workspace, evolution.SkillDraft{
 				ID:              "draft-mismatched-patch",
 				WorkspaceID:     workspace,
 				SourceRecordID:  "rule-mismatched-patch",
@@ -627,7 +672,7 @@ func TestApplier_AppendDraftStripsFullSkillDocumentPatch(t *testing.T) {
 		BodyOrPatch:     "---\nname: weather\ndescription: duplicate document\n---\n# Weather\n## Procedure\nPrefer native-name query first.\n",
 	}
 
-	if err := applier.ApplyDraft(context.Background(), workspace, draft); err != nil {
+	if _, err := applier.ApplyDraft(context.Background(), workspace, draft); err != nil {
 		t.Fatalf("ApplyDraft: %v", err)
 	}
 
@@ -670,7 +715,7 @@ func TestApplier_BackupsAreScopedByWorkspace(t *testing.T) {
 		applier := evolution.NewApplier(evolution.NewPaths(workspace, sharedState), func() time.Time {
 			return now
 		})
-		if err := applier.ApplyDraft(context.Background(), workspace, evolution.SkillDraft{
+		if _, err := applier.ApplyDraft(context.Background(), workspace, evolution.SkillDraft{
 			ID:              "draft-replace",
 			WorkspaceID:     workspace,
 			SourceRecordID:  "rule-replace",
@@ -741,7 +786,7 @@ func TestApplier_MergeDraftAddsMergedKnowledgeSection(t *testing.T) {
 		BodyOrPatch:     "Prefer native-name query first.",
 	}
 
-	if err := applier.ApplyDraft(context.Background(), workspace, draft); err != nil {
+	if _, err := applier.ApplyDraft(context.Background(), workspace, draft); err != nil {
 		t.Fatalf("ApplyDraft: %v", err)
 	}
 
@@ -768,7 +813,7 @@ func TestApplier_RejectsInvalidSkillName(t *testing.T) {
 	})
 
 	for _, name := range []string{"../escape", "/tmp/escape"} {
-		err := applier.ApplyDraft(context.Background(), workspace, evolution.SkillDraft{
+		_, err := applier.ApplyDraft(context.Background(), workspace, evolution.SkillDraft{
 			ID:              "draft-invalid-name",
 			WorkspaceID:     workspace,
 			SourceRecordID:  "rule-invalid-name",

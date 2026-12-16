@@ -2,11 +2,9 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"hash/fnv"
 	"net"
-	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -17,7 +15,6 @@ import (
 
 	"github.com/biaobiaobiao108/gogoclaw/pkg/config"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/providers"
-	"github.com/biaobiaobiao108/gogoclaw/pkg/utils"
 )
 
 const (
@@ -45,10 +42,9 @@ type modelConfigurationSummary struct {
 }
 
 var (
-	probeOllamaModelFunc           = probeOllamaModel
-	probeOpenAICompatibleModelFunc = probeOpenAICompatibleModel
-	modelProbeNowFunc              = time.Now
-	modelProbeState                = newModelProbeCacheState()
+	probeProviderModelFunc = providers.ProbeModel
+	modelProbeNowFunc      = time.Now
+	modelProbeState        = newModelProbeCacheState()
 )
 
 type modelProbeCacheState struct {
@@ -90,7 +86,7 @@ func hasModelConfiguration(m *config.ModelConfig) bool {
 		return false
 	}
 
-	if providerUsesAmbientCredentials(protocol) {
+	if providerUsesAmbientCredentials(m) {
 		return true
 	}
 
@@ -114,14 +110,18 @@ func hasModelConfiguration(m *config.ModelConfig) bool {
 		normalizeAPIBaseForCompare(apiBase) != normalizeAPIBaseForCompare(defaultBase)
 }
 
-func providerUsesAmbientCredentials(protocol string) bool {
-	switch protocol {
+func providerUsesAmbientCredentials(m *config.ModelConfig) bool {
+	switch modelProtocol(m) {
 	case "bedrock":
 		// Bedrock relies on the AWS SDK credential chain instead of an explicit
 		// API key stored in ModelConfig. We cannot reliably preflight every AWS
 		// credential source here, so avoid misclassifying valid environments as
 		// "unconfigured" and defer concrete credential failures to runtime.
 		return true
+	case "azure":
+		// Azure falls back to DefaultAzureCredential when no API key is stored.
+		// The endpoint is still required, so only count it once api_base is set.
+		return strings.TrimSpace(m.APIBase) != ""
 	default:
 		return false
 	}
@@ -130,12 +130,6 @@ func providerUsesAmbientCredentials(protocol string) bool {
 func modelConfigurationStatus(m *config.ModelConfig) modelConfigurationSummary {
 	if !providers.IsSupportedModelProvider(modelProtocol(m)) || !hasModelConfiguration(m) {
 		return modelConfigurationSummary{Available: false, Status: modelStatusUnconfigured}
-	}
-	if requiresRuntimeProbe(m) {
-		if probeLocalModelAvailability(m) {
-			return modelConfigurationSummary{Available: true, Status: modelStatusAvailable}
-		}
-		return modelConfigurationSummary{Available: false, Status: modelStatusUnreachable}
 	}
 	return modelConfigurationSummary{Available: true, Status: modelStatusAvailable}
 }
@@ -192,19 +186,7 @@ func (s *modelProbeCacheState) probe(cacheKey string, probeFunc func() bool) boo
 }
 
 func runLocalModelProbe(m *config.ModelConfig) bool {
-	apiBase := modelProbeAPIBase(m)
-	protocol, modelID := splitModel(m)
-	switch protocol {
-	case "ollama":
-		return probeOllamaModelFunc(apiBase, modelID)
-	case "vllm", "lmstudio", "gpt4free":
-		return probeOpenAICompatibleModelFunc(apiBase, modelID, m.APIKey())
-	default:
-		if hasLocalAPIBase(apiBase) {
-			return probeOpenAICompatibleModelFunc(apiBase, modelID, m.APIKey())
-		}
-		return false
-	}
+	return probeConfiguredModel(context.Background(), m, modelProbeTimeout) == nil
 }
 
 func modelProbeCacheKey(m *config.ModelConfig) string {
@@ -471,114 +453,6 @@ func hasLocalAPIBase(raw string) bool {
 	return false
 }
 
-func probeOllamaModel(apiBase, modelID string) bool {
-	root, err := apiRootFromAPIBase(apiBase)
-	if err != nil {
-		return false
-	}
-
-	var resp struct {
-		Models []struct {
-			Name  string `json:"name"`
-			Model string `json:"model"`
-		} `json:"models"`
-	}
-	if err := getJSON(root+"/api/tags", &resp, "", hasLocalAPIBase(apiBase)); err != nil {
-		return false
-	}
-
-	for _, model := range resp.Models {
-		if ollamaModelMatches(model.Name, modelID) || ollamaModelMatches(model.Model, modelID) {
-			return true
-		}
-	}
-	return false
-}
-
-func probeOpenAICompatibleModel(apiBase, modelID, apiKey string) bool {
-	if strings.TrimSpace(apiBase) == "" {
-		return false
-	}
-
-	var respEnvelope struct {
-		Data []struct {
-			ID string `json:"id"`
-		} `json:"data"`
-	}
-	fetchURL := strings.TrimRight(strings.TrimSpace(apiBase), "/") + "/models"
-	allowPrivate := hasLocalAPIBase(apiBase)
-	if err := getJSON(fetchURL, &respEnvelope, apiKey, allowPrivate); err == nil {
-		for _, model := range respEnvelope.Data {
-			if strings.EqualFold(strings.TrimSpace(model.ID), modelID) {
-				return true
-			}
-		}
-		return false
-	}
-
-	var respArray []struct {
-		ID string `json:"id"`
-	}
-	if err := getJSON(fetchURL, &respArray, apiKey, allowPrivate); err != nil {
-		return false
-	}
-
-	for _, model := range respArray {
-		if strings.EqualFold(strings.TrimSpace(model.ID), modelID) {
-			return true
-		}
-	}
-	return false
-}
-
-func getJSON(rawURL string, out any, apiKey string, allowPrivate bool) error {
-	ctx, cancel := context.WithTimeout(context.Background(), modelProbeTimeout)
-	defer cancel()
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
-	if err != nil {
-		return err
-	}
-	if apiKey = strings.TrimSpace(apiKey); apiKey != "" {
-		req.Header.Set("Authorization", "Bearer "+apiKey)
-	}
-
-	client, err := utils.CreateSafeHTTPClient(utils.SafeHTTPClientOptions{
-		Timeout: 5 * time.Second,
-		AllowPrivateHosts: func() bool {
-			return allowPrivate
-		},
-		MaxRedirects: 3,
-	})
-	if err != nil {
-		return err
-	}
-	utils.AllowConfiguredProxyFirstHop(req, client.Transport)
-	resp, err := client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("unexpected status %d", resp.StatusCode)
-	}
-
-	body, err := readModelResponse(resp.Body)
-	if err != nil {
-		return err
-	}
-	return json.Unmarshal(body, out)
-}
-
-func apiRootFromAPIBase(raw string) (string, error) {
-	u, err := parseAPIBase(raw)
-	if err != nil {
-		return "", err
-	}
-	return (&url.URL{Scheme: u.Scheme, Host: u.Host}).String(), nil
-}
-
 func parseAPIBase(raw string) (*url.URL, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -598,37 +472,4 @@ func parseAPIBase(raw string) (*url.URL, error) {
 		u.Scheme = "http"
 	}
 	return u, nil
-}
-
-func ollamaModelMatches(candidate, want string) bool {
-	candidate = strings.TrimSpace(candidate)
-	want = strings.TrimSpace(want)
-	if candidate == "" || want == "" {
-		return false
-	}
-
-	candidateBase, candidateTag := splitOllamaModel(candidate)
-	wantBase, wantTag := splitOllamaModel(want)
-	if candidateBase == "" || wantBase == "" {
-		return false
-	}
-
-	if candidateTag == "" {
-		candidateTag = "latest"
-	}
-	if wantTag == "" {
-		wantTag = "latest"
-	}
-
-	return strings.EqualFold(candidateBase, wantBase) && strings.EqualFold(candidateTag, wantTag)
-}
-
-func splitOllamaModel(raw string) (base, tag string) {
-	raw = strings.TrimSpace(raw)
-	if raw == "" {
-		return "", ""
-	}
-
-	base, tag, _ = strings.Cut(raw, ":")
-	return strings.TrimSpace(base), strings.TrimSpace(tag)
 }

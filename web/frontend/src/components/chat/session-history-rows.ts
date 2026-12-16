@@ -3,6 +3,8 @@ import type { SessionSearchResult, SessionSummary } from "@/api/sessions"
 import type { SessionHistoryGroupState } from "@/hooks/use-session-history"
 
 const UNCATEGORIZED_KEY = "none"
+export const SESSION_HISTORY_ROW_HEIGHT = 40
+export const SESSION_HISTORY_SEARCH_ROW_HEIGHT = 64
 
 export type HistoryItem = SessionSummary | SessionSearchResult
 

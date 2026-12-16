@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -40,6 +41,26 @@ func TestProbeLocalModelAvailability_OpenAICompatibleIncludesAPIKey(t *testing.T
 	}
 }
 
+func TestProbeConfiguredModelNormalizesWildcardLocalAPIBase(t *testing.T) {
+	resetModelProbeHooks(t)
+
+	var gotBase string
+	probeProviderModelFunc = func(_ context.Context, model *config.ModelConfig, _ *http.Client) error {
+		gotBase = model.APIBase
+		return nil
+	}
+	model := &config.ModelConfig{
+		Model:   "vllm/custom-model",
+		APIBase: "http://0.0.0.0:8000/v1",
+	}
+	if err := probeConfiguredModel(context.Background(), model, time.Second); err != nil {
+		t.Fatalf("probeConfiguredModel() error = %v", err)
+	}
+	if gotBase != "http://127.0.0.1:8000/v1" {
+		t.Fatalf("probe API base = %q, want normalized loopback base", gotBase)
+	}
+}
+
 func TestProbeOpenAICompatibleModel_SupportsBareArrayModels(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1/models" {
@@ -50,8 +71,9 @@ func TestProbeOpenAICompatibleModel_SupportsBareArrayModels(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	if !probeOpenAICompatibleModel(srv.URL+"/v1", "gpt-4o-mini", "") {
-		t.Fatal("probeOpenAICompatibleModel() = false, want true for bare array /models response")
+	model := &config.ModelConfig{Model: "openai/gpt-4o-mini", APIBase: srv.URL + "/v1"}
+	if err := probeConfiguredModel(context.Background(), model, time.Second); err != nil {
+		t.Fatalf("probeConfiguredModel() error = %v, want nil for bare array /models response", err)
 	}
 }
 
@@ -85,6 +107,22 @@ func TestRequiresRuntimeProbe_GPT4Free(t *testing.T) {
 	}
 }
 
+func TestHasModelConfiguration_AzureAllowsEntraIdentityWithoutAPIKey(t *testing.T) {
+	model := &config.ModelConfig{
+		Provider: "azure",
+		Model:    "gpt-4o",
+		APIBase:  "https://example.openai.azure.com",
+	}
+	if !hasModelConfiguration(model) {
+		t.Fatal("Azure configuration with api_base should allow Entra ID authentication")
+	}
+
+	model.APIBase = ""
+	if hasModelConfiguration(model) {
+		t.Fatal("Azure configuration without api_base should stay unconfigured")
+	}
+}
+
 func TestModelProbeAPIBase_LMStudioDefault(t *testing.T) {
 	got := modelProbeAPIBase(&config.ModelConfig{Model: "lmstudio/openai/gpt-oss-20b"})
 	if got != "http://localhost:1234/v1" {
@@ -100,22 +138,23 @@ func TestModelProbeAPIBase_GPT4FreeDefault(t *testing.T) {
 }
 
 func TestProbeLocalModelAvailability_LMStudioUsesOpenAICompatibleProbe(t *testing.T) {
-	originalProbe := probeOpenAICompatibleModelFunc
-	defer func() { probeOpenAICompatibleModelFunc = originalProbe }()
+	resetModelProbeHooks(t)
 
 	called := false
-	probeOpenAICompatibleModelFunc = func(apiBase, modelID, apiKey string) bool {
+	probeProviderModelFunc = func(_ context.Context, modelConfig *config.ModelConfig, _ *http.Client) error {
 		called = true
+		apiBase := modelProbeAPIBase(modelConfig)
+		_, modelID := splitModel(modelConfig)
 		if apiBase != "http://localhost:1234/v1" {
 			t.Fatalf("apiBase = %q, want %q", apiBase, "http://localhost:1234/v1")
 		}
 		if modelID != "openai/gpt-oss-20b" {
 			t.Fatalf("modelID = %q, want %q", modelID, "openai/gpt-oss-20b")
 		}
-		if apiKey != "" {
-			t.Fatalf("apiKey = %q, want empty", apiKey)
+		if modelConfig.APIKey() != "" {
+			t.Fatalf("apiKey = %q, want empty", modelConfig.APIKey())
 		}
-		return true
+		return nil
 	}
 
 	model := &config.ModelConfig{Model: "lmstudio/openai/gpt-oss-20b"}
@@ -123,27 +162,28 @@ func TestProbeLocalModelAvailability_LMStudioUsesOpenAICompatibleProbe(t *testin
 		t.Fatal("probeLocalModelAvailability(lmstudio) = false, want true")
 	}
 	if !called {
-		t.Fatal("probeOpenAICompatibleModelFunc was not called for lmstudio")
+		t.Fatal("provider probe was not called for lmstudio")
 	}
 }
 
 func TestProbeLocalModelAvailability_GPT4FreeUsesOpenAICompatibleProbe(t *testing.T) {
-	originalProbe := probeOpenAICompatibleModelFunc
-	defer func() { probeOpenAICompatibleModelFunc = originalProbe }()
+	resetModelProbeHooks(t)
 
 	called := false
-	probeOpenAICompatibleModelFunc = func(apiBase, modelID, apiKey string) bool {
+	probeProviderModelFunc = func(_ context.Context, modelConfig *config.ModelConfig, _ *http.Client) error {
 		called = true
+		apiBase := modelProbeAPIBase(modelConfig)
+		_, modelID := splitModel(modelConfig)
 		if apiBase != "http://localhost:1337/v1" {
 			t.Fatalf("apiBase = %q, want %q", apiBase, "http://localhost:1337/v1")
 		}
 		if modelID != "gpt-4o-mini" {
 			t.Fatalf("modelID = %q, want %q", modelID, "gpt-4o-mini")
 		}
-		if apiKey != "" {
-			t.Fatalf("apiKey = %q, want empty", apiKey)
+		if modelConfig.APIKey() != "" {
+			t.Fatalf("apiKey = %q, want empty", modelConfig.APIKey())
 		}
-		return true
+		return nil
 	}
 
 	model := &config.ModelConfig{Model: "gpt4free/gpt-4o-mini"}
@@ -151,7 +191,7 @@ func TestProbeLocalModelAvailability_GPT4FreeUsesOpenAICompatibleProbe(t *testin
 		t.Fatal("probeLocalModelAvailability(gpt4free) = false, want true")
 	}
 	if !called {
-		t.Fatal("probeOpenAICompatibleModelFunc was not called for gpt4free")
+		t.Fatal("provider probe was not called for gpt4free")
 	}
 }
 
@@ -225,9 +265,9 @@ func TestProbeLocalModelAvailability_SuccessBackoff(t *testing.T) {
 	modelProbeNowFunc = func() time.Time { return now }
 
 	calls := 0
-	probeOpenAICompatibleModelFunc = func(apiBase, modelID, apiKey string) bool {
+	probeProviderModelFunc = func(_ context.Context, _ *config.ModelConfig, _ *http.Client) error {
 		calls++
-		return true
+		return nil
 	}
 
 	model := &config.ModelConfig{
@@ -282,9 +322,9 @@ func TestProbeLocalModelAvailability_FailureBackoff(t *testing.T) {
 	modelProbeNowFunc = func() time.Time { return now }
 
 	calls := 0
-	probeOpenAICompatibleModelFunc = func(apiBase, modelID, apiKey string) bool {
+	probeProviderModelFunc = func(_ context.Context, _ *config.ModelConfig, _ *http.Client) error {
 		calls++
-		return false
+		return fmt.Errorf("unreachable")
 	}
 
 	model := &config.ModelConfig{
@@ -340,13 +380,16 @@ func TestProbeLocalModelAvailability_ResultFlipResetsBackoff(t *testing.T) {
 
 	results := []bool{true, false, false}
 	index := 0
-	probeOpenAICompatibleModelFunc = func(apiBase, modelID, apiKey string) bool {
+	probeProviderModelFunc = func(_ context.Context, _ *config.ModelConfig, _ *http.Client) error {
 		if index >= len(results) {
-			return false
+			return fmt.Errorf("unexpected probe")
 		}
 		result := results[index]
 		index++
-		return result
+		if result {
+			return nil
+		}
+		return fmt.Errorf("unreachable")
 	}
 
 	model := &config.ModelConfig{
@@ -384,12 +427,12 @@ func TestProbeLocalModelAvailability_DeduplicatesInflightProbe(t *testing.T) {
 	probeStarted := make(chan struct{})
 	releaseProbe := make(chan struct{})
 
-	probeOpenAICompatibleModelFunc = func(apiBase, modelID, apiKey string) bool {
+	probeProviderModelFunc = func(_ context.Context, _ *config.ModelConfig, _ *http.Client) error {
 		if atomic.AddInt32(&calls, 1) == 1 {
 			close(probeStarted)
 		}
 		<-releaseProbe
-		return true
+		return nil
 	}
 
 	model := &config.ModelConfig{
@@ -438,23 +481,5 @@ func TestProbeLocalModelAvailability_DeduplicatesInflightProbe(t *testing.T) {
 
 	if got := atomic.LoadInt32(&calls); got != 1 {
 		t.Fatalf("final probe calls = %d, want 1", got)
-	}
-}
-
-func TestOllamaModelMatches_WithTagRequiresExactTag(t *testing.T) {
-	if ollamaModelMatches("llama3:8b", "llama3:7b") {
-		t.Fatal("ollamaModelMatches() = true, want false for mismatched tags")
-	}
-	if !ollamaModelMatches("llama3:7b", "llama3:7b") {
-		t.Fatal("ollamaModelMatches() = false, want true for exact tagged match")
-	}
-	if ollamaModelMatches("llama3:8b", "llama3") {
-		t.Fatal("ollamaModelMatches() = true, want false when request omits tag (defaults to latest)")
-	}
-	if !ollamaModelMatches("llama3:latest", "llama3") {
-		t.Fatal("ollamaModelMatches() = false, want true when request omits tag and candidate is latest")
-	}
-	if !ollamaModelMatches("llama3", "llama3") {
-		t.Fatal("ollamaModelMatches() = false, want true when both candidate and request omit tag (latest)")
 	}
 }

@@ -24,6 +24,9 @@ export interface TestInlineParams {
   apiBase: string
   apiKey: string
 
+  proxy?: string
+  customHeadersJson?: string
+
   modelIndex?: number
 }
 
@@ -41,6 +44,15 @@ interface TestResult {
   error?: string
 }
 
+function isStringRecord(value: unknown): value is Record<string, string> {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    Object.values(value).every((item) => typeof item === "string")
+  )
+}
+
 export function TestModelDialog({
   model,
   open,
@@ -55,6 +67,22 @@ export function TestModelDialog({
     setTesting(true)
     setResult(null)
     try {
+      let customHeaders: Record<string, string> | undefined
+      if (inlineParams?.customHeadersJson?.trim()) {
+        try {
+          const parsed = JSON.parse(inlineParams.customHeadersJson) as unknown
+          if (!isStringRecord(parsed)) {
+            throw new Error("invalid custom headers")
+          }
+          customHeaders = parsed
+        } catch {
+          throw new Error(
+            t("models.field.customHeaders") +
+              ": " +
+              t("models.field.invalidJson"),
+          )
+        }
+      }
       let res: TestResult
       if (inlineParams) {
         const req: TestModelInlineRequest = {
@@ -62,6 +90,8 @@ export function TestModelDialog({
           model: inlineParams.model,
           api_base: inlineParams.apiBase || undefined,
           api_key: inlineParams.apiKey || undefined,
+          proxy: inlineParams.proxy ?? "",
+          custom_headers: customHeaders,
 
           model_index: inlineParams.modelIndex,
         }

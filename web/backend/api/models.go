@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"sync"
 
 	"github.com/biaobiaobiao108/gogoclaw/pkg/config"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/logger"
@@ -88,21 +87,11 @@ func (h *Handler) handleListModels(w http.ResponseWriter, r *http.Request) {
 
 	defaultModel := cfg.Agents.Defaults.GetModelName()
 	fallbackChain := cfg.Agents.Defaults.ModelFallbacks
-	modelStatuses := make([]modelConfigurationSummary, len(cfg.ModelList))
-
-	var wg sync.WaitGroup
-	wg.Add(len(cfg.ModelList))
-	for i, m := range cfg.ModelList {
-		go func(i int, m *config.ModelConfig) {
-			defer wg.Done()
-			modelStatuses[i] = modelConfigurationStatus(m)
-		}(i, m)
-	}
-	wg.Wait()
 
 	models := make([]modelResponse, 0, len(cfg.ModelList))
 	for i, m := range cfg.ModelList {
 		provider, modelID := providers.ExtractProtocol(m)
+		status := modelConfigurationStatus(m)
 		models = append(models, modelResponse{
 			Index:                   i,
 			ModelName:               m.ModelName,
@@ -122,11 +111,11 @@ func (h *Handler) handleListModels(w http.ResponseWriter, r *http.Request) {
 			ThinkingLevel:           m.ThinkingLevel,
 			ToolSchemaTransform:     m.ToolSchemaTransform,
 			Streaming:               m.Streaming,
-			ExtraBody:               m.ExtraBody,
-			CustomHeaders:           m.CustomHeaders,
+			ExtraBody:               redactSensitiveAnyMap(m.ExtraBody),
+			CustomHeaders:           redactAllStringMapValues(m.CustomHeaders),
 			Enabled:                 m.IsEnabled(),
-			Available:               modelStatuses[i].Available,
-			Status:                  modelStatuses[i].Status,
+			Available:               status.Available,
+			Status:                  status.Status,
 			IsDefault:               m.ModelName == defaultModel,
 			IsVirtual:               m.IsVirtual(),
 			DefaultModelAllowed:     defaultModelAllowedForModelConfig(m, defaultChainProvider(cfg)),
@@ -301,6 +290,12 @@ func (h *Handler) handleUpdateModel(w http.ResponseWriter, r *http.Request) {
 		mc.ModelConfig.SetAPIKey(cfg.ModelList[idx].APIKey())
 	} else {
 		mc.ModelConfig.SetAPIKey(mc.APIKey)
+	}
+	if mc.ExtraBody != nil {
+		mc.ExtraBody = restoreRedactedAnyMap(mc.ExtraBody, cfg.ModelList[idx].ExtraBody)
+	}
+	if mc.CustomHeaders != nil {
+		mc.CustomHeaders = restoreRedactedStringMap(mc.CustomHeaders, cfg.ModelList[idx].CustomHeaders)
 	}
 	// Preserve existing ExtraBody when omitted (nil), but clear it when
 	// the frontend sends an empty object {} to indicate the field should

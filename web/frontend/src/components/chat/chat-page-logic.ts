@@ -1,9 +1,11 @@
 import type { ChatInputDisabledReason } from "@/components/chat/chat-composer"
+import { groupChatMessages } from "@/features/chat/group-messages"
 import type { ChatReplyRow } from "@/features/chat/group-messages"
 import type {
   ChatActivity,
   ChatMessage,
   ChatPlanStep,
+  ChatStoreState,
   ChatTurnHistory,
   ConnectionState,
 } from "@/store/chat"
@@ -65,6 +67,77 @@ export type ChatStreamRow =
       activities?: ChatActivity[]
       history?: ChatTurnHistory[]
     }
+
+export function buildChatStreamRows({
+  messages,
+  turnHistory,
+  activeTurn,
+  recentActivities,
+  recentPlan,
+  isTyping,
+  hasOlderHistory,
+  isHistoryLoading,
+  historyError,
+}: {
+  messages: ChatMessage[]
+  turnHistory?: ChatTurnHistory[]
+  activeTurn?: ChatStoreState["activeTurn"]
+  recentActivities?: ChatActivity[]
+  recentPlan?: ChatPlanStep[]
+  isTyping: boolean
+  hasOlderHistory?: boolean
+  isHistoryLoading: boolean
+  historyError?: boolean
+}): ChatStreamRow[] {
+  const rows: ChatStreamRow[] = []
+  if (hasOlderHistory && !isHistoryLoading) rows.push({ kind: "loadOlder" })
+  if (isHistoryLoading) rows.push({ kind: "historyLoading" })
+  if (!isHistoryLoading && historyError) rows.push({ kind: "historyError" })
+  if (
+    !isHistoryLoading &&
+    !historyError &&
+    messages.length === 0 &&
+    !isTyping
+  ) {
+    rows.push({ kind: "empty" })
+  }
+  const executionByTurn = new Map(
+    (turnHistory ?? []).map((turn) => [turn.turnId, turn]),
+  )
+  const groupedRows: ChatStreamRow[] = groupChatMessages(messages).map(
+    (row) => {
+      if (row.kind !== "reply") return row
+      const execution = executionByTurn.get(row.id)
+      if (!execution) return row
+      executionByTurn.delete(row.id)
+      return { ...row, execution }
+    },
+  )
+  const lastGroupedIndex = activeTurn?.turnId
+    ? groupedRows.findIndex(
+        (row) => row.kind === "reply" && row.id === activeTurn.turnId,
+      )
+    : groupedRows.length - 1
+  const lastGroupedRow = groupedRows[lastGroupedIndex]
+  const replyIsActive =
+    Boolean(activeTurn || isTyping) && lastGroupedRow?.kind === "reply"
+  if (replyIsActive) {
+    groupedRows[lastGroupedIndex] = { ...lastGroupedRow, active: true }
+  }
+  rows.push(...groupedRows)
+  if ((isTyping || activeTurn) && !replyIsActive) {
+    rows.push({ kind: "working" })
+  }
+  if (!isHistoryLoading && !historyError && !activeTurn) {
+    rows.push({
+      kind: "activity",
+      plan: turnHistory?.length ? undefined : recentPlan,
+      activities: turnHistory?.length ? undefined : recentActivities,
+      history: [...executionByTurn.values()],
+    })
+  }
+  return rows
+}
 
 export function chatStreamRowKey(row: ChatStreamRow): string {
   return row.kind === "message"

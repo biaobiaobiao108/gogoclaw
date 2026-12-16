@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -683,8 +684,8 @@ func TestGatewayStartReady_LocalModelWithoutAPIKey(t *testing.T) {
 	defer cleanup()
 	resetModelProbeHooks(t)
 
-	probeOpenAICompatibleModelFunc = func(apiBase, modelID, apiKey string) bool {
-		return false
+	probeProviderModelFunc = func(_ context.Context, _ *config.ModelConfig, _ *http.Client) error {
+		return errors.New("unreachable")
 	}
 
 	cfg, err := config.LoadConfig(configPath)
@@ -720,8 +721,13 @@ func TestGatewayStartReady_LocalModelWithRunningService(t *testing.T) {
 	defer cleanup()
 	resetModelProbeHooks(t)
 
-	probeOpenAICompatibleModelFunc = func(apiBase, modelID, apiKey string) bool {
-		return apiBase == "http://127.0.0.1:8000/v1" && modelID == "custom-model" && apiKey == ""
+	probeProviderModelFunc = func(_ context.Context, model *config.ModelConfig, _ *http.Client) error {
+		_, modelID := splitModel(model)
+		if modelProbeAPIBase(model) == "http://127.0.0.1:8000/v1" &&
+			modelID == "custom-model" && model.APIKey() == "" {
+			return nil
+		}
+		return errors.New("unexpected probe target")
 	}
 
 	cfg, err := config.LoadConfig(configPath)
@@ -754,9 +760,9 @@ func TestGatewayStartReady_RemoteVLLMWithAPIKeyDoesNotProbe(t *testing.T) {
 	defer cleanup()
 	resetModelProbeHooks(t)
 
-	probeOpenAICompatibleModelFunc = func(apiBase, modelID, apiKey string) bool {
-		t.Fatalf("unexpected OpenAI-compatible probe for %q (%q)", apiBase, modelID)
-		return false
+	probeProviderModelFunc = func(_ context.Context, model *config.ModelConfig, _ *http.Client) error {
+		t.Fatalf("unexpected network probe for %q", modelProbeAPIBase(model))
+		return errors.New("unexpected probe")
 	}
 
 	cfg, err := config.LoadConfig(configPath)
@@ -790,8 +796,12 @@ func TestGatewayStartReady_LocalOllamaUsesDefaultProbeBase(t *testing.T) {
 	defer cleanup()
 	resetModelProbeHooks(t)
 
-	probeOllamaModelFunc = func(apiBase, modelID string) bool {
-		return apiBase == "http://localhost:11434/v1" && modelID == "llama3"
+	probeProviderModelFunc = func(_ context.Context, model *config.ModelConfig, _ *http.Client) error {
+		_, modelID := splitModel(model)
+		if modelProbeAPIBase(model) == "http://localhost:11434/v1" && modelID == "llama3" {
+			return nil
+		}
+		return errors.New("unexpected probe target")
 	}
 
 	cfg, err := config.LoadConfig(configPath)

@@ -1,18 +1,9 @@
 import {
   IconArchive,
   IconArchiveOff,
-  IconChevronRight,
-  IconDotsVertical,
-  IconFolder,
   IconFolderPlus,
-  IconLoader2,
-  IconMessageCircle,
-  IconPencil,
-  IconPin,
   IconPlus,
   IconSearch,
-  IconSettings,
-  IconTrash,
 } from "@tabler/icons-react"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { useAtomValue } from "jotai"
@@ -36,25 +27,25 @@ import {
   type SessionSummary,
 } from "@/api/sessions"
 import { SessionHistoryDialogs } from "@/components/chat/session-history-dialogs"
-import { groupRows, itemSnippet } from "@/components/chat/session-history-rows"
-import { Button } from "@/components/ui/button"
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+  GroupStatusHistoryRow,
+  ProjectHistoryRow,
+  SearchHistoryRow,
+  SessionHistoryRow,
+} from "@/components/chat/session-history-row"
+import {
+  groupRows,
+  itemSnippet,
+  SESSION_HISTORY_ROW_HEIGHT,
+  SESSION_HISTORY_SEARCH_ROW_HEIGHT,
+} from "@/components/chat/session-history-rows"
+import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
 import { useWorkspaceShell } from "@/components/workspace-shell"
 import { useIsHistorySheet } from "@/hooks/use-mobile"
 import { useSessionHistory } from "@/hooks/use-session-history"
 import { chatAtom } from "@/store/chat"
 
-const TREE_ROW_HEIGHT = 40
 const pendingSessionIdAtom = selectAtom(
   chatAtom,
   (state) => state.pendingSessionId,
@@ -184,7 +175,10 @@ export const SessionHistoryMenu = memo(function SessionHistoryMenu({
   const virtualizer = useVirtualizer({
     count: itemCount,
     getScrollElement: () => scrollElement,
-    estimateSize: () => (normalizedQuery ? 64 : TREE_ROW_HEIGHT),
+    estimateSize: () =>
+      normalizedQuery
+        ? SESSION_HISTORY_SEARCH_ROW_HEIGHT
+        : SESSION_HISTORY_ROW_HEIGHT,
     getItemKey,
     overscan: 6,
     enabled: visible || (isHistorySheet && scrollElement !== null),
@@ -204,7 +198,7 @@ export const SessionHistoryMenu = memo(function SessionHistoryMenu({
         ? searchPosition.current.offset
         : 0
       : position && anchorIndex >= 0
-        ? anchorIndex * TREE_ROW_HEIGHT + position.inset
+        ? anchorIndex * SESSION_HISTORY_ROW_HEIGHT + position.inset
         : (position?.offset ?? 0)
     if (Math.abs(element.scrollTop - offset) > 1) element.scrollTop = offset
   }, [normalizedQuery, rows, scrollElement, treeView, visible])
@@ -323,8 +317,8 @@ export const SessionHistoryMenu = memo(function SessionHistoryMenu({
           }
           treePositions.current[treeView] = {
             offset,
-            key: rows[Math.floor(offset / TREE_ROW_HEIGHT)]?.key,
-            inset: offset % TREE_ROW_HEIGHT,
+            key: rows[Math.floor(offset / SESSION_HISTORY_ROW_HEIGHT)]?.key,
+            inset: offset % SESSION_HISTORY_ROW_HEIGHT,
           }
         }}
         aria-label={t("chat.history")}
@@ -371,265 +365,70 @@ export const SessionHistoryMenu = memo(function SessionHistoryMenu({
             if (normalizedQuery) {
               const session = searchResults[virtualRow.index]
               if (!session) return null
-              const snippet = itemSnippet(session)
               return (
-                <div
+                <SearchHistoryRow
                   key={`search:${session.id}`}
-                  style={{
-                    position: "absolute",
-                    top: 0,
-                    left: 0,
-                    width: "100%",
-                    height: 64,
-                    transform: `translateY(${virtualRow.start}px)`,
+                  session={session}
+                  activeSessionId={activeSessionId}
+                  pendingSessionId={pendingSessionId}
+                  snippet={itemSnippet(session)}
+                  virtualStart={virtualRow.start}
+                  t={t}
+                  onSelectSession={(sessionId, title) => {
+                    onSwitchSession(sessionId, title)
+                    onOpenChange(false)
                   }}
-                  className="group hover:bg-muted flex items-center rounded-md transition-colors"
-                >
-                  <button
-                    type="button"
-                    aria-busy={pendingSessionId === session.id || undefined}
-                    aria-current={
-                      activeSessionId === session.id ? "page" : undefined
-                    }
-                    className="focus-visible:ring-ring flex min-h-16 min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-2 text-left focus-visible:ring-2 focus-visible:outline-none"
-                    onClick={() => {
-                      onSwitchSession(session.id, session.title)
-                      onOpenChange(false)
-                    }}
-                  >
-                    <IconMessageCircle className="text-muted-foreground size-4 shrink-0" />
-                    <span className="block min-w-0 flex-1">
-                      <span className="block truncate text-sm">
-                        {session.title}
-                      </span>
-                      <span className="text-muted-foreground block truncate text-[11px] leading-4">
-                        {[session.project_name, snippet]
-                          .filter(Boolean)
-                          .join(" · ") || t("chat.uncategorized")}
-                      </span>
-                    </span>
-                  </button>
-                </div>
+                />
               )
             }
 
             const row = rows[virtualRow.index]
             if (!row) return null
-            const positionStyle = {
-              position: "absolute" as const,
-              top: 0,
-              left: 0,
-              width: "100%",
-              height: TREE_ROW_HEIGHT,
-              transform: `translateY(${virtualRow.start}px)`,
-            }
             if (row.kind === "project-header") {
-              const expanded = !row.collapsed
               return (
-                <div
+                <ProjectHistoryRow
                   key={row.key}
-                  style={positionStyle}
-                  className="group hover:bg-muted flex items-center rounded-md"
-                >
-                  <button
-                    type="button"
-                    className="focus-visible:ring-ring flex min-h-10 min-w-0 flex-1 items-center gap-1.5 rounded-md px-2 text-left focus-visible:ring-2 focus-visible:outline-none [@media(pointer:coarse)]:min-h-11"
-                    aria-expanded={expanded}
-                    onClick={() => onToggleProject(row.groupKey)}
-                  >
-                    <IconChevronRight
-                      className={`text-muted-foreground size-3.5 shrink-0 transition-transform duration-[var(--motion-state)] motion-reduce:rotate-0 motion-reduce:transition-none ${expanded ? "rotate-90" : ""}`}
-                    />
-                    {row.project ? (
-                      <IconFolder className="text-muted-foreground size-4 shrink-0" />
-                    ) : null}
-                    <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                      {row.label}
-                    </span>
-                  </button>
-                  {row.project && (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          className="text-muted-foreground size-8 shrink-0 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100"
-                          aria-label={t("chat.projectActions")}
-                        >
-                          <IconDotsVertical className="size-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="min-w-44">
-                        <DropdownMenuItem
-                          onSelect={() => onNewChatInProject(row.project!.id)}
-                        >
-                          <IconPlus />
-                          {t("chat.newChatInProject")}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onSelect={() => setProjectSettings(row.project!)}
-                        >
-                          <IconSettings />
-                          {t("chat.projectSettings")}
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          variant="destructive"
-                          onSelect={() => {
-                            setProjectDeleteError("")
-                            setProjectDeleteTarget(row.project!)
-                          }}
-                        >
-                          <IconTrash />
-                          {t("chat.deleteProject")}
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  )}
-                </div>
+                  row={row}
+                  virtualStart={virtualRow.start}
+                  onToggleProject={onToggleProject}
+                  onNewChatInProject={onNewChatInProject}
+                  onOpenSettings={setProjectSettings}
+                  onDeleteProject={(project) => {
+                    setProjectDeleteError("")
+                    setProjectDeleteTarget(project)
+                  }}
+                  t={t}
+                />
               )
             }
             if (row.kind === "group-status") {
               return (
-                <div
+                <GroupStatusHistoryRow
                   key={row.key}
-                  style={positionStyle}
-                  className="text-muted-foreground flex items-center px-2 pl-9 text-xs"
-                  role={row.status === "error" ? "alert" : undefined}
-                >
-                  {row.status === "loading" && t("chat.loadingHistory")}
-                  {row.status === "empty" && t("chat.noHistory")}
-                  {row.status === "error" && (
-                    <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
-                      <span>{t("chat.historyLoadFailed")}</span>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 px-2 text-xs"
-                        onClick={() => retryGroup(row.groupKey)}
-                      >
-                        {t("chat.historyRetry")}
-                      </Button>
-                    </span>
-                  )}
-                </div>
+                  row={row}
+                  virtualStart={virtualRow.start}
+                  onRetry={retryGroup}
+                  t={t}
+                />
               )
             }
-
-            const session = row.session
-            const isOpening = pendingSessionId === session.id
             return (
-              <div
+              <SessionHistoryRow
                 key={row.key}
-                style={positionStyle}
-                className={`group hover:bg-muted flex items-center rounded-md transition-colors ${session.id === activeSessionId ? "bg-muted font-medium" : ""}`}
-              >
-                <button
-                  type="button"
-                  aria-busy={isOpening || undefined}
-                  aria-current={
-                    session.id === activeSessionId ? "page" : undefined
-                  }
-                  className="focus-visible:ring-ring flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-md py-2 pr-2 pl-9 text-left focus-visible:ring-2 focus-visible:outline-none [@media(pointer:coarse)]:min-h-11"
-                  onClick={() => {
-                    onSwitchSession(session.id, session.title)
-                    onOpenChange(false)
-                  }}
-                >
-                  {isOpening ? (
-                    <IconLoader2 className="text-muted-foreground size-3.5 shrink-0 animate-spin motion-reduce:animate-none" />
-                  ) : session.pinned ? (
-                    <IconPin className="text-accent size-3.5 shrink-0" />
-                  ) : (
-                    <IconMessageCircle className="text-muted-foreground size-4 shrink-0" />
-                  )}
-                  <span className="block min-w-0 flex-1 truncate text-sm">
-                    {session.title}
-                  </span>
-                </button>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      className="text-muted-foreground size-8 shrink-0 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100"
-                      aria-label={t("chat.sessionActions")}
-                    >
-                      <IconDotsVertical className="size-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="min-w-44">
-                    <DropdownMenuItem onSelect={() => openRename(session)}>
-                      <IconPencil />
-                      {t("chat.renameSession")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onSelect={() =>
-                        void onUpdateSession(session.id, {
-                          pinned: !session.pinned,
-                        })
-                      }
-                    >
-                      <IconPin />
-                      {session.pinned
-                        ? t("chat.unpinSession")
-                        : t("chat.pinSession")}
-                    </DropdownMenuItem>
-                    <DropdownMenuSub>
-                      <DropdownMenuSubTrigger>
-                        <IconFolder />
-                        {t("chat.moveToProject")}
-                      </DropdownMenuSubTrigger>
-                      <DropdownMenuSubContent className="min-w-44">
-                        <DropdownMenuItem
-                          disabled={!session.project_id}
-                          onSelect={() =>
-                            void onUpdateSession(session.id, {
-                              project_id: null,
-                            })
-                          }
-                        >
-                          {t("chat.uncategorized")}
-                        </DropdownMenuItem>
-                        {projects.map((project) => (
-                          <DropdownMenuItem
-                            key={project.id}
-                            disabled={session.project_id === project.id}
-                            onSelect={() =>
-                              void onUpdateSession(session.id, {
-                                project_id: project.id,
-                              })
-                            }
-                          >
-                            <IconFolder />
-                            <span className="truncate">{project.name}</span>
-                          </DropdownMenuItem>
-                        ))}
-                      </DropdownMenuSubContent>
-                    </DropdownMenuSub>
-                    <DropdownMenuItem
-                      onSelect={() =>
-                        void onUpdateSession(session.id, {
-                          archived: !session.archived,
-                        })
-                      }
-                    >
-                      {session.archived ? <IconArchiveOff /> : <IconArchive />}
-                      {session.archived
-                        ? t("chat.unarchiveSession")
-                        : t("chat.archiveSession")}
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      variant="destructive"
-                      onSelect={() => setDeleteTarget(session)}
-                    >
-                      <IconTrash />
-                      {t("chat.deleteSession")}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
+                row={row}
+                projects={projects}
+                activeSessionId={activeSessionId}
+                pendingSessionId={pendingSessionId}
+                virtualStart={virtualRow.start}
+                onSelectSession={(sessionId, title) => {
+                  onSwitchSession(sessionId, title)
+                  onOpenChange(false)
+                }}
+                onRename={openRename}
+                onUpdateSession={onUpdateSession}
+                onDelete={setDeleteTarget}
+                t={t}
+              />
             )
           })}
         </div>

@@ -662,6 +662,8 @@ export function AddModelSheet({
             model: form.model,
             apiBase: effectiveApiBase,
             apiKey: form.apiKey,
+            proxy: form.proxy,
+            customHeadersJson: form.customHeaders,
           }}
         />
       </Sheet>

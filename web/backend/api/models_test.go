@@ -15,13 +15,11 @@ import (
 func resetModelProbeHooks(t *testing.T) {
 	t.Helper()
 
-	origOllamaProbe := probeOllamaModelFunc
-	origOpenAIProbe := probeOpenAICompatibleModelFunc
+	origProviderProbe := probeProviderModelFunc
 	origNow := modelProbeNowFunc
 	resetModelProbeCache()
 	t.Cleanup(func() {
-		probeOllamaModelFunc = origOllamaProbe
-		probeOpenAICompatibleModelFunc = origOpenAIProbe
+		probeProviderModelFunc = origProviderProbe
 		modelProbeNowFunc = origNow
 		resetModelProbeCache()
 	})

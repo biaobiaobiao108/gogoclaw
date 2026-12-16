@@ -518,7 +518,8 @@ func TestHasLocalAPIBase(t *testing.T) {
 }
 
 func TestProbeOllamaModelBlocksLinkLocalTargets(t *testing.T) {
-	if probeOllamaModel("http://169.254.1.1:11434/v1", "llama3") {
+	blocked := &config.ModelConfig{Model: "ollama/llama3", APIBase: "http://169.254.1.1:11434/v1"}
+	if err := probeConfiguredModel(t.Context(), blocked, modelConnectivityTestTimeout); err == nil {
 		t.Fatal("expected link-local Ollama target to be blocked")
 	}
 
@@ -531,8 +532,9 @@ func TestProbeOllamaModelBlocksLinkLocalTargets(t *testing.T) {
 		_, _ = w.Write([]byte(`{"models":[{"name":"llama3:latest"}]}`))
 	}))
 	defer server.Close()
-	if !probeOllamaModel(server.URL+"/v1", "llama3") {
-		t.Fatal("expected loopback Ollama target to be allowed")
+	allowed := &config.ModelConfig{Model: "ollama/llama3", APIBase: server.URL + "/v1"}
+	if err := probeConfiguredModel(t.Context(), allowed, modelConnectivityTestTimeout); err != nil {
+		t.Fatalf("expected loopback Ollama target to be allowed, got %v", err)
 	}
 }
 

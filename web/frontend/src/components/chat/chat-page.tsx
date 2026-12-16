@@ -1,18 +1,8 @@
 import { Link } from "@tanstack/react-router"
-import { useAtom, useAtomValue } from "jotai"
-import {
-  type ChangeEvent,
-  type ClipboardEvent,
-  type DragEvent,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react"
+import { useAtomValue } from "jotai"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { deleteSessionAttachment } from "@/api/sessions"
 import { ChatComposer } from "@/components/chat/chat-composer"
 import { ChatHeader } from "@/components/chat/chat-header"
 import {
@@ -20,7 +10,6 @@ import {
   ChatTurnControls,
 } from "@/components/chat/chat-page-notices"
 import { ChatStreamRowContent } from "@/components/chat/chat-stream-row"
-import { getCachedUploadLimit } from "@/components/chat/chat-upload-limit"
 import { SessionHistoryMenu } from "@/components/chat/session-history-menu"
 import { Button } from "@/components/ui/button"
 import { useWorkspaceShell } from "@/components/workspace-shell"
@@ -29,15 +18,9 @@ import {
   saveMessageFeedback,
   selectChatBranch,
 } from "@/features/chat/controller"
-import { groupChatMessages } from "@/features/chat/group-messages"
-import {
-  CHAT_ATTACHMENT_ACCEPT,
-  getTransferredFiles,
-  hasFileTransfer,
-  releaseAttachmentPreview,
-  retryChatAttachment,
-  uploadChatAttachments,
-} from "@/features/chat/image-input"
+import { CHAT_ATTACHMENT_ACCEPT } from "@/features/chat/image-input"
+import { useChatAttachments } from "@/features/chat/use-chat-attachments"
+import { useChatDraft } from "@/features/chat/use-chat-draft"
 import { useChatStreamViewport } from "@/features/chat/use-chat-stream-viewport"
 import { saveSessionViewport } from "@/features/chat/viewport"
 import { useChatModels } from "@/hooks/use-chat-models"
@@ -48,20 +31,17 @@ import { isFirstUse, setFirstUse } from "@/lib/first-use"
 import {
   activeSessionProjectNameAtom,
   activeSessionTitleAtom,
-  type ChatDraft,
-  chatDraftsAtom,
 } from "@/store/chat"
-import type { ChatAttachment, ChatMessage } from "@/store/chat"
+import type { ChatMessage } from "@/store/chat"
 
 import {
+  buildChatStreamRows,
   type ChatStreamRow,
   resolveChatInputDisabledReason,
 } from "./chat-page-logic"
 
 export function ChatPage() {
   const { t } = useTranslation()
-  const fileInputRef = useRef<HTMLInputElement>(null)
-  const dragDepthRef = useRef(0)
   const chatColumnRef = useRef<HTMLDivElement>(null)
   const chatDockRef = useRef<HTMLDivElement>(null)
   const isHistorySheet = useIsHistorySheet()
@@ -118,6 +98,17 @@ export function ChatPage() {
     loadOlderHistory,
     retryHistory,
   } = usePicoChat()
+
+  const {
+    input,
+    attachments,
+    thinkingLevel,
+    editingMessageId,
+    setInput,
+    setAttachments,
+    setThinkingLevel,
+    setEditingMessageId,
+  } = useChatDraft(activeSessionId)
   const [firstUse, setFirstUseVisible] = useState(isFirstUse)
   const firstReplyReady =
     firstUse &&
@@ -138,11 +129,6 @@ export function ChatPage() {
   }
 
   const [historyOpen, setHistoryOpen] = useState(false)
-  const [drafts, setDrafts] = useAtom(chatDraftsAtom)
-  const [isDragActive, setIsDragActive] = useState(false)
-  const [maxAttachmentSize, setMaxAttachmentSize] = useState(
-    () => 20 * 1024 * 1024,
-  )
   const composerTextareaRef = useRef<HTMLTextAreaElement>(null)
 
   const messageActionsDisabled = Boolean(
@@ -152,59 +138,6 @@ export function ChatPage() {
   useEffect(() => {
     if (!isHistorySheet) setHistoryOpen(false)
   }, [isHistorySheet])
-
-  const currentDraft = drafts[activeSessionId]
-  const input = currentDraft?.input ?? ""
-  const attachments = currentDraft?.attachments ?? []
-  const thinkingLevel = currentDraft?.thinkingLevel ?? ""
-  const editingMessageId = currentDraft?.editingMessageId ?? null
-
-  const updateDraft = (
-    sessionId: string,
-    update: (draft: ChatDraft) => ChatDraft,
-  ) => {
-    setDrafts((previous) => {
-      const next = { ...previous }
-      const current = previous[sessionId] ?? { input: "", attachments: [] }
-      const draft = update(current)
-      if (
-        !draft.input &&
-        draft.attachments.length === 0 &&
-        !draft.thinkingLevel &&
-        !draft.editingMessageId
-      ) {
-        delete next[sessionId]
-      } else {
-        next[sessionId] = draft
-      }
-      return next
-    })
-  }
-  const setInput = (input: string) =>
-    updateDraft(activeSessionId, (draft) => ({ ...draft, input }))
-  const setAttachments = (
-    update:
-      ChatAttachment[] | ((previous: ChatAttachment[]) => ChatAttachment[]),
-  ) =>
-    updateDraft(activeSessionId, (draft) => ({
-      ...draft,
-      attachments:
-        typeof update === "function" ? update(draft.attachments) : update,
-    }))
-  const setThinkingLevel = (thinkingLevel: string) =>
-    updateDraft(activeSessionId, (draft) => ({ ...draft, thinkingLevel }))
-  const setEditingMessageId = (editingMessageId: string | null) =>
-    updateDraft(activeSessionId, (draft) => ({ ...draft, editingMessageId }))
-
-  useEffect(() => {
-    let cancelled = false
-    void getCachedUploadLimit().then((limit) => {
-      if (!cancelled) setMaxAttachmentSize(limit)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [])
 
   const { state: gwState } = useGateway()
   const isGatewayRunning = gwState === "running"
@@ -234,6 +167,27 @@ export function ChatPage() {
         : inputDisabledReason
   const canInput = composerDisabledReason === null
 
+  const {
+    fileInputRef,
+    isDragActive,
+    discardAttachments,
+    handleAddAttachments,
+    handleRemoveAttachment,
+    handleRetryAttachment,
+    handleImageSelection,
+    handleComposerPaste,
+    handleComposerDragEnter,
+    handleComposerDragLeave,
+    handleComposerDragOver,
+    handleComposerDrop,
+  } = useChatAttachments({
+    activeSessionId,
+    attachments,
+    setAttachments,
+    canInput,
+    t,
+  })
+
   const handleNewChat = useCallback(() => {
     void newChat()
     requestAnimationFrame(() => {
@@ -251,20 +205,6 @@ export function ChatPage() {
     },
     [newChat],
   )
-
-  useEffect(() => {
-    const preventFileNavigation = (event: globalThis.DragEvent) => {
-      if (Array.from(event.dataTransfer?.types ?? []).includes("Files")) {
-        event.preventDefault()
-      }
-    }
-    window.addEventListener("dragover", preventFileNavigation)
-    window.addEventListener("drop", preventFileNavigation)
-    return () => {
-      window.removeEventListener("dragover", preventFileNavigation)
-      window.removeEventListener("drop", preventFileNavigation)
-    }
-  }, [])
 
   const handleSend = () => {
     const readyAttachments = attachments.filter(
@@ -337,174 +277,10 @@ export function ChatPage() {
   }, [branches])
 
   const cancelEditingMessage = () => {
-    for (const attachment of attachments) {
-      releaseAttachmentPreview(attachment)
-      if (attachment.id && !attachment.persisted) {
-        void deleteSessionAttachment(activeSessionId, attachment.id).catch(
-          (error) => {
-            console.warn("Failed to delete discarded attachment:", error)
-          },
-        )
-      }
-    }
+    discardAttachments(attachments)
     setEditingMessageId(null)
     setInput("")
     setAttachments([])
-  }
-
-  const handleAddAttachments = () => {
-    if (!canInput) return
-    fileInputRef.current?.click()
-  }
-
-  const handleRemoveAttachment = (index: number) => {
-    const attachment = attachments[index]
-    if (attachment) {
-      releaseAttachmentPreview(attachment)
-      if (attachment.id && !attachment.persisted) {
-        void deleteSessionAttachment(activeSessionId, attachment.id).catch(
-          (error) => {
-            console.warn("Failed to delete attachment:", error)
-          },
-        )
-      }
-    }
-    setAttachments((prev) => prev.filter((_, itemIndex) => itemIndex !== index))
-  }
-
-  const handleRetryAttachment = (index: number) => {
-    const attachment = attachments[index]
-    if (!attachment) return
-    void retryChatAttachment({
-      attachment,
-      sessionId: activeSessionId,
-      maxAttachmentSize,
-      t,
-      onAttachment: (next) => {
-        setAttachments((previous) =>
-          previous.map((item) =>
-            item.clientId === next.clientId ? next : item,
-          ),
-        )
-      },
-    })
-  }
-
-  const appendFiles = async (files: readonly File[]) => {
-    if (!canInput || files.length === 0) {
-      return
-    }
-
-    const sessionId = activeSessionId
-    await uploadChatAttachments({
-      files,
-      sessionId,
-      maxAttachmentSize,
-      t,
-      onAttachment: (attachment) => {
-        setAttachments((previous) => {
-          const index = previous.findIndex(
-            (item) => item.clientId && item.clientId === attachment.clientId,
-          )
-          if (index < 0) {
-            if (attachment.status === "uploading")
-              return [...previous, attachment]
-            if (attachment.id && !attachment.persisted) {
-              void deleteSessionAttachment(sessionId, attachment.id).catch(
-                (error) => {
-                  console.warn("Failed to delete discarded attachment:", error)
-                },
-              )
-            }
-            return previous
-          }
-          const next = [...previous]
-          next[index] = attachment
-          return next
-        })
-      },
-    })
-  }
-
-  const handleImageSelection = async (event: ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(event.target.files ?? [])
-    event.target.value = ""
-
-    if (files.length === 0) {
-      return
-    }
-
-    await appendFiles(files)
-  }
-
-  const resetDragState = () => {
-    dragDepthRef.current = 0
-    setIsDragActive(false)
-  }
-
-  const handleComposerPaste = async (
-    event: ClipboardEvent<HTMLTextAreaElement>,
-  ) => {
-    const files = getTransferredFiles(event.clipboardData)
-    if (files.length === 0) {
-      return
-    }
-
-    await appendFiles(files)
-  }
-
-  const handleComposerDragEnter = (event: DragEvent<HTMLDivElement>) => {
-    if (!hasFileTransfer(event.dataTransfer)) {
-      return
-    }
-
-    event.preventDefault()
-    if (!canInput) {
-      return
-    }
-    dragDepthRef.current += 1
-    setIsDragActive(true)
-  }
-
-  const handleComposerDragLeave = (event: DragEvent<HTMLDivElement>) => {
-    if (!hasFileTransfer(event.dataTransfer)) {
-      return
-    }
-
-    event.preventDefault()
-    if (!canInput) {
-      resetDragState()
-      return
-    }
-    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1)
-    if (dragDepthRef.current === 0) {
-      setIsDragActive(false)
-    }
-  }
-
-  const handleComposerDragOver = (event: DragEvent<HTMLDivElement>) => {
-    if (!hasFileTransfer(event.dataTransfer)) {
-      return
-    }
-
-    event.preventDefault()
-    event.dataTransfer.dropEffect = canInput ? "copy" : "none"
-  }
-
-  const handleComposerDrop = async (event: DragEvent<HTMLDivElement>) => {
-    if (!hasFileTransfer(event.dataTransfer)) {
-      return
-    }
-
-    event.preventDefault()
-    const files = getTransferredFiles(event.dataTransfer)
-    resetDragState()
-
-    if (!canInput || files.length === 0) {
-      return
-    }
-
-    await appendFiles(files)
   }
 
   const canSubmit =
@@ -516,53 +292,17 @@ export function ChatPage() {
     (Boolean(input.trim()) || attachments.length > 0)
 
   const streamRows = useMemo<ChatStreamRow[]>(() => {
-    const rows: ChatStreamRow[] = []
-    if (hasOlderHistory && !isHistoryLoading) rows.push({ kind: "loadOlder" })
-    if (isHistoryLoading) rows.push({ kind: "historyLoading" })
-    if (!isHistoryLoading && historyError) rows.push({ kind: "historyError" })
-    if (
-      !isHistoryLoading &&
-      !historyError &&
-      messages.length === 0 &&
-      !isTyping
-    ) {
-      rows.push({ kind: "empty" })
-    }
-    const executionByTurn = new Map(
-      (turnHistory ?? []).map((turn) => [turn.turnId, turn]),
-    )
-    const groupedRows: ChatStreamRow[] = groupChatMessages(messages).map(
-      (row) => {
-        if (row.kind !== "reply") return row
-        const execution = executionByTurn.get(row.id)
-        if (!execution) return row
-        executionByTurn.delete(row.id)
-        return { ...row, execution }
-      },
-    )
-    const lastGroupedIndex = activeTurn?.turnId
-      ? groupedRows.findIndex(
-          (row) => row.kind === "reply" && row.id === activeTurn.turnId,
-        )
-      : groupedRows.length - 1
-    const lastGroupedRow = groupedRows[lastGroupedIndex]
-    const replyIsActive =
-      Boolean(activeTurn || isTyping) && lastGroupedRow?.kind === "reply"
-    if (replyIsActive) {
-      groupedRows[lastGroupedIndex] = { ...lastGroupedRow, active: true }
-    }
-    rows.push(...groupedRows)
-    if ((isTyping || activeTurn) && !replyIsActive)
-      rows.push({ kind: "working" })
-    if (!isHistoryLoading && !historyError && !activeTurn) {
-      rows.push({
-        kind: "activity",
-        plan: turnHistory?.length ? undefined : recentPlan,
-        activities: turnHistory?.length ? undefined : recentActivities,
-        history: [...executionByTurn.values()],
-      })
-    }
-    return rows
+    return buildChatStreamRows({
+      messages,
+      turnHistory,
+      activeTurn,
+      recentActivities,
+      recentPlan,
+      isTyping,
+      hasOlderHistory,
+      isHistoryLoading,
+      historyError,
+    })
   }, [
     activeTurn,
     hasOlderHistory,

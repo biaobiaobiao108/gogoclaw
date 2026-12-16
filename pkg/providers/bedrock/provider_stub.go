@@ -12,6 +12,7 @@ package bedrock
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"time"
 
 	"github.com/biaobiaobiao108/gogoclaw/pkg/providers/protocoltypes"
@@ -70,4 +71,9 @@ func (p *Provider) Chat(
 // GetDefaultModel returns an empty string.
 func (p *Provider) GetDefaultModel() string {
 	return ""
+}
+
+// ProbeModel reports the same build-time limitation as normal requests.
+func (p *Provider) ProbeModel(ctx context.Context, model string, client *http.Client) error {
+	return fmt.Errorf("bedrock provider not available: build with -tags bedrock to enable AWS Bedrock support")
 }

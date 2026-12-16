@@ -75,6 +75,56 @@ func TestHandleUpdateModel_CustomHeadersPreserveAndClear(t *testing.T) {
 	}
 }
 
+func TestHandleUpdateModel_RestoresRedactedSecretMaps(t *testing.T) {
+	configPath, cleanup := setupModelTestEnv(t)
+	defer cleanup()
+
+	cfg, err := config.LoadConfig(configPath)
+	if err != nil {
+		t.Fatalf("LoadConfig() error = %v", err)
+	}
+	cfg.ModelList = []*config.ModelConfig{{
+		ModelName:     "editable",
+		Model:         "openai/gpt-4o-mini",
+		APIKeys:       config.SimpleSecureStrings("sk-existing"),
+		CustomHeaders: map[string]string{"Authorization": "Bearer old-secret"},
+		ExtraBody:     map[string]any{"api_key": "extra-secret", "temperature": 0.2},
+	}}
+	if err := config.SaveConfig(configPath, cfg); err != nil {
+		t.Fatalf("SaveConfig() error = %v", err)
+	}
+
+	h := NewHandler(configPath)
+	mux := http.NewServeMux()
+	h.RegisterRoutes(mux)
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPut, "/api/models/0", bytes.NewBufferString(`{
+		"model_name":"editable",
+		"provider":"openai",
+		"model":"gpt-4o-mini",
+		"custom_headers":{"Authorization":"[NOT_HERE]","X-New":"new-value"},
+		"extra_body":{"api_key":"[NOT_HERE]","temperature":0.3}
+	}`))
+	req.Header.Set("Content-Type", "application/json")
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body=%s", rec.Code, rec.Body.String())
+	}
+
+	after, err := config.LoadConfig(configPath)
+	if err != nil {
+		t.Fatalf("LoadConfig() error = %v", err)
+	}
+	model := after.ModelList[0]
+	if model.CustomHeaders["Authorization"] != "Bearer old-secret" ||
+		model.CustomHeaders["X-New"] != "new-value" {
+		t.Fatalf("custom headers = %#v", model.CustomHeaders)
+	}
+	if model.ExtraBody["api_key"] != "extra-secret" || model.ExtraBody["temperature"] != 0.3 {
+		t.Fatalf("extra body = %#v", model.ExtraBody)
+	}
+}
+
 func TestHandleUpdateModel_TokenPricesPreserveWhenOmitted(t *testing.T) {
 	configPath, cleanup := setupModelTestEnv(t)
 	defer cleanup()

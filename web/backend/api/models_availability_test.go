@@ -1,38 +1,26 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"slices"
-	"sync"
 	"testing"
-	"time"
 
 	"github.com/biaobiaobiao108/gogoclaw/pkg/config"
 	"github.com/biaobiaobiao108/gogoclaw/pkg/providers"
 )
 
-func TestHandleListModels_AvailabilityUsesRuntimeProbesForLocalModels(t *testing.T) {
+func TestHandleListModels_UsesStaticConfigurationStatus(t *testing.T) {
 	configPath, cleanup := setupModelTestEnv(t)
 	defer cleanup()
 	resetModelProbeHooks(t)
 
-	var mu sync.Mutex
-	var openAIProbes []string
-	var ollamaProbes []string
-
-	probeOpenAICompatibleModelFunc = func(apiBase, modelID, apiKey string) bool {
-		mu.Lock()
-		openAIProbes = append(openAIProbes, apiBase+"|"+modelID+"|"+apiKey)
-		mu.Unlock()
-		return apiBase == "http://127.0.0.1:8000/v1" && modelID == "custom-model" && apiKey == ""
-	}
-	probeOllamaModelFunc = func(apiBase, modelID string) bool {
-		mu.Lock()
-		ollamaProbes = append(ollamaProbes, apiBase+"|"+modelID)
-		mu.Unlock()
-		return apiBase == "http://localhost:11434/v1" && modelID == "llama3"
+	probeCalls := 0
+	probeProviderModelFunc = func(_ context.Context, _ *config.ModelConfig, _ *http.Client) error {
+		probeCalls++
+		return nil
 	}
 
 	cfg, err := config.LoadConfig(configPath)
@@ -97,10 +85,10 @@ func TestHandleListModels_AvailabilityUsesRuntimeProbesForLocalModels(t *testing
 		t.Fatalf("model without an API key is unexpectedly available")
 	}
 	if !gotAvailable["vllm-local"] {
-		t.Fatalf("vllm local model available = false, want true when local probe succeeds")
+		t.Fatalf("vllm local model available = false, want true when configured")
 	}
 	if !gotAvailable["ollama-default"] {
-		t.Fatalf("ollama default model available = false, want true when default local probe succeeds")
+		t.Fatalf("ollama default model available = false, want true when configured")
 	}
 	if !gotAvailable["vllm-remote"] {
 		t.Fatalf("remote vllm model available = false, want true with api_key")
@@ -117,11 +105,8 @@ func TestHandleListModels_AvailabilityUsesRuntimeProbesForLocalModels(t *testing
 	if gotStatus["vllm-remote"] != modelStatusAvailable {
 		t.Fatalf("remote vllm model status = %q, want %q", gotStatus["vllm-remote"], modelStatusAvailable)
 	}
-	if len(openAIProbes) != 1 || openAIProbes[0] != "http://127.0.0.1:8000/v1|custom-model|" {
-		t.Fatalf("openAI probes = %#v, want only local vllm probe", openAIProbes)
-	}
-	if len(ollamaProbes) != 1 || ollamaProbes[0] != "http://localhost:11434/v1|llama3" {
-		t.Fatalf("ollama probes = %#v, want default local probe", ollamaProbes)
+	if probeCalls != 0 {
+		t.Fatalf("GET /api/models triggered %d network probes, want 0", probeCalls)
 	}
 }
 
@@ -190,222 +175,6 @@ func TestHandleListModels_ExposesOnlyGeneralProtocols(t *testing.T) {
 		case "claude-cli", "codex-cli", "github-copilot":
 			t.Fatalf("removed provider is still exposed: %s", option.ID)
 		}
-	}
-}
-
-func TestHandleListModels_ProbesLocalModelsConcurrently(t *testing.T) {
-	configPath, cleanup := setupModelTestEnv(t)
-	defer cleanup()
-	resetModelProbeHooks(t)
-
-	started := make(chan string, 2)
-	release := make(chan struct{})
-
-	probeOpenAICompatibleModelFunc = func(apiBase, modelID, apiKey string) bool {
-		started <- apiBase + "|" + modelID
-		<-release
-		return true
-	}
-
-	cfg, err := config.LoadConfig(configPath)
-	if err != nil {
-		t.Fatalf("LoadConfig() error = %v", err)
-	}
-	cfg.ModelList = []*config.ModelConfig{
-		{
-			ModelName: "local-vllm-a",
-			Model:     "vllm/custom-a",
-			APIBase:   "http://127.0.0.1:8000/v1",
-		},
-		{
-			ModelName: "local-vllm-b",
-			Model:     "vllm/custom-b",
-			APIBase:   "http://127.0.0.1:8001/v1",
-		},
-	}
-	err = config.SaveConfig(configPath, cfg)
-	if err != nil {
-		t.Fatalf("SaveConfig() error = %v", err)
-	}
-
-	h := NewHandler(configPath)
-	mux := http.NewServeMux()
-	h.RegisterRoutes(mux)
-
-	recCh := make(chan *httptest.ResponseRecorder, 1)
-	go func() {
-		rec := httptest.NewRecorder()
-		req := httptest.NewRequest(http.MethodGet, "/api/models", nil)
-		mux.ServeHTTP(rec, req)
-		recCh <- rec
-	}()
-
-	for i := 0; i < 2; i++ {
-		select {
-		case <-started:
-		case <-time.After(200 * time.Millisecond):
-			t.Fatal("expected both local probes to start before the first one completed")
-		}
-	}
-	close(release)
-
-	rec := <-recCh
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d, body=%s", rec.Code, http.StatusOK, rec.Body.String())
-	}
-}
-
-func TestHandleListModels_NormalizesWildcardLocalAPIBaseForProbe(t *testing.T) {
-	configPath, cleanup := setupModelTestEnv(t)
-	defer cleanup()
-	resetModelProbeHooks(t)
-
-	var gotProbe string
-	probeOpenAICompatibleModelFunc = func(apiBase, modelID, apiKey string) bool {
-		gotProbe = apiBase + "|" + modelID + "|" + apiKey
-		return apiBase == "http://127.0.0.1:8000/v1" && modelID == "custom-model" && apiKey == ""
-	}
-
-	cfg, err := config.LoadConfig(configPath)
-	if err != nil {
-		t.Fatalf("LoadConfig() error = %v", err)
-	}
-	cfg.ModelList = []*config.ModelConfig{{
-		ModelName: "vllm-local",
-		Model:     "vllm/custom-model",
-		APIBase:   "http://0.0.0.0:8000/v1",
-	}}
-
-	err = config.SaveConfig(configPath, cfg)
-	if err != nil {
-		t.Fatalf("SaveConfig() error = %v", err)
-	}
-
-	h := NewHandler(configPath)
-	mux := http.NewServeMux()
-	h.RegisterRoutes(mux)
-
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/api/models", nil)
-	mux.ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d, body=%s", rec.Code, http.StatusOK, rec.Body.String())
-	}
-
-	var resp struct {
-		Models []modelResponse `json:"models"`
-	}
-	err = json.Unmarshal(rec.Body.Bytes(), &resp)
-	if err != nil {
-		t.Fatalf("Unmarshal() error = %v", err)
-	}
-	if len(resp.Models) != 1 {
-		t.Fatalf("len(models) = %d, want 1", len(resp.Models))
-	}
-	if !resp.Models[0].Available {
-		t.Fatal("wildcard-bound local model available = false, want true after probe host normalization")
-	}
-	if gotProbe != "http://127.0.0.1:8000/v1|custom-model|" {
-		t.Fatalf("probe api base = %q, want %q", gotProbe, "http://127.0.0.1:8000/v1|custom-model|")
-	}
-}
-
-func TestHandleListModels_StatusMarksUnreachableLocalModel(t *testing.T) {
-	configPath, cleanup := setupModelTestEnv(t)
-	defer cleanup()
-	resetModelProbeHooks(t)
-
-	probeOpenAICompatibleModelFunc = func(apiBase, modelID, apiKey string) bool {
-		return false
-	}
-
-	cfg, err := config.LoadConfig(configPath)
-	if err != nil {
-		t.Fatalf("LoadConfig() error = %v", err)
-	}
-	cfg.ModelList = []*config.ModelConfig{{
-		ModelName: "vllm-local-down",
-		Model:     "vllm/custom-model",
-		APIBase:   "http://127.0.0.1:8000/v1",
-		APIKeys:   config.SimpleSecureStrings("test-key"),
-	}}
-	if err := config.SaveConfig(configPath, cfg); err != nil {
-		t.Fatalf("SaveConfig() error = %v", err)
-	}
-
-	h := NewHandler(configPath)
-	mux := http.NewServeMux()
-	h.RegisterRoutes(mux)
-
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/api/models", nil)
-	mux.ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d, body=%s", rec.Code, http.StatusOK, rec.Body.String())
-	}
-
-	var resp struct {
-		Models []modelResponse `json:"models"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("Unmarshal() error = %v", err)
-	}
-	if len(resp.Models) != 1 {
-		t.Fatalf("len(models) = %d, want 1", len(resp.Models))
-	}
-
-	if resp.Models[0].Available {
-		t.Fatal("unreachable local model available = true, want false")
-	}
-	if resp.Models[0].Status != modelStatusUnreachable {
-		t.Fatalf("unreachable local model status = %q, want %q", resp.Models[0].Status, modelStatusUnreachable)
-	}
-	if resp.Models[0].APIKey == "" {
-		t.Fatal("masked API key preview should still be returned when API key is configured")
-	}
-}
-
-func TestHandleListModels_RuntimeProbeUsesExplicitProviderField(t *testing.T) {
-	configPath, cleanup := setupModelTestEnv(t)
-	defer cleanup()
-	resetModelProbeHooks(t)
-
-	var gotProbe string
-	probeOpenAICompatibleModelFunc = func(apiBase, modelID, apiKey string) bool {
-		gotProbe = apiBase + "|" + modelID + "|" + apiKey
-		return true
-	}
-
-	cfg, err := config.LoadConfig(configPath)
-	if err != nil {
-		t.Fatalf("LoadConfig() error = %v", err)
-	}
-	cfg.ModelList = []*config.ModelConfig{{
-		ModelName: "vllm-local",
-		Provider:  "vllm",
-		Model:     "custom-model",
-		APIBase:   "http://127.0.0.1:8000/v1",
-	}}
-	if err := config.SaveConfig(configPath, cfg); err != nil {
-		t.Fatalf("SaveConfig() error = %v", err)
-	}
-
-	h := NewHandler(configPath)
-	mux := http.NewServeMux()
-	h.RegisterRoutes(mux)
-
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/api/models", nil)
-	mux.ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d, body=%s", rec.Code, http.StatusOK, rec.Body.String())
-	}
-
-	if gotProbe != "http://127.0.0.1:8000/v1|custom-model|" {
-		t.Fatalf("probe = %q, want %q", gotProbe, "http://127.0.0.1:8000/v1|custom-model|")
 	}
 }
 

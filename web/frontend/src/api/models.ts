@@ -168,6 +168,8 @@ export interface TestModelInlineRequest {
   model: string
   api_base?: string
   api_key?: string
+  proxy?: string
+  custom_headers?: Record<string, string>
   model_index?: number
 }
 

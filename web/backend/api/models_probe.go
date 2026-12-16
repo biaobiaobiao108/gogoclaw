@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -159,22 +160,31 @@ func (h *Handler) handleTestModel(w http.ResponseWriter, r *http.Request) {
 	}
 
 	m := cfg.ModelList[idx]
+
+	if !hasModelConfiguration(m) {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]any{
+			"success":    false,
+			"latency_ms": 0,
+			"status":     modelStatusUnconfigured,
+			"error":      "API key not configured",
+		})
+		return
+	}
+
 	start := time.Now()
-	summary := modelConfigurationStatus(m)
+	probeErr := probeConfiguredModel(r.Context(), m, modelConnectivityTestTimeout)
 	latency := time.Since(start).Milliseconds()
 
 	result := map[string]any{
-		"success":    summary.Available,
+		"success":    probeErr == nil,
 		"latency_ms": latency,
-		"status":     summary.Status,
 	}
-
-	if !summary.Available {
-		if summary.Status == modelStatusUnconfigured {
-			result["error"] = "API key not configured"
-		} else {
-			result["error"] = "Endpoint unreachable"
-		}
+	if probeErr == nil {
+		result["status"] = modelStatusAvailable
+	} else {
+		result["status"] = modelStatusUnreachable
+		result["error"] = sanitizeModelProbeError(probeErr, m)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -182,8 +192,8 @@ func (h *Handler) handleTestModel(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleTestInlineModel tests connectivity using inline (unsaved) parameters.
-// Unlike handleTestModel which only checks saved config, this endpoint performs
-// a real network probe (e.g. GET /models) to verify the endpoint is reachable.
+// The saved model index can supply credentials and connection settings that are
+// omitted from the form.
 //
 //	POST /api/models/test-inline
 func (h *Handler) handleTestInlineModel(w http.ResponseWriter, r *http.Request) {
@@ -194,12 +204,14 @@ func (h *Handler) handleTestInlineModel(w http.ResponseWriter, r *http.Request) 
 	}
 
 	var req struct {
-		Provider   string `json:"provider"`
-		Model      string `json:"model"`
-		APIBase    string `json:"api_base"`
-		APIKey     string `json:"api_key"`
-		AuthMethod string `json:"auth_method"`
-		ModelIndex *int   `json:"model_index"`
+		Provider   string            `json:"provider"`
+		Model      string            `json:"model"`
+		APIBase    string            `json:"api_base"`
+		APIKey     string            `json:"api_key"`
+		AuthMethod string            `json:"auth_method"`
+		Proxy      *string           `json:"proxy"`
+		Headers    map[string]string `json:"custom_headers"`
+		ModelIndex *int              `json:"model_index"`
 	}
 	if err := json.Unmarshal(body, &req); err != nil {
 		http.Error(w, "Invalid JSON", http.StatusBadRequest)
@@ -211,6 +223,12 @@ func (h *Handler) handleTestInlineModel(w http.ResponseWriter, r *http.Request) 
 		Model:      strings.TrimSpace(req.Model),
 		APIBase:    strings.TrimSpace(req.APIBase),
 		AuthMethod: strings.TrimSpace(req.AuthMethod),
+	}
+	if req.Proxy != nil {
+		m.Proxy = strings.TrimSpace(*req.Proxy)
+	}
+	if req.Headers != nil {
+		m.CustomHeaders = cloneStringMap(req.Headers)
 	}
 	if req.APIKey != "" {
 		m.SetAPIKey(req.APIKey)
@@ -245,6 +263,21 @@ func (h *Handler) handleTestInlineModel(w http.ResponseWriter, r *http.Request) 
 				if m.APIBase == "" && stored.APIBase != "" {
 					m.APIBase = stored.APIBase
 				}
+				if req.Proxy == nil {
+					m.Proxy = stored.Proxy
+				}
+				if m.AuthMethod == "" {
+					m.AuthMethod = stored.AuthMethod
+				}
+				m.MaxTokensField = stored.MaxTokensField
+				m.RequestTimeout = stored.RequestTimeout
+				m.UserAgent = stored.UserAgent
+				m.ExtraBody = stored.ExtraBody
+				if req.Headers == nil {
+					m.CustomHeaders = stored.CustomHeaders
+				} else {
+					m.CustomHeaders = restoreRedactedStringMap(req.Headers, stored.CustomHeaders)
+				}
 			}
 		}
 	}
@@ -261,42 +294,90 @@ func (h *Handler) handleTestInlineModel(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	// Perform a real network probe
 	start := time.Now()
-	available := probeModelConnectivity(m)
+	probeErr := probeConfiguredModel(r.Context(), m, modelConnectivityTestTimeout)
 	latency := time.Since(start).Milliseconds()
 
 	result := map[string]any{
-		"success":    available,
+		"success":    probeErr == nil,
 		"latency_ms": latency,
 	}
-	if available {
+	if probeErr == nil {
 		result["status"] = modelStatusAvailable
 	} else {
 		result["status"] = modelStatusUnreachable
-		result["error"] = "Endpoint unreachable"
+		result["error"] = sanitizeModelProbeError(probeErr, m)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(result)
 }
 
-// probeModelConnectivity performs a real network probe to verify model endpoint reachability.
-func probeModelConnectivity(m *config.ModelConfig) bool {
-	apiBase := modelProbeAPIBase(m)
-	protocol, modelID := splitModel(m)
-
-	switch protocol {
-	case "ollama":
-		return probeOllamaModel(apiBase, modelID)
-	case "vllm", "lmstudio", "gpt4free":
-		return probeOpenAICompatibleModel(apiBase, modelID, m.APIKey())
-	default:
-		// For remote providers (OpenAI, Anthropic, Gemini, DeepSeek, etc.),
-		// make a real GET /models request to verify connectivity and credentials.
-		if apiBase != "" {
-			return probeOpenAICompatibleModel(apiBase, modelID, m.APIKey())
-		}
-		return false
+func sanitizeModelProbeError(err error, model *config.ModelConfig) string {
+	detail := err.Error()
+	secrets := modelProbeSecrets(model)
+	sort.Slice(secrets, func(i, j int) bool { return len(secrets[i]) > len(secrets[j]) })
+	for _, secret := range secrets {
+		detail = strings.ReplaceAll(detail, secret, "[REDACTED]")
 	}
+	return logger.RedactText(detail)
+}
+
+func modelProbeSecrets(model *config.ModelConfig) []string {
+	if model == nil {
+		return nil
+	}
+	secrets := make([]string, 0, len(model.CustomHeaders)+4)
+	add := func(value string) {
+		if value = strings.TrimSpace(value); value != "" {
+			secrets = append(secrets, value)
+		}
+	}
+	addHeaderSecret := func(value string) {
+		trimmed := strings.TrimSpace(value)
+		add(trimmed)
+		lower := strings.ToLower(trimmed)
+		for _, prefix := range []string{"bearer ", "basic ", "token "} {
+			if strings.HasPrefix(lower, prefix) {
+				add(trimmed[len(prefix):])
+			}
+		}
+	}
+	add(model.APIKey())
+	add(model.Proxy)
+	for _, value := range model.CustomHeaders {
+		addHeaderSecret(value)
+	}
+	var collectSecret func(any)
+	collectSecret = func(value any) {
+		switch typed := value.(type) {
+		case string:
+			add(typed)
+		case []any:
+			for _, item := range typed {
+				collectSecret(item)
+			}
+		case map[string]any:
+			for _, item := range typed {
+				collectSecret(item)
+			}
+		}
+	}
+	for key, value := range model.ExtraBody {
+		if isSensitiveRuntimeKey(key) {
+			collectSecret(value)
+		}
+	}
+	return secrets
+}
+
+func cloneStringMap(values map[string]string) map[string]string {
+	if values == nil {
+		return nil
+	}
+	clone := make(map[string]string, len(values))
+	for key, value := range values {
+		clone[key] = value
+	}
+	return clone
 }
