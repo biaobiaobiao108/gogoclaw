@@ -723,9 +723,7 @@ async function checkSessionSwitching(page, api) {
   }
   await row(28).waitFor()
   await page.waitForFunction(
-    () =>
-      document.querySelector('nav[aria-label="历史记录"]').scrollTop >=
-      800,
+    () => document.querySelector('nav[aria-label="历史记录"]').scrollTop >= 800,
   )
   for (let attempt = 0; attempt < 24; attempt++) {
     const inside = await history.evaluate((element) => {
@@ -802,9 +800,7 @@ async function checkSessionSwitching(page, api) {
   await page.getByText("回复 project-chat", { exact: true }).waitFor()
   await search.fill("")
   await page.waitForFunction(
-    () =>
-      document.querySelector('nav[aria-label="历史记录"]').scrollTop >=
-      800,
+    () => document.querySelector('nav[aria-label="历史记录"]').scrollTop >= 800,
   )
   if (api.historyRequests.slice(requests).join(",") !== "project-a:0")
     throw new Error(
@@ -872,10 +868,7 @@ async function checkSessionSwitching(page, api) {
 }
 
 async function toggleThemeViaPalette(page) {
-  await page
-    .locator("aside")
-    .getByRole("button", { name: /搜索/ })
-    .click()
+  await page.locator("aside").getByRole("button", { name: /搜索/ }).click()
   await page.getByRole("option", { name: "切换浅色与深色主题" }).click()
 }
 
