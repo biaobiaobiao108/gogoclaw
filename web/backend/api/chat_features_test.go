@@ -386,7 +386,7 @@ func TestCleanupOrphanedAttachmentsStreamsReferences(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.cleanupOrphanedSessionAttachments(dir, sessionID, 24*time.Hour); err != nil {
+	if err := h.cleanupOrphanedSessionAttachments(context.Background(), dir, sessionID, 24*time.Hour); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(referencedPath); err != nil {
@@ -457,7 +457,7 @@ func TestArchivedSessionSearchSeparatesResults(t *testing.T) {
 
 func TestChatMetadataStoredInSessionsDatabase(t *testing.T) {
 	h, _, dir := setupChatFeatureTest(t)
-	if err := h.updateChatUISessionMeta(dir, "session", func(meta *chatUISessionMeta) error {
+	if err := h.updateChatUISessionMeta(context.Background(), dir, "session", func(meta *chatUISessionMeta) error {
 		meta.Title = "Kept title"
 		meta.Pinned = true
 		meta.Feedback = map[string]string{"message-1": "up"}
@@ -465,13 +465,13 @@ func TestChatMetadataStoredInSessionsDatabase(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.updateChatUISessionMeta(dir, "session", func(meta *chatUISessionMeta) error {
+	if err := h.updateChatUISessionMeta(context.Background(), dir, "session", func(meta *chatUISessionMeta) error {
 		meta.Archived = true
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
-	meta, err := NewHandler(h.configPath).loadChatUIMeta(dir)
+	meta, err := NewHandler(h.configPath).loadChatUIMeta(context.Background(), dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -495,7 +495,7 @@ func TestChatMetadataConcurrentUpdates(t *testing.T) {
 		go func(i int) {
 			defer wg.Done()
 			handler := NewHandler(h.configPath)
-			errs <- handler.updateChatUISessionMeta(dir, "session", func(meta *chatUISessionMeta) error {
+			errs <- handler.updateChatUISessionMeta(context.Background(), dir, "session", func(meta *chatUISessionMeta) error {
 				if meta.Feedback == nil {
 					meta.Feedback = make(map[string]string)
 				}
@@ -511,7 +511,7 @@ func TestChatMetadataConcurrentUpdates(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	meta, err := h.loadChatUIMeta(dir)
+	meta, err := h.loadChatUIMeta(context.Background(), dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -618,7 +618,7 @@ func TestDeleteSessionRemovesChatData(t *testing.T) {
 	if err := chatmeta.SaveBranches(dir, "delete-chat-data", branchStore); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.updateChatUISessionMeta(dir, "delete-chat-data", func(meta *chatUISessionMeta) error {
+	if err := h.updateChatUISessionMeta(context.Background(), dir, "delete-chat-data", func(meta *chatUISessionMeta) error {
 		meta.Pinned = true
 		return nil
 	}); err != nil {
@@ -645,7 +645,7 @@ func TestDeleteSessionRemovesChatData(t *testing.T) {
 	if _, ok := branches.Sessions["delete-chat-data"]; ok {
 		t.Fatal("branch session was not removed")
 	}
-	meta, err := h.loadChatUIMeta(dir)
+	meta, err := h.loadChatUIMeta(context.Background(), dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -717,7 +717,7 @@ func TestBranchAttachmentsSurviveCleanupAndCannotBeDeleted(t *testing.T) {
 	if err := chatmeta.SaveBranches(dir, sessionID, branches); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.cleanupOrphanedSessionAttachments(dir, sessionID, 24*time.Hour); err != nil {
+	if err := h.cleanupOrphanedSessionAttachments(context.Background(), dir, sessionID, 24*time.Hour); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(path); err != nil {
@@ -740,7 +740,7 @@ func TestBranchAttachmentsSurviveCleanupAndCannotBeDeleted(t *testing.T) {
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("corrupt branch delete status = %d", rec.Code)
 	}
-	if err := h.cleanupOrphanedSessionAttachments(dir, sessionID, 24*time.Hour); err == nil {
+	if err := h.cleanupOrphanedSessionAttachments(context.Background(), dir, sessionID, 24*time.Hour); err == nil {
 		t.Fatal("cleanup must report unreadable branch references")
 	}
 	if _, err := os.Stat(path); err != nil {
@@ -812,7 +812,7 @@ func TestSummarizationPreservesHistoryPaginationSearchAndAttachments(t *testing.
 	if err := os.Chtimes(attachmentPath, old, old); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.cleanupOrphanedSessionAttachments(dir, id, 24*time.Hour); err != nil {
+	if err := h.cleanupOrphanedSessionAttachments(context.Background(), dir, id, 24*time.Hour); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(attachmentPath); err != nil {

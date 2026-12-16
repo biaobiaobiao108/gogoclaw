@@ -100,16 +100,16 @@ func sessionDirectoryStamp(dir string) (string, error) {
 	return strconv.FormatUint(hasher.Sum64(), 16), nil
 }
 
-func (h *Handler) findPicoJSONLSessions(dir string) ([]picoJSONLSessionRef, error) {
-	cached, err := h.loadSessionRefs(dir)
+func (h *Handler) findPicoJSONLSessions(ctx context.Context, dir string) ([]picoJSONLSessionRef, error) {
+	cached, err := h.loadSessionRefs(ctx, dir)
 	if err != nil {
 		return nil, err
 	}
 	return append([]picoJSONLSessionRef(nil), cached.jsonlRefs...), nil
 }
 
-func (h *Handler) scanPicoJSONLSessions(dir string) ([]picoJSONLSessionRef, error) {
-	sqliteRefs, err := h.scanSQLiteSessionRefs(dir)
+func (h *Handler) scanPicoJSONLSessions(ctx context.Context, dir string) ([]picoJSONLSessionRef, error) {
+	sqliteRefs, err := h.scanSQLiteSessionRefs(ctx, dir)
 	if err != nil {
 		return nil, err
 	}
@@ -168,14 +168,14 @@ func (h *Handler) scanPicoJSONLSessions(dir string) ([]picoJSONLSessionRef, erro
 	return refs, nil
 }
 
-func (h *Handler) findPicoJSONLSession(dir, sessionID string) (picoJSONLSessionRef, error) {
-	if ref, found, err := h.findDirectSQLitePicoSession(dir, sessionID); err != nil {
+func (h *Handler) findPicoJSONLSession(ctx context.Context, dir, sessionID string) (picoJSONLSessionRef, error) {
+	if ref, found, err := h.findDirectSQLitePicoSession(ctx, dir, sessionID); err != nil {
 		return picoJSONLSessionRef{}, err
 	} else if found {
 		return ref, nil
 	}
 
-	refs, err := h.findPicoJSONLSessions(dir)
+	refs, err := h.findPicoJSONLSessions(ctx, dir)
 	if err != nil {
 		return picoJSONLSessionRef{}, err
 	}
@@ -187,7 +187,7 @@ func (h *Handler) findPicoJSONLSession(dir, sessionID string) (picoJSONLSessionR
 	return picoJSONLSessionRef{}, os.ErrNotExist
 }
 
-func (h *Handler) findDirectSQLitePicoSession(dir, sessionID string) (picoJSONLSessionRef, bool, error) {
+func (h *Handler) findDirectSQLitePicoSession(ctx context.Context, dir, sessionID string) (picoJSONLSessionRef, bool, error) {
 	if strings.TrimSpace(sessionID) == "" {
 		return picoJSONLSessionRef{}, false, nil
 	}
@@ -200,7 +200,7 @@ func (h *Handler) findDirectSQLitePicoSession(dir, sessionID string) (picoJSONLS
 	}
 	defer store.Close()
 
-	metas, err := store.ListPicoSessionRefCandidates(context.Background(), legacyPicoSessionPrefix, sessionID)
+	metas, err := store.ListPicoSessionRefCandidates(ctx, legacyPicoSessionPrefix, sessionID)
 	if err != nil {
 		return picoJSONLSessionRef{}, false, err
 	}
@@ -215,15 +215,15 @@ func (h *Handler) findDirectSQLitePicoSession(dir, sessionID string) (picoJSONLS
 	return picoJSONLSessionRef{}, false, nil
 }
 
-func (h *Handler) findLegacyPicoSessions(dir string) ([]picoLegacySessionRef, error) {
-	cached, err := h.loadSessionRefs(dir)
+func (h *Handler) findLegacyPicoSessions(ctx context.Context, dir string) ([]picoLegacySessionRef, error) {
+	cached, err := h.loadSessionRefs(ctx, dir)
 	if err != nil {
 		return nil, err
 	}
 	return append([]picoLegacySessionRef(nil), cached.legacyRefs...), nil
 }
 
-func (h *Handler) loadSessionRefs(dir string) (cachedSessionRefs, error) {
+func (h *Handler) loadSessionRefs(ctx context.Context, dir string) (cachedSessionRefs, error) {
 	stamp, err := sessionDirectoryStamp(dir)
 	if err != nil {
 		return cachedSessionRefs{}, err
@@ -236,7 +236,7 @@ func (h *Handler) loadSessionRefs(dir string) (cachedSessionRefs, error) {
 		return cached, nil
 	}
 
-	jsonlRefs, err := h.scanPicoJSONLSessions(dir)
+	jsonlRefs, err := h.scanPicoJSONLSessions(ctx, dir)
 	if err != nil {
 		return cachedSessionRefs{}, err
 	}
@@ -319,8 +319,8 @@ func jsonlSessionRefFromFilename(name string) (picoJSONLSessionRef, bool) {
 	return picoJSONLSessionRef{}, false
 }
 
-func (h *Handler) findLegacyPicoSession(dir, sessionID string) (picoLegacySessionRef, error) {
-	refs, err := h.findLegacyPicoSessions(dir)
+func (h *Handler) findLegacyPicoSession(ctx context.Context, dir, sessionID string) (picoLegacySessionRef, error) {
+	refs, err := h.findLegacyPicoSessions(ctx, dir)
 	if err != nil {
 		return picoLegacySessionRef{}, err
 	}
@@ -369,13 +369,13 @@ func (h *Handler) sessionDirs() ([]string, error) {
 	return []string{filepath.Clean(dir)}, nil
 }
 
-func (h *Handler) sessionDirForSession(sessionID string) (string, error) {
+func (h *Handler) sessionDirForSession(ctx context.Context, sessionID string) (string, error) {
 	dirs, err := h.sessionDirs()
 	if err != nil {
 		return "", err
 	}
 	for _, dir := range dirs {
-		if h.sessionExists(dir, sessionID) {
+		if h.sessionExists(ctx, dir, sessionID) {
 			return dir, nil
 		}
 	}

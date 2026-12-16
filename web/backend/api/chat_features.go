@@ -82,7 +82,7 @@ func newChatUIMeta() chatUIMetaFile {
 	return chatUIMetaFile{Version: chatUIMetaVersion, Sessions: make(map[string]chatUISessionMeta)}
 }
 
-func (h *Handler) loadChatUIMeta(dir string) (chatUIMetaFile, error) {
+func (h *Handler) loadChatUIMeta(ctx context.Context, dir string) (chatUIMetaFile, error) {
 	meta := newChatUIMeta()
 	store, err := memory.OpenSQLiteStoreReadOnly(dir)
 	if errors.Is(err, os.ErrNotExist) {
@@ -92,7 +92,7 @@ func (h *Handler) loadChatUIMeta(dir string) (chatUIMetaFile, error) {
 		return meta, err
 	}
 	defer store.Close()
-	entries, err := store.ListChatUIMeta(context.Background())
+	entries, err := store.ListChatUIMeta(ctx)
 	if err != nil {
 		return meta, err
 	}
@@ -106,13 +106,13 @@ func (h *Handler) loadChatUIMeta(dir string) (chatUIMetaFile, error) {
 	return meta, nil
 }
 
-func (h *Handler) updateChatUISessionMeta(dir, sessionID string, update func(*chatUISessionMeta) error) error {
+func (h *Handler) updateChatUISessionMeta(ctx context.Context, dir, sessionID string, update func(*chatUISessionMeta) error) error {
 	store, err := memory.NewSQLiteStore(dir)
 	if err != nil {
 		return err
 	}
 	defer store.Close()
-	return store.UpdateChatUIMeta(context.Background(), sessionID, func(data []byte) ([]byte, error) {
+	return store.UpdateChatUIMeta(ctx, sessionID, func(data []byte) ([]byte, error) {
 		var meta chatUISessionMeta
 		if len(data) > 0 {
 			if err := json.Unmarshal(data, &meta); err != nil {
@@ -129,7 +129,7 @@ func (h *Handler) updateChatUISessionMeta(dir, sessionID string, update func(*ch
 	})
 }
 
-func (h *Handler) removeChatUISessionMeta(dir, sessionID string) error {
+func (h *Handler) removeChatUISessionMeta(ctx context.Context, dir, sessionID string) error {
 	store, err := memory.OpenSQLiteStore(dir)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
@@ -138,11 +138,11 @@ func (h *Handler) removeChatUISessionMeta(dir, sessionID string) error {
 		return err
 	}
 	defer store.Close()
-	return store.UpdateChatUIMeta(context.Background(), sessionID, func([]byte) ([]byte, error) { return nil, nil })
+	return store.UpdateChatUIMeta(ctx, sessionID, func([]byte) ([]byte, error) { return nil, nil })
 }
 
-func (h *Handler) readChatUIMeta(dir string) chatUIMetaFile {
-	meta, err := h.loadChatUIMeta(dir)
+func (h *Handler) readChatUIMeta(ctx context.Context, dir string) chatUIMetaFile {
+	meta, err := h.loadChatUIMeta(ctx, dir)
 	if err != nil {
 		logger.Warnf("failed to read chat metadata: %v", err)
 		return newChatUIMeta()
@@ -150,9 +150,9 @@ func (h *Handler) readChatUIMeta(dir string) chatUIMetaFile {
 	return meta
 }
 
-func (h *Handler) cleanupDeletedSessionData(dir, sessionID string) error {
+func (h *Handler) cleanupDeletedSessionData(ctx context.Context, dir, sessionID string) error {
 	return errors.Join(
-		h.removeChatUISessionMeta(dir, sessionID),
+		h.removeChatUISessionMeta(ctx, dir, sessionID),
 		h.cleanupDeletedSessionAttachments(dir, sessionID),
 		chatmeta.RemoveBranchSession(dir, sessionID),
 	)
@@ -196,11 +196,11 @@ func applySessionMeta(item *sessionListItem, meta chatUISessionMeta) {
 	item.Archived = meta.Archived
 }
 
-func (h *Handler) sessionExists(dir, sessionID string) bool {
-	if _, err := h.findPicoJSONLSession(dir, sessionID); err == nil {
+func (h *Handler) sessionExists(ctx context.Context, dir, sessionID string) bool {
+	if _, err := h.findPicoJSONLSession(ctx, dir, sessionID); err == nil {
 		return true
 	}
-	_, err := h.findLegacyPicoSession(dir, sessionID)
+	_, err := h.findLegacyPicoSession(ctx, dir, sessionID)
 	return err == nil
 }
 
@@ -239,12 +239,12 @@ func (h *Handler) handlePatchSession(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "missing session id", http.StatusBadRequest)
 		return
 	}
-	dir, err := h.sessionDirForSession(sessionID)
+	dir, err := h.sessionDirForSession(r.Context(), sessionID)
 	if err != nil {
 		http.Error(w, "failed to resolve sessions directory", http.StatusInternalServerError)
 		return
 	}
-	if !h.sessionExists(dir, sessionID) {
+	if !h.sessionExists(r.Context(), dir, sessionID) {
 		http.Error(w, "session not found", http.StatusNotFound)
 		return
 	}
@@ -264,7 +264,7 @@ func (h *Handler) handlePatchSession(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid session metadata", http.StatusBadRequest)
 		return
 	}
-	if err := h.updateChatUISessionMeta(dir, sessionID, func(item *chatUISessionMeta) error {
+	if err := h.updateChatUISessionMeta(r.Context(), dir, sessionID, func(item *chatUISessionMeta) error {
 		if body.Title != nil {
 			item.Title = strings.TrimSpace(*body.Title)
 			item.TitleSource = "manual"
@@ -306,7 +306,7 @@ func (h *Handler) handlePatchSession(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	meta := h.readChatUIMeta(dir)
+	meta := h.readChatUIMeta(r.Context(), dir)
 	projectID, projectName := "", ""
 	if store, openErr := memory.OpenSQLiteStoreReadOnly(dir); openErr == nil {
 		if project, projectErr := store.SessionChatProject(r.Context(), sessionID); projectErr == nil && project != nil {
@@ -344,16 +344,16 @@ func (h *Handler) handleSetSessionFeedback(w http.ResponseWriter, r *http.Reques
 		http.Error(w, "feedback value must be up or down", http.StatusBadRequest)
 		return
 	}
-	dir, err := h.sessionDirForSession(sessionID)
+	dir, err := h.sessionDirForSession(r.Context(), sessionID)
 	if err != nil {
 		http.Error(w, "failed to resolve sessions directory", http.StatusInternalServerError)
 		return
 	}
-	if !h.sessionExists(dir, sessionID) {
+	if !h.sessionExists(r.Context(), dir, sessionID) {
 		http.Error(w, "session not found", http.StatusNotFound)
 		return
 	}
-	if err := h.updateChatUISessionMeta(dir, sessionID, func(item *chatUISessionMeta) error {
+	if err := h.updateChatUISessionMeta(r.Context(), dir, sessionID, func(item *chatUISessionMeta) error {
 		if item.Feedback == nil {
 			item.Feedback = make(map[string]string)
 		}

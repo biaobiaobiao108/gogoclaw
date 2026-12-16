@@ -2,6 +2,7 @@ package api
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -164,8 +165,8 @@ func (h *Handler) readSessionMessagesPage(
 	return page, nil
 }
 
-func (h *Handler) readJSONLSessionInfo(dir, sessionKey string) (sessionFile, string, error) {
-	if sess, found, err := h.readSQLiteSessionInfo(dir, sessionKey); err != nil {
+func (h *Handler) readJSONLSessionInfo(ctx context.Context, dir, sessionKey string) (sessionFile, string, error) {
+	if sess, found, err := h.readSQLiteSessionInfo(ctx, dir, sessionKey); err != nil {
 		return sessionFile{}, "", err
 	} else if found {
 		return sess, "", nil
@@ -205,13 +206,13 @@ func (h *Handler) readJSONLSessionInfo(dir, sessionKey string) (sessionFile, str
 	}, jsonlPath, nil
 }
 
-func (h *Handler) readJSONLSession(dir, sessionKey string) (sessionFile, error) {
-	if sess, found, err := h.readSQLiteSession(dir, sessionKey); err != nil {
+func (h *Handler) readJSONLSession(ctx context.Context, dir, sessionKey string) (sessionFile, error) {
+	if sess, found, err := h.readSQLiteSession(ctx, dir, sessionKey); err != nil {
 		return sessionFile{}, err
 	} else if found {
 		return sess, nil
 	}
-	sess, jsonlPath, err := h.readJSONLSessionInfo(dir, sessionKey)
+	sess, jsonlPath, err := h.readJSONLSessionInfo(ctx, dir, sessionKey)
 	if err != nil {
 		return sessionFile{}, err
 	}

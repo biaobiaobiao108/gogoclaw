@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -59,7 +60,7 @@ func (h *Handler) handleUpload(w http.ResponseWriter, r *http.Request) {
 	if filename == "." || filename == "" {
 		filename = "attachment"
 	}
-	dir, err := h.sessionDirForSession(sessionID)
+	dir, err := h.sessionDirForSession(r.Context(), sessionID)
 	if err != nil {
 		http.Error(w, "failed to resolve sessions directory", http.StatusInternalServerError)
 		return
@@ -106,7 +107,7 @@ func (h *Handler) handleUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	if lastCleanup := h.attachmentCleanupAt[attachmentDir]; time.Since(lastCleanup) >= time.Hour {
 		h.attachmentCleanupAt[attachmentDir] = time.Now()
-		if err := h.cleanupOrphanedSessionAttachments(dir, sessionID, orphanAttachmentAge); err != nil {
+		if err := h.cleanupOrphanedSessionAttachments(r.Context(), dir, sessionID, orphanAttachmentAge); err != nil {
 			logger.Warnf("failed to clean orphaned attachments for session %s: %v", sessionID, err)
 		}
 	}
@@ -165,7 +166,7 @@ func (h *Handler) handleDeleteUpload(w http.ResponseWriter, r *http.Request) {
 	h.attachmentMu.Lock()
 	defer h.attachmentMu.Unlock()
 	for _, dir := range dirs {
-		referenced, err := h.attachmentReferencedBySession(dir, sessionID, attachmentID)
+		referenced, err := h.attachmentReferencedBySession(r.Context(), dir, sessionID, attachmentID)
 		if err != nil {
 			http.Error(w, "failed to inspect attachment references", http.StatusInternalServerError)
 			return
@@ -244,7 +245,7 @@ func sessionAttachmentUsage(dir string) (int, int64, error) {
 	return count, total, nil
 }
 
-func (h *Handler) cleanupOrphanedSessionAttachments(sessionsDir, sessionID string, age time.Duration) error {
+func (h *Handler) cleanupOrphanedSessionAttachments(ctx context.Context, sessionsDir, sessionID string, age time.Duration) error {
 	attachmentDir := filepath.Join(sessionsDir, ".attachments", sessionID)
 	entries, err := os.ReadDir(attachmentDir)
 	if errors.Is(err, os.ErrNotExist) {
@@ -253,7 +254,7 @@ func (h *Handler) cleanupOrphanedSessionAttachments(sessionsDir, sessionID strin
 	if err != nil {
 		return err
 	}
-	references, err := h.sessionAttachmentReferences(sessionsDir, sessionID)
+	references, err := h.sessionAttachmentReferences(ctx, sessionsDir, sessionID)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
@@ -280,8 +281,8 @@ func (h *Handler) cleanupOrphanedSessionAttachments(sessionsDir, sessionID strin
 	return errors.Join(cleanupErrs...)
 }
 
-func (h *Handler) attachmentReferencedBySession(sessionsDir, sessionID, attachmentID string) (bool, error) {
-	references, err := h.sessionAttachmentReferences(sessionsDir, sessionID)
+func (h *Handler) attachmentReferencedBySession(ctx context.Context, sessionsDir, sessionID, attachmentID string) (bool, error) {
+	references, err := h.sessionAttachmentReferences(ctx, sessionsDir, sessionID)
 	if err != nil {
 		return false, err
 	}
@@ -289,7 +290,7 @@ func (h *Handler) attachmentReferencedBySession(sessionsDir, sessionID, attachme
 	return ok, nil
 }
 
-func (h *Handler) sessionAttachmentReferences(sessionsDir, sessionID string) (map[string]struct{}, error) {
+func (h *Handler) sessionAttachmentReferences(ctx context.Context, sessionsDir, sessionID string) (map[string]struct{}, error) {
 	references := make(map[string]struct{})
 	addMessages := func(messages []providers.Message) {
 		for _, message := range messages {
@@ -300,8 +301,8 @@ func (h *Handler) sessionAttachmentReferences(sessionsDir, sessionID string) (ma
 			}
 		}
 	}
-	if ref, err := h.findPicoJSONLSession(sessionsDir, sessionID); err == nil {
-		sess, err := h.readJSONLSession(sessionsDir, ref.Key)
+	if ref, err := h.findPicoJSONLSession(ctx, sessionsDir, sessionID); err == nil {
+		sess, err := h.readJSONLSession(ctx, sessionsDir, ref.Key)
 		if err != nil {
 			return nil, err
 		}
@@ -309,7 +310,7 @@ func (h *Handler) sessionAttachmentReferences(sessionsDir, sessionID string) (ma
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
-	if ref, err := h.findLegacyPicoSession(sessionsDir, sessionID); err == nil {
+	if ref, err := h.findLegacyPicoSession(ctx, sessionsDir, sessionID); err == nil {
 		sess, err := h.readLegacySession(ref.Path)
 		if err != nil {
 			return nil, err

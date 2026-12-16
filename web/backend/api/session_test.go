@@ -398,7 +398,7 @@ func TestHandleListSessions_SQLiteDoesNotWriteFallbackTitle(t *testing.T) {
 	if len(first) != 1 || first[0].Title != "first question" {
 		t.Fatalf("initial items = %+v", first)
 	}
-	uiMeta := h.readChatUIMeta(dir).Sessions["sqlite-title-cache"]
+	uiMeta := h.readChatUIMeta(context.Background(), dir).Sessions["sqlite-title-cache"]
 	if uiMeta.Title != "" || uiMeta.TitleSource != "" {
 		t.Fatalf("session title metadata = %+v", uiMeta)
 	}
@@ -421,7 +421,7 @@ func TestSessionMetadataPreservesGeneratedTitleVersion(t *testing.T) {
 
 	dir := sessionsTestDir(t, configPath)
 	h := NewHandler(configPath)
-	if err := h.updateChatUISessionMeta(dir, "versioned-session", func(meta *chatUISessionMeta) error {
+	if err := h.updateChatUISessionMeta(context.Background(), dir, "versioned-session", func(meta *chatUISessionMeta) error {
 		meta.Title = "Bun 前端构建迁移"
 		meta.TitleSource = "generated"
 		meta.TitleVersion = session.TitleVersion
@@ -429,13 +429,13 @@ func TestSessionMetadataPreservesGeneratedTitleVersion(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.updateChatUISessionMeta(dir, "versioned-session", func(meta *chatUISessionMeta) error {
+	if err := h.updateChatUISessionMeta(context.Background(), dir, "versioned-session", func(meta *chatUISessionMeta) error {
 		meta.Pinned = true
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
-	meta := h.readChatUIMeta(dir).Sessions["versioned-session"]
+	meta := h.readChatUIMeta(context.Background(), dir).Sessions["versioned-session"]
 	if meta.TitleVersion != session.TitleVersion {
 		t.Fatalf("title version = %d, want %d", meta.TitleVersion, session.TitleVersion)
 	}
@@ -2302,7 +2302,7 @@ func BenchmarkSQLiteFindPicoSession(b *testing.B) {
 
 	b.Run("ScanAll", func(b *testing.B) {
 		for range b.N {
-			refs, err := h.scanPicoJSONLSessions(dir)
+			refs, err := h.scanPicoJSONLSessions(context.Background(), dir)
 			if err != nil || len(refs) != 300 {
 				b.Fatalf("refs=%d error=%v", len(refs), err)
 			}
@@ -2310,7 +2310,7 @@ func BenchmarkSQLiteFindPicoSession(b *testing.B) {
 	})
 	b.Run("Direct", func(b *testing.B) {
 		for range b.N {
-			ref, err := h.findPicoJSONLSession(dir, "150")
+			ref, err := h.findPicoJSONLSession(context.Background(), dir, "150")
 			if err != nil || ref.ID != "150" || ref.Storage != "sqlite" {
 				b.Fatalf("ref=%+v error=%v", ref, err)
 			}

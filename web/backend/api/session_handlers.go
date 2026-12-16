@@ -128,15 +128,15 @@ func (h *Handler) handleGetSession(w http.ResponseWriter, r *http.Request) {
 		beforeLine = value
 	}
 
-	ref, refErr := h.findPicoJSONLSession(dir, sessionID)
+	ref, refErr := h.findPicoJSONLSession(r.Context(), dir, sessionID)
 	var sess sessionFile
 	var page sessionMessagesPage
 	err = refErr
 	if refErr == nil {
-		sess, _, err = h.readJSONLSessionInfo(dir, ref.Key)
+		sess, _, err = h.readJSONLSessionInfo(r.Context(), dir, ref.Key)
 		if err == nil {
 			if ref.Storage == "sqlite" {
-				page, err = h.readSQLiteSessionPage(dir, ref.Key, limit, int64(beforeLine))
+				page, err = h.readSQLiteSessionPage(r.Context(), dir, ref.Key, limit, int64(beforeLine))
 			} else {
 				base := filepath.Join(dir, sanitizeSessionKey(ref.Key))
 				page, err = h.readSessionMessagesPage(base+".jsonl", 0, limit, beforeLine)
@@ -149,7 +149,7 @@ func (h *Handler) handleGetSession(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			if legacyRef, legacyErr := h.findLegacyPicoSession(dir, sessionID); legacyErr == nil {
+			if legacyRef, legacyErr := h.findLegacyPicoSession(r.Context(), dir, sessionID); legacyErr == nil {
 				sess, err = h.readLegacySession(legacyRef.Path)
 				if err == nil {
 					page = pageLegacySessionMessages(sess.Messages, limit, beforeLine)
@@ -178,7 +178,7 @@ func (h *Handler) handleGetSession(w http.ResponseWriter, r *http.Request) {
 	messages := detailSessionMessages(sessionID, sess.Messages, toolFeedbackMaxArgsLength)
 	projectSources := h.loadSessionProjectSources(r.Context(), dir, sessionID, messages)
 	applyProjectSourcesToMessages(messages, projectSources)
-	uiMeta := h.readChatUIMeta(dir)
+	uiMeta := h.readChatUIMeta(r.Context(), dir)
 	item := buildSessionListItem(sessionID, sess, toolFeedbackMaxArgsLength)
 	applySessionMeta(&item, uiMeta.Sessions[sessionID])
 	projectID, projectName := "", ""
@@ -297,14 +297,14 @@ func (h *Handler) handleDeleteSession(w http.ResponseWriter, r *http.Request) {
 	}
 
 	removed := false
-	ref, err := h.findPicoJSONLSession(dir, sessionID)
+	ref, err := h.findPicoJSONLSession(r.Context(), dir, sessionID)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		logger.Warnf("failed to find session %s: %v", sessionID, err)
 		http.Error(w, "failed to find session", http.StatusInternalServerError)
 		return
 	}
 	refFound := err == nil
-	legacyRef, err := h.findLegacyPicoSession(dir, sessionID)
+	legacyRef, err := h.findLegacyPicoSession(r.Context(), dir, sessionID)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		logger.Warnf("failed to find legacy session %s: %v", sessionID, err)
 		http.Error(w, "failed to find session", http.StatusInternalServerError)
@@ -313,7 +313,7 @@ func (h *Handler) handleDeleteSession(w http.ResponseWriter, r *http.Request) {
 	legacyFound := err == nil
 	if refFound {
 		base := filepath.Join(dir, sanitizeSessionKey(ref.Key))
-		if sess, _, err := h.readJSONLSessionInfo(dir, ref.Key); err != nil {
+		if sess, _, err := h.readJSONLSessionInfo(r.Context(), dir, ref.Key); err != nil {
 			http.Error(w, "failed to read session", http.StatusInternalServerError)
 			return
 		} else if sessionTurnMayBeActive(sess.Turn.Status) && h.gatewayAvailableForProxy() {
@@ -382,7 +382,7 @@ func (h *Handler) handleDeleteSession(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "session not found", http.StatusNotFound)
 		return
 	}
-	if cleanupErr := h.cleanupDeletedSessionData(dir, sessionID); cleanupErr != nil {
+	if cleanupErr := h.cleanupDeletedSessionData(r.Context(), dir, sessionID); cleanupErr != nil {
 		logger.Warnf("failed to clean chat data for deleted session %s: %v", sessionID, cleanupErr)
 		http.Error(w, "session deleted but failed to clean associated data", http.StatusInternalServerError)
 		return

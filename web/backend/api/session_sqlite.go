@@ -47,7 +47,7 @@ func (h *Handler) InitializeSessionStore() error {
 	return nil
 }
 
-func (h *Handler) scanSQLiteSessionRefs(dir string) ([]picoJSONLSessionRef, error) {
+func (h *Handler) scanSQLiteSessionRefs(ctx context.Context, dir string) ([]picoJSONLSessionRef, error) {
 	store, err := memory.OpenSQLiteStoreReadOnly(dir)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
@@ -57,7 +57,7 @@ func (h *Handler) scanSQLiteSessionRefs(dir string) ([]picoJSONLSessionRef, erro
 	}
 	defer store.Close()
 
-	metas, err := store.ListSessionRefMeta(context.Background())
+	metas, err := store.ListSessionRefMeta(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +81,7 @@ func (h *Handler) scanSQLiteSessionRefs(dir string) ([]picoJSONLSessionRef, erro
 	return refs, nil
 }
 
-func (h *Handler) readSQLiteSessionInfo(dir, sessionKey string) (sessionFile, bool, error) {
+func (h *Handler) readSQLiteSessionInfo(ctx context.Context, dir, sessionKey string) (sessionFile, bool, error) {
 	store, err := memory.OpenSQLiteStoreReadOnly(dir)
 	if errors.Is(err, os.ErrNotExist) {
 		return sessionFile{}, false, nil
@@ -91,11 +91,11 @@ func (h *Handler) readSQLiteSessionInfo(dir, sessionKey string) (sessionFile, bo
 	}
 	defer store.Close()
 
-	meta, err := store.GetSessionMeta(context.Background(), sessionKey)
+	meta, err := store.GetSessionMeta(ctx, sessionKey)
 	if err != nil {
 		return sessionFile{}, false, err
 	}
-	exists, err := store.SessionExists(context.Background(), sessionKey)
+	exists, err := store.SessionExists(ctx, sessionKey)
 	if err != nil {
 		return sessionFile{}, false, err
 	}
@@ -105,8 +105,8 @@ func (h *Handler) readSQLiteSessionInfo(dir, sessionKey string) (sessionFile, bo
 	return sessionFileFromMeta(meta), true, nil
 }
 
-func (h *Handler) readSQLiteSession(dir, sessionKey string) (sessionFile, bool, error) {
-	sess, found, err := h.readSQLiteSessionInfo(dir, sessionKey)
+func (h *Handler) readSQLiteSession(ctx context.Context, dir, sessionKey string) (sessionFile, bool, error) {
+	sess, found, err := h.readSQLiteSessionInfo(ctx, dir, sessionKey)
 	if err != nil || !found {
 		return sess, found, err
 	}
@@ -115,7 +115,7 @@ func (h *Handler) readSQLiteSession(dir, sessionKey string) (sessionFile, bool, 
 		return sessionFile{}, false, err
 	}
 	defer store.Close()
-	messages, err := store.GetTranscript(context.Background(), sessionKey)
+	messages, err := store.GetTranscript(ctx, sessionKey)
 	if err != nil {
 		return sessionFile{}, false, err
 	}
@@ -123,13 +123,13 @@ func (h *Handler) readSQLiteSession(dir, sessionKey string) (sessionFile, bool, 
 	return sess, true, nil
 }
 
-func (h *Handler) readSQLiteSessionPage(dir, sessionKey string, limit int, beforeID int64) (sessionMessagesPage, error) {
+func (h *Handler) readSQLiteSessionPage(ctx context.Context, dir, sessionKey string, limit int, beforeID int64) (sessionMessagesPage, error) {
 	store, err := memory.OpenSQLiteStoreReadOnly(dir)
 	if err != nil {
 		return sessionMessagesPage{}, err
 	}
 	defer store.Close()
-	page, err := store.GetTranscriptPage(context.Background(), sessionKey, limit, beforeID)
+	page, err := store.GetTranscriptPage(ctx, sessionKey, limit, beforeID)
 	if err != nil {
 		return sessionMessagesPage{}, err
 	}
