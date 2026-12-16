@@ -1,9 +1,12 @@
-import { IconSearch, IconSettings } from "@tabler/icons-react"
+import {
+  IconAlertTriangle,
+  IconSearch,
+  IconSettings,
+} from "@tabler/icons-react"
 import { useTranslation } from "react-i18next"
 
 import type { ToolSupportItem } from "@/api/tools"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -12,7 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Skeleton } from "@/components/ui/skeleton"
+import { EmptyState, ErrorState, ListSkeleton } from "@/components/ui/states"
 import { Switch } from "@/components/ui/switch"
 import { cn } from "@/lib/utils"
 
@@ -31,6 +34,7 @@ interface ToolLibraryTabProps {
   onSearchQueryChange: (value: string) => void
   onStatusFilterChange: (value: ToolStatusFilter) => void
   onOpenWebSearchSettings: () => void
+  onRetry: () => void
   onToggleTool: (name: string, enabled: boolean) => void
 }
 
@@ -46,86 +50,95 @@ export function ToolLibraryTab({
   onSearchQueryChange,
   onStatusFilterChange,
   onOpenWebSearchSettings,
+  onRetry,
   onToggleTool,
 }: ToolLibraryTabProps) {
   const { t } = useTranslation()
 
   return (
-    <div className="animate-in fade-in slide-in-from-bottom-2 space-y-6 duration-500">
-      <p className="text-muted-foreground text-xs">
-        {t("recovery.permissions.scope")}
-      </p>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="group relative min-w-0 flex-1 sm:max-w-80">
-            <IconSearch className="text-muted-foreground/60 group-focus-within:text-foreground/80 absolute top-1/2 left-3.5 size-4 -translate-y-1/2 transition-colors" />
-            <Input
-              type="text"
-              aria-label={t(
-                "pages.agent.tools.search_placeholder",
-                "Search tools...",
-              )}
-              placeholder={t(
-                "pages.agent.tools.search_placeholder",
-                "Search tools...",
-              )}
-              className="bg-muted/40 hover:bg-muted/60 focus-visible:bg-background focus-visible:border-border/80 focus-visible:ring-foreground/5 h-9 w-full rounded-md border-transparent pl-10 shadow-none transition-[color,background-color,border-color,box-shadow] duration-[var(--motion-state)]"
-              value={searchQuery}
-              onChange={(event) => onSearchQueryChange(event.target.value)}
-            />
-          </div>
-
-          <Select
-            value={statusFilter}
-            onValueChange={(value) =>
-              onStatusFilterChange(value as ToolStatusFilter)
-            }
-          >
-            <SelectTrigger className="bg-muted/40 hover:bg-muted/60 focus:ring-foreground/5 focus:border-border/80 h-11 w-full rounded-md border-transparent shadow-none transition-[color,background-color,border-color,box-shadow] duration-[var(--motion-state)] sm:w-36">
-              <SelectValue
-                placeholder={t("pages.agent.tools.filter.all", "All Status")}
-              />
-            </SelectTrigger>
-            <SelectContent className="border-border/40 rounded-lg shadow-xs">
-              <SelectItem value="all">
-                {t("pages.agent.tools.filter.all", "All Status")}
-              </SelectItem>
-              <SelectItem value="enabled">
-                {t("pages.agent.tools.filter.enabled", "Enabled")}
-              </SelectItem>
-              <SelectItem value="disabled">
-                {t("pages.agent.tools.filter.disabled", "Disabled")}
-              </SelectItem>
-              <SelectItem value="blocked">
-                {t("pages.agent.tools.filter.blocked", "Blocked")}
-              </SelectItem>
-            </SelectContent>
-          </Select>
+    <div className="space-y-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="relative min-w-0 flex-1 sm:max-w-80">
+          <IconSearch
+            className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+            aria-hidden="true"
+          />
+          <Input
+            type="search"
+            aria-label={t("pages.agent.tools.search_placeholder")}
+            placeholder={t("pages.agent.tools.search_placeholder")}
+            className="pl-9"
+            value={searchQuery}
+            onChange={(event) => onSearchQueryChange(event.target.value)}
+          />
         </div>
+
+        <Select
+          value={statusFilter}
+          onValueChange={(value) =>
+            onStatusFilterChange(value as ToolStatusFilter)
+          }
+        >
+          <SelectTrigger
+            className="w-full sm:w-40"
+            aria-label={t("pages.agent.tools.filter.all")}
+          >
+            <SelectValue placeholder={t("pages.agent.tools.filter.all")} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">
+              {t("pages.agent.tools.filter.all")}
+            </SelectItem>
+            <SelectItem value="enabled">
+              {t("pages.agent.tools.filter.enabled")}
+            </SelectItem>
+            <SelectItem value="disabled">
+              {t("pages.agent.tools.filter.disabled")}
+            </SelectItem>
+            <SelectItem value="blocked">
+              {t("pages.agent.tools.filter.blocked")}
+            </SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       {hasError ? (
-        <div className="py-20 text-center">
-          <p className="text-destructive font-medium">
-            {t("pages.agent.load_error", "Failed to load tools")}
-          </p>
-        </div>
+        <ErrorState
+          title={t("pages.agent.load_error")}
+          onRetry={onRetry}
+          retryLabel={t("common.retry")}
+        />
       ) : isLoading ? (
         <LibraryLoadingState />
       ) : totalFilteredCount === 0 ? (
-        <LibraryEmptyState allToolsCount={allTools.length} />
+        <EmptyState
+          icon={<IconSearch className="size-5" aria-hidden="true" />}
+          title={
+            allTools.length === 0
+              ? t("pages.agent.tools.empty")
+              : t("pages.agent.tools.no_results")
+          }
+          description={
+            allTools.length === 0
+              ? undefined
+              : t("pages.agent.tools.no_results_hint")
+          }
+        />
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-5">
           {groupedTools.map(([category, items]) => (
-            <section key={category} className="space-y-3">
-              <div className="flex items-center">
-                <h3 className="text-foreground/90 text-sm font-semibold tracking-tight capitalize">
+            <section key={category} className="space-y-2">
+              <div className="flex items-baseline gap-2">
+                <h3 className="text-foreground text-sm font-semibold">
                   {t(`pages.agent.tools.categories.${category}`, category)}
                 </h3>
+                <span className="text-muted-foreground text-xs">
+                  {items.length}
+                </span>
               </div>
-              <div className="grid gap-3 lg:grid-cols-2">
+              <div className="border-border/60 divide-border/60 border-y">
                 {items.map((tool) => (
-                  <ToolCard
+                  <ToolRow
                     key={tool.name}
                     tool={tool}
                     isPending={pendingToolName === tool.name}
@@ -142,7 +155,7 @@ export function ToolLibraryTab({
   )
 }
 
-function ToolCard({
+function ToolRow({
   tool,
   isPending,
   onOpenWebSearchSettings,
@@ -155,126 +168,98 @@ function ToolCard({
 }) {
   const { t } = useTranslation()
   const reasonText = tool.reason_code
-    ? t(`pages.agent.tools.reasons.${tool.reason_code}`)
+    ? t(
+        `pages.agent.tools.reasons.${tool.reason_code}`,
+        t("pages.agent.tools.reason_unknown"),
+      )
     : ""
   const isEnabled = tool.status === "enabled"
-  const isToggledOn = tool.status !== "disabled"
-  const isDisabled = tool.status === "disabled"
-  const isBlocked = tool.status === "blocked"
+  const canToggle = tool.status === "enabled" || tool.status === "disabled"
   const isWebSearchTool = tool.name === "web_search"
   const description = t(
     `pages.agent.tools.descriptions.${tool.name}`,
     tool.description,
   )
+  const accessLabel =
+    tool.status === "disabled"
+      ? t("pages.agent.tools.access.disabled")
+      : tool.status === "blocked" || tool.access === "blocked"
+        ? t("pages.agent.tools.access.blocked")
+        : tool.access === "approval"
+          ? t("pages.agent.tools.access.approval")
+          : tool.access === "allowed"
+            ? t("pages.agent.tools.access.allowed")
+            : ""
 
   return (
-    <Card
+    <div
       className={cn(
-        "group bg-card border-border flex flex-col shadow-none transition-colors sm:rounded-lg",
-        isBlocked
-          ? "border-warning/30 bg-warning/5"
-          : "hover:border-border/80 hover:bg-muted/15",
-        isDisabled && "opacity-[0.80] hover:opacity-100",
+        "flex flex-col gap-3 py-3 sm:flex-row sm:items-start sm:justify-between",
+        tool.status === "disabled" && "opacity-80",
       )}
     >
-      <CardContent className="flex h-full flex-col px-5 py-1">
-        <div className="mb-0.5 flex items-start justify-between gap-4">
-          <div className="flex min-w-0 flex-1 items-center gap-3">
-            <h4 className="text-foreground/90 min-w-0 font-mono text-sm font-semibold tracking-tight break-all">
-              {tool.name}
-            </h4>
-            <ToolStatusBadge status={tool.status} />
-          </div>
-          <div className="flex h-8 shrink-0 items-center gap-2">
-            {isWebSearchTool && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={onOpenWebSearchSettings}
-                className="text-muted-foreground hover:text-foreground hover:bg-muted/60 size-8 rounded-lg"
-                aria-label={t(
-                  "pages.agent.tools.web_search.open_settings",
-                  "Open Settings",
-                )}
-              >
-                <IconSettings className="size-4" />
-              </Button>
-            )}
-            <Switch
-              checked={isToggledOn}
-              disabled={isPending}
-              onCheckedChange={(checked) => onToggleTool(tool.name, checked)}
-              aria-label={t(
-                "pages.agent.tools.toggle_tool",
-                "Enable {{name}}",
-                { name: tool.name },
-              )}
-              className={cn(
-                "shrink-0",
-                isEnabled && "ring-success/20 shadow-xs ring-1",
-              )}
-            />
-          </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <h4 className="text-foreground min-w-0 font-mono text-sm font-medium break-all">
+            {tool.name}
+          </h4>
+          <ToolStatusBadge status={tool.status} />
         </div>
-
-        <p className="text-muted-foreground/80 flex-1 text-[14px] leading-relaxed">
+        <p className="text-muted-foreground mt-1 text-sm leading-5">
           {description}
         </p>
-        {tool.access && tool.access_source && (
-          <p className="text-muted-foreground mt-2 text-xs">
-            {t(`recovery.permissions.access.${tool.access}`)} ·{" "}
-            {t(`recovery.permissions.source.${tool.access_source}`)}
-          </p>
-        )}
-
-        {reasonText && (
-          <div className="border-border/40 mt-4 border-t pt-4">
-            <div className="border-warning/30 bg-warning/10 text-warning inline-flex rounded-md border px-3 py-2 text-[13px] font-medium">
-              {reasonText}
-            </div>
+        {(accessLabel || reasonText) && (
+          <div className="text-muted-foreground mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+            {accessLabel && <span>{accessLabel}</span>}
+            {reasonText && (
+              <span className="text-warning inline-flex items-center gap-1">
+                <IconAlertTriangle
+                  className="size-3.5 shrink-0"
+                  aria-hidden="true"
+                />
+                {reasonText}
+              </span>
+            )}
           </div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+
+      <div className="flex shrink-0 items-center gap-2 self-end sm:self-start">
+        {isWebSearchTool && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onOpenWebSearchSettings}
+          >
+            <IconSettings className="size-4" aria-hidden="true" />
+            {t("pages.agent.tools.web_search.configure")}
+          </Button>
+        )}
+        <Switch
+          checked={isEnabled}
+          disabled={isPending || !canToggle}
+          onCheckedChange={(checked) =>
+            canToggle && onToggleTool(tool.name, checked)
+          }
+          aria-label={t("pages.agent.tools.toggle_tool", {
+            name: tool.name,
+          })}
+        />
+      </div>
+    </div>
   )
 }
 
 function LibraryLoadingState() {
   return (
-    <div className="space-y-3">
+    <div className="space-y-5">
       {[1, 2].map((groupIndex) => (
-        <div key={groupIndex} className="space-y-3">
-          <Skeleton className="h-6 w-32 rounded-md" />
-          <div className="grid gap-5 lg:grid-cols-2">
-            {[1, 2].map((itemIndex) => (
-              <Skeleton key={itemIndex} className="h-36 rounded-lg" />
-            ))}
-          </div>
+        <div key={groupIndex} className="space-y-2">
+          <div className="bg-muted/50 h-5 w-28 animate-pulse rounded-md motion-reduce:animate-none" />
+          <ListSkeleton rows={3} />
         </div>
       ))}
-    </div>
-  )
-}
-
-function LibraryEmptyState({ allToolsCount }: { allToolsCount: number }) {
-  const { t } = useTranslation()
-
-  return (
-    <div className="flex flex-col items-center justify-center py-32 text-center">
-      <div className="bg-muted/30 ring-border/10 mb-6 rounded-full p-6 shadow-xs ring-1">
-        <IconSearch className="text-muted-foreground/60 size-10" />
-      </div>
-      <h3 className="text-foreground/80 mb-2 text-xl font-semibold tracking-tight">
-        {allToolsCount === 0
-          ? t("pages.agent.tools.empty", "No tools found")
-          : t("pages.agent.tools.no_results", "No matching tools")}
-      </h3>
-      {allToolsCount !== 0 && (
-        <p className="text-muted-foreground text-sm">
-          {t("pages.agent.tools.no_results_hint")}
-        </p>
-      )}
     </div>
   )
 }

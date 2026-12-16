@@ -37,7 +37,7 @@ export function WebSearchTab({
   const { t } = useTranslation()
 
   return (
-    <div className="animate-in fade-in slide-in-from-bottom-2 space-y-12 pt-2 duration-500">
+    <div className="space-y-8 pt-1">
       {hasError ? (
         <div className="py-20 text-center">
           <p className="text-destructive font-medium">
@@ -51,27 +51,14 @@ export function WebSearchTab({
         <LoadingState />
       ) : (
         <>
-          <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
-            <div className="max-w-xl space-y-3">
-              <h1 className="text-foreground/90 text-2xl font-semibold tracking-tight">
-                {t(
-                  "pages.agent.tools.web_search.title",
-                  "Web Search Configuration",
-                )}
-              </h1>
-              <p className="text-muted-foreground/80 text-[14px] leading-relaxed">
-                {t(
-                  "pages.agent.tools.web_search.description",
-                  "Configure how the web search tool behaves by default, including whether the model may use its built-in search capability.",
-                )}
-              </p>
-            </div>
-
-            <Button
-              onClick={onSave}
-              disabled={!isDirty || isSaving}
-              className="h-10 shrink-0 rounded-md px-6 transition-[color,background-color,border-color,opacity,box-shadow,transform]"
-            >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-muted-foreground max-w-2xl text-sm leading-5">
+              {t(
+                "pages.agent.tools.web_search.description",
+                "Configure how the web search tool behaves by default, including whether the model may use its built-in search capability.",
+              )}
+            </p>
+            <Button size="sm" onClick={onSave} disabled={!isDirty || isSaving}>
               {t("pages.agent.tools.web_search.save", "Save Changes")}
             </Button>
           </div>
@@ -84,7 +71,7 @@ export function WebSearchTab({
             />
           )}
 
-          <div className="space-y-10">
+          <div className="space-y-8">
             <WebSearchGeneralSettings
               draft={draft}
               onUpdateDraft={onUpdateDraft}

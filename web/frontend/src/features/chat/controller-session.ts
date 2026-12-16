@@ -130,6 +130,7 @@ export async function newChatSession(projectId?: string) {
   disconnectChatInternal({ clearDesiredConnection: false })
   setActiveSession(generateSessionId(), {
     activeSessionTitle: undefined,
+    activeSessionProjectName: undefined,
     messages: [],
     pendingSessionId: undefined,
     isTyping: false,

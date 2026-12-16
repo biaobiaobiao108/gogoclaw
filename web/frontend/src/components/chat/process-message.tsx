@@ -92,7 +92,7 @@ export function ProcessMessage({
             <IconBrain className="text-accent size-3.5" />
           )
         ) : null}
-        <span className={isActive ? "process-shimmer" : undefined}>
+        <span className={isActive ? "text-muted-foreground" : undefined}>
           {label}
         </span>
         {calls > 0 && <span>{t("chat.toolCallCount", { count: calls })}</span>}

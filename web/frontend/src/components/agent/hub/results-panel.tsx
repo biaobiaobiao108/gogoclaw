@@ -1,10 +1,13 @@
-import { IconLoader2, IconSearch, IconX } from "@tabler/icons-react"
+import { IconLoader2, IconSearch, IconTools } from "@tabler/icons-react"
+import { Link } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
 import {
   type SkillRegistrySearchResult,
   type SkillSupportItem,
 } from "@/api/skills"
+import { Button } from "@/components/ui/button"
+import { EmptyState, ErrorState, ListSkeleton } from "@/components/ui/states"
 
 import { MarketSkillCard } from "./market-skill-card"
 
@@ -16,11 +19,14 @@ export function ResultsPanel({
   marketSearchError,
   isMarketSearchInitialLoading,
   isMarketSearchLoadingMore,
+  hasMoreMarketResults,
   canInstallFromMarketplace,
   getInstalledSkill,
   isInstallPending,
   onInstall,
   onViewInstalled,
+  onLoadMore,
+  onRetry,
 }: {
   canSearchMarketplace: boolean
   hasSubmittedQuery: boolean
@@ -29,107 +35,130 @@ export function ResultsPanel({
   marketSearchError: unknown
   isMarketSearchInitialLoading: boolean
   isMarketSearchLoadingMore: boolean
+  hasMoreMarketResults: boolean
   canInstallFromMarketplace: boolean
   getInstalledSkill: (installedName?: string) => SkillSupportItem | null
   isInstallPending: (result: SkillRegistrySearchResult) => boolean
   onInstall: (result: SkillRegistrySearchResult) => void
   onViewInstalled: () => void
+  onLoadMore: () => void
+  onRetry: () => void
 }) {
   const { t } = useTranslation()
 
-  return (
-    <div className="flex w-full">
-      <div className="w-full">
-        {canSearchMarketplace && hasSubmittedQuery ? (
-          <div className="space-y-6">
-            <div className="border-warning/30 bg-warning/10 text-foreground rounded-lg border px-4 py-3 text-sm">
-              <div className="font-semibold">
-                {t("pages.agent.skills.marketplace_notice_title")}
-              </div>
-              <div className="mt-1 leading-6">
-                {t("pages.agent.skills.marketplace_notice_body")}
-              </div>
-            </div>
+  if (!canSearchMarketplace) {
+    return (
+      <EmptyState
+        icon={<IconTools className="size-5" aria-hidden="true" />}
+        title={t("pages.agent.skills.marketplace_unavailable_title")}
+        description={t("pages.agent.skills.marketplace_unavailable")}
+        action={
+          <Button variant="outline" size="sm" asChild>
+            <Link to="/agent/tools">
+              {t("pages.agent.skills.marketplace_open_tools")}
+            </Link>
+          </Button>
+        }
+      />
+    )
+  }
 
-            {isMarketSearchInitialLoading ? (
-              <div className="border-border/60 bg-card/40 flex min-h-40 flex-col items-center justify-center gap-4 rounded-lg border">
-                <IconLoader2 className="text-muted-foreground/60 size-6 animate-spin" />
-                <span className="text-muted-foreground text-sm font-medium">
-                  {t("pages.agent.skills.marketplace_loading_results")}
-                </span>
-              </div>
-            ) : marketSearchError ? (
-              <div className="border-destructive/20 bg-destructive/5 rounded-xl border px-6 py-5">
-                <div className="text-destructive flex items-center gap-3">
-                  <IconX className="size-5" />
-                  <span className="text-sm font-medium">
-                    {marketSearchError instanceof Error
-                      ? marketSearchError.message
-                      : t("pages.agent.skills.marketplace_search_error")}
-                  </span>
-                </div>
-              </div>
-            ) : marketResults.length ? (
-              <div className="space-y-4">
-                <div className="border-border/40 flex items-center justify-between border-b pb-4">
-                  <h3 className="text-foreground/85 text-base font-semibold">
-                    {t("pages.agent.skills.marketplace_results_title", {
-                      query: submittedQuery,
-                      count: marketResults.length,
-                    })}
-                  </h3>
-                  <span className="text-muted-foreground text-xs font-medium">
-                    {t("pages.agent.skills.marketplace_results_hint")}
-                  </span>
-                </div>
-                <div className="grid gap-4 lg:grid-cols-2">
-                  {marketResults.map((result) => (
-                    <MarketSkillCard
-                      key={`${result.registry_name}:${result.slug}`}
-                      result={result}
-                      canInstall={canInstallFromMarketplace}
-                      installPending={isInstallPending(result)}
-                      installedSkill={getInstalledSkill(result.installed_name)}
-                      onInstall={() => onInstall(result)}
-                      onViewInstalled={onViewInstalled}
-                    />
-                  ))}
-                </div>
-                {isMarketSearchLoadingMore ? (
-                  <div className="text-muted-foreground flex items-center justify-center gap-2 pt-2 text-sm">
-                    <IconLoader2 className="size-4 animate-spin" />
-                    <span>
-                      {t("pages.agent.skills.marketplace_loading_more")}
-                    </span>
-                  </div>
-                ) : null}
-              </div>
-            ) : (
-              <div className="border-border/60 bg-card/40 flex min-h-40 flex-col items-center justify-center gap-3 rounded-lg border">
-                <IconSearch className="text-muted-foreground/50 size-6" />
-                <span className="text-muted-foreground text-sm font-medium">
-                  {t("pages.agent.skills.marketplace_empty_results", {
-                    query: submittedQuery,
-                  })}
-                </span>
-              </div>
-            )}
-          </div>
-        ) : !canSearchMarketplace ? (
-          <div className="border-border/60 bg-card/40 flex min-h-40 flex-col items-center justify-center gap-3 rounded-lg border">
-            <span className="text-muted-foreground text-sm font-medium">
-              {t("pages.agent.skills.marketplace_unavailable")}
-            </span>
-          </div>
-        ) : (
-          <div className="border-border/60 bg-card/40 flex min-h-40 flex-col items-center justify-center gap-3 rounded-lg border">
-            <IconSearch className="text-muted-foreground/50 size-6" />
-            <span className="text-muted-foreground text-sm font-medium">
-              {t("pages.agent.skills.marketplace_idle")}
-            </span>
-          </div>
-        )}
+  if (!hasSubmittedQuery) {
+    return (
+      <EmptyState
+        icon={<IconSearch className="size-5" aria-hidden="true" />}
+        title={t("pages.agent.skills.marketplace_idle")}
+      />
+    )
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="border-warning/30 bg-warning/10 rounded-md border px-3 py-2 text-xs leading-5">
+        <span className="font-medium">
+          {t("pages.agent.skills.marketplace_notice_title")}:{" "}
+        </span>
+        <span className="text-muted-foreground">
+          {t("pages.agent.skills.marketplace_notice_body")}
+        </span>
       </div>
+
+      {isMarketSearchInitialLoading ? (
+        <div role="status" aria-live="polite">
+          <span className="sr-only">
+            {t("pages.agent.skills.marketplace_loading_results")}
+          </span>
+          <ListSkeleton rows={4} />
+        </div>
+      ) : marketSearchError ? (
+        <ErrorState
+          title={t("pages.agent.skills.marketplace_search_error")}
+          description={
+            marketSearchError instanceof Error
+              ? marketSearchError.message
+              : undefined
+          }
+          onRetry={onRetry}
+          retryLabel={t("pages.agent.skills.marketplace_retry")}
+        />
+      ) : marketResults.length === 0 ? (
+        <EmptyState
+          icon={<IconSearch className="size-5" aria-hidden="true" />}
+          title={t("pages.agent.skills.marketplace_empty_title")}
+          description={t("pages.agent.skills.marketplace_empty_results", {
+            query: submittedQuery,
+          })}
+        />
+      ) : (
+        <div className="space-y-3">
+          <div className="border-border/60 flex flex-wrap items-baseline justify-between gap-2 border-b pb-2">
+            <h3 className="text-sm font-medium">
+              {t("pages.agent.skills.marketplace_results_title", {
+                query: submittedQuery,
+                count: marketResults.length,
+              })}
+            </h3>
+            <span className="text-muted-foreground text-xs">
+              {t("pages.agent.skills.marketplace_results_hint")}
+            </span>
+          </div>
+
+          <div className="border-border/60 divide-border/60 divide-y border-b">
+            {marketResults.map((result) => (
+              <MarketSkillCard
+                key={`${result.registry_name}:${result.slug}`}
+                result={result}
+                canInstall={canInstallFromMarketplace}
+                installPending={isInstallPending(result)}
+                installedSkill={getInstalledSkill(result.installed_name)}
+                onInstall={() => onInstall(result)}
+                onViewInstalled={onViewInstalled}
+              />
+            ))}
+          </div>
+
+          {hasMoreMarketResults && (
+            <div className="flex justify-center pt-1">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={onLoadMore}
+                disabled={isMarketSearchLoadingMore}
+              >
+                {isMarketSearchLoadingMore && (
+                  <IconLoader2
+                    className="size-4 animate-spin"
+                    aria-hidden="true"
+                  />
+                )}
+                {isMarketSearchLoadingMore
+                  ? t("pages.agent.skills.marketplace_loading_more")
+                  : t("pages.agent.skills.marketplace_load_more")}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   )
 }

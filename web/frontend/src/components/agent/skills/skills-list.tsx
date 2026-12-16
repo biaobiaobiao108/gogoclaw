@@ -2,6 +2,7 @@ import { IconSearch } from "@tabler/icons-react"
 import { useTranslation } from "react-i18next"
 
 import type { SkillSupportItem } from "@/api/skills"
+import { EmptyState } from "@/components/ui/states"
 
 import { OriginBadge } from "./origin-badge"
 import { getOriginLabel } from "./origin-utils"
@@ -31,35 +32,37 @@ export function SkillsList({
 
   if (!sortedSkills.length) {
     return (
-      <div className="border-border/40 bg-muted/5 flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed py-16 text-center">
-        <div className="bg-muted mb-2 rounded-full p-4">
-          <IconSearch className="text-muted-foreground size-6" />
-        </div>
-        <h3 className="text-lg font-semibold tracking-tight">
-          {hasActiveFilters
+      <EmptyState
+        icon={<IconSearch className="size-5" aria-hidden="true" />}
+        title={
+          hasActiveFilters
             ? t("pages.agent.skills.no_results")
-            : t("pages.agent.skills.empty")}
-        </h3>
-      </div>
+            : t("pages.agent.skills.empty")
+        }
+      />
     )
   }
 
   if (layoutMode === "grouped" && sourceFilter === "all") {
     return (
-      <div className="space-y-6">
+      <div className="space-y-5">
         {groupedSkills.map((section) => (
           <div key={section.origin} className="space-y-3">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex items-baseline gap-2">
               <OriginBadge
                 origin={section.origin}
                 label={getOriginLabel(section.origin, t)}
               />
+              <span className="text-muted-foreground text-xs">
+                {section.skills.length}
+              </span>
             </div>
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid gap-3">
               {section.skills.map((skill) => (
                 <SkillCard
                   key={`${skill.source}:${skill.name}`}
                   skill={skill}
+                  showOrigin={false}
                   onView={() => onViewSkill(skill)}
                   onDelete={() => onDeleteSkill(skill)}
                 />
@@ -72,11 +75,12 @@ export function SkillsList({
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {sortedSkills.map((skill) => (
         <SkillCard
           key={`${skill.source}:${skill.name}`}
           skill={skill}
+          showOrigin={layoutMode !== "grouped" || sourceFilter !== "all"}
           onView={() => onViewSkill(skill)}
           onDelete={() => onDeleteSkill(skill)}
         />

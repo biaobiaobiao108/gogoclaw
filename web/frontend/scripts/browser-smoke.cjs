@@ -171,11 +171,16 @@ async function main() {
       () => document.documentElement.scrollWidth > window.innerWidth,
     )
     if (mobileOverflow) throw new Error("Chat overflows the mobile viewport")
+    if ((await page.locator(".app-mobile-nav > a").count()) !== 5)
+      throw new Error("Mobile navigation does not expose five primary links")
 
     await page.keyboard.press("Escape")
     await page.setViewportSize({ width: 320, height: 800 })
-    await page.getByRole("button", { name: /更多操作|More actions/i }).click()
-    await page.getByRole("menuitem", { name: "简体中文" }).click()
+    await page.goto(`${base}/settings`)
+    await page
+      .locator('.app-mobile-nav a[href="/chat"]')
+      .waitFor({ state: "visible" })
+    await page.getByRole("button", { name: "简体中文" }).click()
     await page.waitForFunction(() => document.documentElement.lang === "zh-CN")
 
     usageFailuresRemaining = 2
@@ -236,19 +241,19 @@ async function main() {
       .waitFor()
     await page.keyboard.press("Escape")
     await addModelSheet.waitFor({ state: "detached" })
-    const focusAfterClose = await page.evaluate(() =>
-      document.activeElement?.getAttribute("aria-label"),
-    )
+    const focusAfterClose = await page.evaluate(() => {
+      const element = document.activeElement
+      return element?.getAttribute("aria-label") || element?.textContent?.trim()
+    })
     if (focusAfterClose !== "添加模型")
       throw new Error("Add model sheet did not restore focus to its trigger")
 
-    await page.getByRole("button", { name: "更多操作" }).click()
-    await page.getByRole("menuitem", { name: "English" }).click()
+    await page.goto(`${base}/settings`)
+    await page.getByRole("button", { name: "English" }).click()
     await page.waitForFunction(() => document.documentElement.lang === "en")
 
-    await page.keyboard.press("Escape")
-    await page.getByRole("button", { name: /更多操作|More actions/i }).click()
-    await page.getByRole("menuitem", { name: "简体中文" }).click()
+    await page.goto(`${base}/settings`)
+    await page.getByRole("button", { name: "简体中文" }).click()
     await page.waitForFunction(() => document.documentElement.lang === "zh-CN")
     authServiceFailure = true
     await page.goto(`${base}/`)

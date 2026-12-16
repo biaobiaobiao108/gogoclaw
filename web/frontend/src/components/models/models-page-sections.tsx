@@ -16,13 +16,13 @@ export function ModelsDefaultChainCard({
   const { t } = useTranslation()
 
   return (
-    <div className="bg-muted/30 mt-4 rounded-xl border px-4 py-3">
+    <div className="border-border/70 mt-4 border-y py-3">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+        <div className="min-w-0">
           <p className="text-sm font-medium">
             {t("models.defaultChain.title")}
           </p>
-          <p className="text-muted-foreground mt-1 text-sm">
+          <p className="text-muted-foreground mt-0.5 text-sm">
             {defaultModelLabel
               ? t("models.defaultChain.summary", {
                   model: defaultModelLabel,

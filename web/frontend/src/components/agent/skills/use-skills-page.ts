@@ -19,18 +19,12 @@ import {
   type SkillSupportItem,
 } from "@/api/skills"
 
-import {
-  compareSkills,
-  getOriginLabel,
-  getSkillOriginKind,
-  sortOrigins,
-} from "./origin-utils"
+import { compareSkills, getSkillOriginKind, sortOrigins } from "./origin-utils"
 import type {
   SkillDetailView,
   SkillGroupSection,
   SkillLayoutMode,
   SkillSortOption,
-  SkillStatItem,
 } from "./types"
 
 const MAX_IMPORT_FILE_SIZE = 1 << 20
@@ -170,25 +164,6 @@ export function useSkillsPage() {
     [availableOrigins, sortedSkills],
   )
 
-  const stats = useMemo<SkillStatItem[]>(
-    () => [
-      {
-        key: "all",
-        origin: "all",
-        label: t("pages.agent.skills.summary.total"),
-        count: allSkills.length,
-      },
-      ...availableOrigins.map((origin) => ({
-        key: origin,
-        origin,
-        label: getOriginLabel(origin, t),
-        count: allSkills.filter((skill) => getSkillOriginKind(skill) === origin)
-          .length,
-      })),
-    ],
-    [allSkills, availableOrigins, t],
-  )
-
   const hasActiveFilters =
     normalizedSearchQuery !== "" || sourceFilter !== "all"
 
@@ -307,7 +282,6 @@ export function useSkillsPage() {
     skillPendingDelete,
     availableOrigins,
     groupedSkills,
-    stats,
     sortedSkills,
     hasActiveFilters,
     importInputRef,

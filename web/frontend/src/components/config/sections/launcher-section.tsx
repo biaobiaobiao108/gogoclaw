@@ -48,7 +48,6 @@ export function LauncherSection({
 
       <Field
         label={t("pages.config.dashboard_password")}
-        hint={t("pages.config.dashboard_password_hint")}
         layout="setting-row"
         controlClassName="md:max-w-md"
       >
@@ -65,7 +64,6 @@ export function LauncherSection({
       {launcherForm.dashboardPassword.trim() !== "" && (
         <Field
           label={t("pages.config.dashboard_password_confirm")}
-          hint={t("pages.config.dashboard_password_confirm_hint")}
           layout="setting-row"
           controlClassName="md:max-w-md"
         >

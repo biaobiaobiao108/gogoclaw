@@ -1,4 +1,5 @@
-import { IconLoader2 } from "@tabler/icons-react"
+import { IconArrowLeft, IconLoader2 } from "@tabler/icons-react"
+import { Link, useNavigate } from "@tanstack/react-router"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -26,10 +27,18 @@ import { FeishuForm } from "@/components/channels/channel-forms/feishu-form"
 import { GenericForm } from "@/components/channels/channel-forms/generic-form"
 import { TelegramForm } from "@/components/channels/channel-forms/telegram-form"
 import { WeixinForm } from "@/components/channels/channel-forms/weixin-form"
-import { ConfigChangeNotice } from "@/components/config-change-notice"
 import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { StickyActionBar } from "@/components/ui/sticky-action-bar"
 import { Switch } from "@/components/ui/switch"
+import { useChannelCatalog } from "@/hooks/use-channel-catalog"
 import { useGateway } from "@/hooks/use-gateway"
 import { showSaveSuccessOrRestartToast } from "@/lib/restart-required"
 import { refreshGatewayState } from "@/store/gateway"
@@ -218,6 +227,8 @@ const CHANNELS_WITHOUT_DOCS = new Set(["pico"])
 
 export function ChannelConfigPage({ channelName }: ChannelConfigPageProps) {
   const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
+  const { channels: catalogChannels } = useChannelCatalog()
   const { state: gatewayState } = useGateway()
 
   const [loading, setLoading] = useState(true)
@@ -532,6 +543,22 @@ export function ChannelConfigPage({ channelName }: ChannelConfigPageProps) {
     <div className="channel-route-enter flex h-full flex-col">
       <PageHeader
         title={channelDisplayName}
+        leading={
+          <Button
+            asChild
+            variant="ghost"
+            size="icon"
+            className="text-muted-foreground hover:text-foreground"
+          >
+            <Link
+              to="/channels"
+              aria-label={t("channels.page.backToList")}
+              title={t("channels.page.backToList")}
+            >
+              <IconArrowLeft className="size-4" aria-hidden="true" />
+            </Link>
+          </Button>
+        }
         titleExtra={
           channel &&
           docsUrl && (
@@ -545,7 +572,37 @@ export function ChannelConfigPage({ channelName }: ChannelConfigPageProps) {
             </a>
           )
         }
-      />
+      >
+        {catalogChannels.length > 0 && (
+          <Select
+            value={channelName}
+            onValueChange={(name) => {
+              void navigate({
+                to: "/channels/$name",
+                params: { name },
+              })
+            }}
+          >
+            <SelectTrigger
+              size="sm"
+              className="w-40"
+              aria-label={t("channels.page.switchChannel")}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent align="end">
+              {catalogChannels.map((catalogChannel) => (
+                <SelectItem
+                  key={catalogChannel.name}
+                  value={catalogChannel.name}
+                >
+                  {getChannelDisplayName(catalogChannel, t)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+      </PageHeader>
 
       <div className="flex min-h-0 flex-1 justify-center overflow-y-auto px-4 pb-8 sm:px-6">
         {loading ? (
@@ -558,48 +615,40 @@ export function ChannelConfigPage({ channelName }: ChannelConfigPageProps) {
           </div>
         ) : (
           <div className="w-full max-w-4xl space-y-6 pt-5">
-            {
-              <div className="bg-card text-card-foreground border-border/60 flex items-center justify-between rounded-lg border px-4 py-4 shadow-none sm:px-6">
-                <p className="text-sm font-medium">
-                  {t("channels.page.enableLabel")}
-                </p>
-                <Switch
-                  checked={enabled}
-                  onCheckedChange={setEnabled}
-                  aria-label={t("channels.page.enableLabel")}
-                />
-              </div>
-            }
+            <div className="border-border flex min-h-11 items-center justify-between gap-4 border-b pb-3">
+              <p className="text-sm font-medium">
+                {t("channels.page.enableLabel")}
+              </p>
+              <Switch
+                checked={enabled}
+                onCheckedChange={setEnabled}
+                aria-label={t("channels.page.enableLabel")}
+              />
+            </div>
 
             {renderForm()}
 
             {serverError && (
               <p className="text-destructive text-sm">{serverError}</p>
             )}
-
-            {isDirty && (
-              <ConfigChangeNotice
-                kind="save"
-                title={t("common.saveChangesTitle")}
-                description={t("channels.page.savePrompt")}
-              />
-            )}
-
-            <div className="flex justify-end gap-2 py-4">
-              <Button
-                variant="outline"
-                onClick={handleReset}
-                disabled={!isDirty || saving}
-              >
-                {t("common.reset")}
-              </Button>
-              <Button onClick={handleSave} disabled={!isDirty || saving}>
-                {saving ? t("common.saving") : t("common.save")}
-              </Button>
-            </div>
           </div>
         )}
       </div>
+      {isDirty && !loading && !fetchError && (
+        <StickyActionBar>
+          <p role="status" className="text-sm font-medium">
+            {t("common.saveChangesTitle")}
+          </p>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" onClick={handleReset} disabled={saving}>
+              {t("common.reset")}
+            </Button>
+            <Button onClick={handleSave} disabled={saving}>
+              {saving ? t("common.saving") : t("common.save")}
+            </Button>
+          </div>
+        </StickyActionBar>
+      )}
     </div>
   )
 }

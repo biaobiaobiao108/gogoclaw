@@ -16,7 +16,15 @@ import {
 export function useGateway() {
   const { t } = useTranslation()
   const gateway = useAtomValue(gatewayAtom)
-  const { status: state, canStart, startReason, restartRequired } = gateway
+  const {
+    status: state,
+    canStart,
+    startReason,
+    restartRequired,
+    pid,
+    bootDefaultModel,
+    configDefaultModel,
+  } = gateway
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -119,6 +127,9 @@ export function useGateway() {
     canStart,
     startReason: startReason ? describeStartReason(startReason) : undefined,
     restartRequired,
+    pid,
+    bootDefaultModel,
+    configDefaultModel,
     start,
     stop,
     restart,

@@ -1,4 +1,4 @@
-import { IconAdjustments } from "@tabler/icons-react"
+import { IconArrowLeft } from "@tabler/icons-react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { useState } from "react"
@@ -131,14 +131,20 @@ export function RawConfigPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <PageHeader title={t("pages.config.raw_json_title")}>
-        <Button variant="outline" asChild>
-          <Link to="/config">
-            <IconAdjustments className="size-4" />
-            {t("pages.config.back_to_visual")}
-          </Link>
-        </Button>
-      </PageHeader>
+      <PageHeader
+        leading={
+          <Button variant="ghost" size="icon" asChild>
+            <Link
+              to="/config"
+              aria-label={t("pages.config.back_to_visual")}
+              title={t("pages.config.back_to_visual")}
+            >
+              <IconArrowLeft className="size-4" aria-hidden="true" />
+            </Link>
+          </Button>
+        }
+        title={t("pages.config.raw_json_title")}
+      />
 
       <div className="flex min-h-0 flex-1 flex-col p-1 lg:p-3 lg:p-6">
         <div className="mx-auto flex h-full min-h-0 w-full max-w-[1000px] flex-col">

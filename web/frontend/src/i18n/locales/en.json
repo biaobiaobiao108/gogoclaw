@@ -73,9 +73,20 @@
     "deliveryStatus": {
       "queued": "Queued",
       "dispatching": "Sending",
+      "streaming": "Streaming",
+      "delivered_to_bus": "Handed to channel",
       "acknowledged": "Accepted by platform",
+      "delivered_by_tool": "Delivered by tool",
+      "failed": "Delivery failed",
       "dead_letter": "Delivery failed",
       "delivery_unknown": "Platform acceptance unknown"
+    },
+    "role": {
+      "user": "User",
+      "assistant": "Assistant",
+      "system": "System",
+      "tool": "Tool",
+      "other": "Other"
     },
     "reasoning": "Reasoning",
     "toolCall": "Tool call",
@@ -83,14 +94,20 @@
     "media": "Media",
     "stopRuntime": "Stop the running gateway or CLI agent before deleting sessions.",
     "title": "Sessions",
+    "subtitle": "Conversations from channels and other entry points",
     "refresh": "Refresh",
     "search": "Search channel, user or session ID",
     "loading": "Loading…",
     "empty": "No sessions found",
+    "emptyDescription": "Conversations from channels and other entry points appear here.",
+    "loadError": "Failed to load sessions",
+    "clearSearch": "Clear search",
+    "backToList": "Back to sessions",
     "unknown": "Unknown channel",
     "messages_one": "{{count}} message",
     "messages_other": "{{count}} messages",
     "select": "Select a session to view its history",
+    "selectDescription": "Choose a session on the left to view its messages.",
     "delete": "Delete",
     "older": "Load earlier messages",
     "more": "Load more sessions",
@@ -100,11 +117,13 @@
     "cancel": "Cancel"
   },
   "navigation": {
+    "primary_nav": "Primary navigation",
+    "secondary_nav": "Section navigation",
     "chat": "Chat",
     "model_group": "Models",
     "models": "Models",
     "agent_group": "Agent",
-    "hub": "Hub",
+    "hub": "Skill Hub",
     "skills": "Skills",
     "tools": "Tools",
     "services": "Services",
@@ -116,10 +135,31 @@
     "usage": "Usage & Cost",
     "sessions": "Sessions",
     "runs": "Runs",
+    "capabilities": "Capabilities",
+    "channels": "Channels",
     "settings": "Settings",
     "general": "General",
     "overview": "Overview",
+    "runOverview": "Run overview",
+    "system_config": "System configuration",
     "system": "System"
+  },
+  "commandPalette": {
+    "trigger": "Search",
+    "open": "Search pages, sessions, and actions",
+    "title": "Command menu",
+    "description": "Jump to a page, switch sessions, or run an action.",
+    "placeholder": "Search pages, sessions, and actions…",
+    "pages": "Pages",
+    "actions": "Actions",
+    "sessions": "Sessions",
+    "newChat": "Start a new chat",
+    "toggleTheme": "Toggle light and dark theme",
+    "loadingSessions": "Loading sessions…",
+    "noSessions": "No matching sessions",
+    "sessionLoadError": "Sessions could not be loaded",
+    "noResults": "No matching pages or actions",
+    "shortcut": "{{keys}}"
   },
   "usage": {
     "days_one": "{{count}} day",
@@ -143,6 +183,10 @@
     "loading": "Loading usage data",
     "retry": "Retry",
     "loadError": "Usage data could not be loaded",
+    "dateRange": "{{from}} to {{to}}",
+    "rangeLabel": "Time range",
+    "periodLabel": "Range total",
+    "todayLabel": "Today",
     "budgetStatus": "Today: {{used}} / {{limit}} tokens. When the limit is exceeded, the gateway will {{mode}}.",
     "trendRow": "{{day}}, {{tokens}} tokens"
   },
@@ -166,8 +210,50 @@
     "errorMismatch": "Passwords do not match.",
     "errorNetwork": "Network error. Please try again."
   },
+  "settings": {
+    "appearance": "Appearance",
+    "theme": "Theme",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "language": "Language",
+    "languageLabel": "Interface language",
+    "documentation": "Documentation",
+    "openDocs": "Open documentation",
+    "account": "Account",
+    "accountHint": "End this console session. You will need to enter the password again to access it."
+  },
+  "runtime": {
+    "gateway": "Gateway",
+    "configuration": "Configuration",
+    "details": "Runtime details",
+    "recentLogs": "Recent logs",
+    "viewAllLogs": "View all logs",
+    "pid": "Process PID",
+    "defaultModel": "Default model",
+    "runningModel": "Loaded at startup",
+    "version": "Version",
+    "build": "Build",
+    "noDefaultModel": "No default model configured",
+    "configureModels": "Configure models",
+    "noLogs": "No logs yet",
+    "readiness": "Readiness",
+    "ready": "Ready",
+    "notReady": "Not ready",
+    "unavailable": "Service unavailable",
+    "checks": "Checks",
+    "noChecks": "No additional readiness checks.",
+    "restartTitle": "Restart Gateway?",
+    "restartDescription": "Restarting interrupts any tasks that are still running.",
+    "restartConfirm": "Restart",
+    "checkStatus": {
+      "ok": "OK",
+      "fail": "Failed",
+      "warn": "Warning",
+      "unknown": "Unknown"
+    }
+  },
   "chat": {
-    "welcome": "What would you like to get done?",
+    "welcome": "What should we work on today?",
     "placeholder": "Describe a task or ask a question...",
     "disabledPlaceholder": {
       "gatewayUnknown": "Unable to chat: Gateway status is still being checked. Please wait, then refresh the page or restart Launcher if needed.",
@@ -408,20 +494,20 @@
     "composerDisclaimer": "GoGoClaw can make mistakes. Verify important info.",
     "promptExamples": [
       {
-        "category": "Creator",
-        "prompt": "Find five Chinese-internet topics worth covering this week"
+        "category": "Workspace",
+        "prompt": "Review today's changes in this workspace and list the three riskiest issues"
       },
       {
-        "category": "Writing",
-        "prompt": "Turn these notes into a 3,000-character video script"
+        "category": "Ops",
+        "prompt": "Summarize the Gateway's recent error logs and tell me what to check next"
       },
       {
-        "category": "Personal",
-        "prompt": "Remind me to check tomorrow's post at 9 PM tonight"
+        "category": "Automation",
+        "prompt": "Schedule a reminder to run every day at 9 AM"
       },
       {
         "category": "Research",
-        "prompt": "Verify this claim and give me reliable sources"
+        "prompt": "Verify this claim with reliable sources"
       }
     ]
   },
@@ -789,11 +875,29 @@
     },
     "page": {
       "docLink": "Configuration docs",
+      "backToList": "Back to channels",
+      "switchChannel": "Switch channel",
       "enableLabel": "Enable channel",
       "notFound": "Channel {{name}} was not found.",
       "saveError": "Failed to save channel configuration. Try again.",
       "savePrompt": "The channel connection reloads with the new configuration after saving.",
       "saveSuccess": "Channel configuration saved."
+    },
+    "list": {
+      "enabled": "Enabled",
+      "disabled": "Disabled",
+      "loadError": "Failed to load channels",
+      "empty": "No channels available",
+      "emptyDescription": "This build has no configurable messaging channels.",
+      "description": {
+        "default": "Connect an external messaging channel",
+        "pico": "Built-in Pico conversation channel for this console",
+        "telegram": "Send and receive messages through a Telegram bot",
+        "discord": "Send and receive messages through a Discord bot",
+        "feishu": "Send and receive messages through a Feishu bot",
+        "weixin": "Bind a personal WeChat account",
+        "qq": "Send and receive messages through a QQ bot"
+      }
     },
     "validation": {
       "requiredField": "This field is required."
@@ -846,6 +950,7 @@
           "grouped": "Grouped layout",
           "grid": "Grid layout"
         },
+        "layout_label": "Layout",
         "dropzone_title": "Import Into Workspace",
         "dropzone_description": "Drag a skill file here or pick one from disk.",
         "dropzone_label": "Drop a skill file here",
@@ -855,6 +960,7 @@
         "marketplace_description": "Search the skill registries and install useful skills into this workspace",
         "marketplace_search_placeholder": "Search GitHub, Docker, database skills",
         "marketplace_search_action": "Search",
+        "marketplace_searching": "Searching…",
         "marketplace_search_status": "Search Status",
         "marketplace_install_status": "Install Status",
         "marketplace_notice_title": "Security Notice",
@@ -871,8 +977,13 @@
         "marketplace_view_installed": "View Local",
         "marketplace_installed_hint": "Already available in this workspace as “{{name}}”.",
         "marketplace_empty_results": "No installable skills matched “{{query}}”.",
+        "marketplace_empty_title": "No matching skills",
         "marketplace_idle": "Search for a capability to discover installable skills from configured registries.",
         "marketplace_unavailable": "Registry search is currently unavailable. Check the Skills tools configuration.",
+        "marketplace_unavailable_title": "Skill search is unavailable",
+        "marketplace_open_tools": "Open tool settings",
+        "marketplace_load_more": "Load more skills",
+        "marketplace_retry": "Retry search",
         "sort": {
           "name_asc": "Name (A-Z)",
           "name_desc": "Name (Z-A)",
@@ -883,9 +994,6 @@
           "builtin": "Builtin",
           "third_party": "Third-Party",
           "manual": "Manual"
-        },
-        "summary": {
-          "total": "Total Skills"
         },
         "detail_tabs": {
           "preview": "Preview",
@@ -919,6 +1027,7 @@
           "blocked": "Blocked"
         },
         "empty": "No tools are available.",
+        "reason_unknown": "This tool is unavailable in the current environment.",
         "enable_success": "Tool enabled.",
         "disable_success": "Tool disabled.",
         "toggle_error": "Failed to update tool state.",
@@ -956,6 +1065,7 @@
           "load_error": "Failed to load web search configuration.",
           "save": "Save Changes",
           "open_settings": "Open Settings",
+          "configure": "Configure search",
           "save_success": "Settings saved successfully.",
           "save_error": "Failed to save settings.",
           "provider": "Primary Provider",
@@ -973,6 +1083,12 @@
           "model": "Model",
           "model_placeholder": "Model name required by the provider",
           "none": "Unavailable"
+        },
+        "access": {
+          "allowed": "Allowed",
+          "approval": "Approval required",
+          "blocked": "Unavailable",
+          "disabled": "Disabled"
         },
         "status": {
           "enabled": "Enabled",
@@ -1090,9 +1206,7 @@
       "heartbeat_enabled": "Heartbeat",
       "heartbeat_enabled_hint": "Send periodic heartbeat messages.",
       "heartbeat_interval": "Heartbeat Interval (minutes)",
-      "heartbeat_interval_hint": "Interval in minutes between heartbeat signals.",
       "devices_enabled": "Enable Devices",
-      "devices_enabled_hint": "Enable hardware-device integrations.",
       "monitor_usb": "Monitor USB",
       "monitor_usb_hint": "Watch USB plug/unplug events when devices are enabled.",
       "server_port": "Service Port",
@@ -1104,10 +1218,8 @@
       "dashboard_current_password_hint": "Required before setting a new login password.",
       "dashboard_current_password_placeholder": "Enter the current password",
       "dashboard_current_password_required": "Enter the current login password.",
-      "dashboard_password_hint": "Set a new login password.",
       "dashboard_password_placeholder": "At least 8 characters",
       "dashboard_password_confirm": "Confirm New Password",
-      "dashboard_password_confirm_hint": "Enter the new login password again.",
       "dashboard_password_confirm_placeholder": "Repeat password",
       "dashboard_password_required": "Enter and confirm the new login password.",
       "dashboard_password_mismatch": "The login passwords do not match.",
@@ -1172,9 +1284,7 @@
       "evolution_status_rolled_back": "Rolled back",
       "mcp_section_hint": "Configure MCP servers without editing config.json manually.",
       "mcp_enabled": "Enable MCP",
-      "mcp_enabled_hint": "Turn MCP server integration on or off.",
       "mcp_servers": "MCP Servers",
-      "mcp_servers_hint": "Add, edit, or remove MCP servers.",
       "mcp_server_new": "New MCP server",
       "mcp_server_add": "Add server",
       "mcp_server_remove": "Remove",
@@ -1220,8 +1330,15 @@
     },
     "logs": {
       "log_level_error": "Failed to update log level.",
+      "log_level_updated": "Log level updated.",
       "log_level": "Log level",
+      "wrap": "Wrap lines",
+      "copy": "Copy logs",
+      "copied": "Copied",
       "clear": "Clear logs",
+      "clear_title": "Clear all logs?",
+      "clear_description": "Logs recorded during the current Gateway run will be removed. This cannot be undone.",
+      "clear_confirm": "Clear logs",
       "empty": "Waiting for logs..."
     },
     "usage": {

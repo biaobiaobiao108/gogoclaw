@@ -157,6 +157,19 @@ export function useHubMarketplace() {
     void navigate({ to: "/agent/skills" })
   }
 
+  const handleLoadMore = () => {
+    if (
+      !isMarketSearchActive ||
+      !hasMoreMarketResults ||
+      isFetchingNextPage ||
+      isLoadMoreLockedRef.current
+    ) {
+      return
+    }
+    isLoadMoreLockedRef.current = true
+    void fetchNextPage()
+  }
+
   const handleScroll = (event: UIEvent<HTMLDivElement>) => {
     if (
       !isMarketSearchActive ||
@@ -200,11 +213,16 @@ export function useHubMarketplace() {
     hasSubmittedQuery,
     isMarketSearchInitialLoading,
     isMarketSearchLoadingMore,
+    hasMoreMarketResults,
     setMarketQuery,
     handleSearchSubmit,
     handleInstall,
     handleViewInstalled,
     handleScroll,
+    handleLoadMore,
+    retryMarketSearch: () => {
+      void refetchMarketSearch()
+    },
     getInstalledSkill,
     isInstallPending,
   }

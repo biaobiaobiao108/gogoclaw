@@ -79,7 +79,6 @@ export function RuntimeSection({ form, onFieldChange }: RuntimeSectionProps) {
       {form.heartbeatEnabled && (
         <Field
           label={t("pages.config.heartbeat_interval")}
-          hint={t("pages.config.heartbeat_interval_hint")}
           layout="setting-row"
         >
           <Input

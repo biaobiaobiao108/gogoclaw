@@ -13,13 +13,12 @@ import {
 import { showSaveSuccessOrRestartToast } from "@/lib/restart-required"
 import { refreshGatewayState } from "@/store/gateway"
 
-import type { GroupedTools, ToolsPageTab, ToolStatusFilter } from "./types"
+import type { GroupedTools, ToolStatusFilter } from "./types"
 
 export function useToolsPage() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
 
-  const [activeTab, setActiveTab] = useState<ToolsPageTab>("library")
   const [searchQuery, setSearchQuery] = useState("")
   const deferredSearchQuery = useDeferredValue(searchQuery)
   const [statusFilter, setStatusFilter] = useState<ToolStatusFilter>("all")
@@ -182,7 +181,6 @@ export function useToolsPage() {
   }
 
   return {
-    activeTab,
     expandedProvider,
     groupedTools: groupedTools.groupedTools,
     pendingToolName,
@@ -198,12 +196,14 @@ export function useToolsPage() {
     isWebSearchLoading: webSearchQuery.isLoading,
     isWebSearchSaving: saveWebSearchMutation.isPending,
     isWebSearchDirty,
-    setActiveTab,
     setSearchQuery,
     setStatusFilter,
     saveWebSearchConfig,
     toggleExpandedProvider,
     toggleTool,
     updateWebSearchDraft,
+    retryTools: () => {
+      void toolsQuery.refetch()
+    },
   }
 }

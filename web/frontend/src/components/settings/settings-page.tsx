@@ -1,4 +1,4 @@
-import { IconBook, IconLogout, IconMoon, IconSun } from "@tabler/icons-react"
+import { IconBook, IconLogout } from "@tabler/icons-react"
 import { useTranslation } from "react-i18next"
 
 import { postLauncherDashboardLogout } from "@/api/launcher-auth"
@@ -15,11 +15,12 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { useTheme } from "@/hooks/use-theme"
+import { SegmentedControl } from "@/components/ui/segmented-control"
+import { type Theme, useTheme } from "@/hooks/use-theme"
 
 const DOCS_URL = "https://github.com/biaobiaobiao108/gogoclaw/tree/main/docs"
 
-function Section({
+function SettingsSection({
   title,
   children,
 }: {
@@ -27,31 +28,17 @@ function Section({
   children: React.ReactNode
 }) {
   return (
-    <section className="border-border grid gap-4 border-t py-6 first:border-t-0 first:pt-0 md:grid-cols-[220px_minmax(0,448px)] md:gap-6">
+    <section className="border-border grid gap-4 border-t py-6 first:border-t-0 first:pt-0 md:grid-cols-[200px_minmax(0,448px)] md:gap-6">
       <h2 className="text-[15px] leading-[22px] font-semibold">{title}</h2>
       <div>{children}</div>
     </section>
   )
 }
 
-function SettingRow({
-  label,
-  children,
-}: {
-  label: string
-  children: React.ReactNode
-}) {
-  return (
-    <div className="border-border/70 flex min-h-11 items-center justify-between gap-4 border-b last:border-b-0">
-      <span className="text-sm">{label}</span>
-      {children}
-    </div>
-  )
-}
-
 export function SettingsPage() {
   const { t, i18n } = useTranslation()
-  const { theme, toggleTheme } = useTheme()
+  const { theme, setTheme } = useTheme()
+  const language = i18n.resolvedLanguage?.startsWith("zh") ? "zh" : "en"
 
   const logout = async () => {
     await postLauncherDashboardLogout()
@@ -60,96 +47,84 @@ export function SettingsPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <PageHeader title={t("navigation.general")} />
-      <div className="min-h-0 flex-1 overflow-auto p-4 sm:p-6 lg:p-8">
+      <PageHeader title={t("navigation.settings")} />
+      <div className="min-h-0 flex-1 overflow-auto px-4 py-6 sm:px-6 lg:px-8">
         <div className="mx-auto w-full max-w-4xl">
-          <Section title={t("navigation.general")}>
-            <SettingRow
-              label={
-                theme === "dark"
-                  ? t("header.theme.switchToLight")
-                  : t("header.theme.switchToDark")
-              }
-            >
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={toggleTheme}
-              >
-                {theme === "dark" ? (
-                  <IconSun className="size-4" />
-                ) : (
-                  <IconMoon className="size-4" />
-                )}
-                {theme === "dark"
-                  ? t("header.theme.light", "浅色")
-                  : t("header.theme.dark", "深色")}
-              </Button>
-            </SettingRow>
+          <SettingsSection title={t("settings.appearance")}>
+            <div className="flex min-h-11 items-center justify-between gap-4">
+              <span className="text-sm">{t("settings.theme")}</span>
+              <SegmentedControl<Theme>
+                value={theme}
+                onChange={(value) => setTheme(value)}
+                ariaLabel={t("settings.theme")}
+                options={[
+                  { value: "light", label: t("settings.themeLight") },
+                  { value: "dark", label: t("settings.themeDark") },
+                ]}
+              />
+            </div>
+          </SettingsSection>
 
-            <SettingRow label={t("header.language")}>
-              <div
-                className="flex gap-1"
-                role="group"
-                aria-label={t("header.language")}
-              >
-                {[
-                  ["zh", "简体中文"],
-                  ["en", "English"],
-                ].map(([language, label]) => (
-                  <Button
-                    key={language}
-                    type="button"
-                    size="sm"
-                    variant={
-                      i18n.resolvedLanguage === language ? "default" : "outline"
-                    }
-                    aria-pressed={i18n.resolvedLanguage === language}
-                    onClick={() => void i18n.changeLanguage(language)}
-                  >
-                    {label}
-                  </Button>
-                ))}
-              </div>
-            </SettingRow>
+          <SettingsSection title={t("settings.language")}>
+            <div className="flex min-h-11 items-center justify-between gap-4">
+              <span className="text-sm">{t("settings.languageLabel")}</span>
+              <SegmentedControl
+                value={language}
+                onChange={(value) => void i18n.changeLanguage(value)}
+                ariaLabel={t("settings.languageLabel")}
+                options={[
+                  { value: "zh", label: "简体中文" },
+                  { value: "en", label: "English" },
+                ]}
+              />
+            </div>
+          </SettingsSection>
 
-            <SettingRow label={t("header.docs")}>
+          <SettingsSection title={t("settings.documentation")}>
+            <div className="flex min-h-11 items-center">
               <Button asChild variant="outline" size="sm">
                 <a href={DOCS_URL} target="_blank" rel="noreferrer">
-                  <IconBook className="size-4" />
-                  {t("header.docs")}
+                  <IconBook className="size-4" aria-hidden="true" />
+                  {t("settings.openDocs")}
                 </a>
               </Button>
-            </SettingRow>
-          </Section>
+            </div>
+          </SettingsSection>
 
-          <Section title={t("header.logout.tooltip")}>
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button variant="outline" size="sm">
-                  <IconLogout className="size-4" />
-                  {t("header.logout.tooltip")}
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>
+          <SettingsSection title={t("settings.account")}>
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <p className="text-muted-foreground max-w-sm text-sm leading-5">
+                {t("settings.accountHint")}
+              </p>
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="outline" size="sm">
+                    <IconLogout className="size-4" aria-hidden="true" />
                     {t("header.logout.tooltip")}
-                  </AlertDialogTitle>
-                  <AlertDialogDescription>
-                    {t("header.logout.description")}
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-                  <AlertDialogAction onClick={() => void logout()}>
-                    {t("header.logout.confirm")}
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          </Section>
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>
+                      {t("header.logout.tooltip")}
+                    </AlertDialogTitle>
+                    <AlertDialogDescription>
+                      {t("header.logout.description")}
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+                    <AlertDialogAction
+                      className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                      onClick={() => void logout()}
+                    >
+                      {t("header.logout.confirm")}
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </div>
+          </SettingsSection>
         </div>
       </div>
     </div>

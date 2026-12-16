@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next"
 import type { ModelInfo } from "@/api/models"
 import { modelStatusLabel } from "@/components/models/model-status"
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 
 interface ModelCardProps {
   model: ModelInfo
@@ -89,20 +90,17 @@ export function ModelCard({
         : deleteDisabled
           ? deleteDisabledReason
           : undefined
+  const reasonId = `model-action-reason-${model.index}`
 
   return (
     <div
-      className={[
-        "group/card relative flex w-full flex-col justify-between gap-2.5 rounded-lg border p-3.5 transition-[color,background-color,border-color,opacity,box-shadow] duration-[var(--motion-state)] ease-out",
-        isDefault
-          ? "border-primary/40 bg-card shadow-xs"
-          : model.available
-            ? "border-border/70 bg-card hover:border-border hover:bg-muted/15"
-            : "border-border/40 bg-card/50 opacity-75",
-      ].join(" ")}
+      className={cn(
+        "group/card flex w-full flex-col gap-2 py-3 transition-colors sm:flex-row sm:items-center sm:justify-between sm:gap-4",
+        !model.available && "opacity-75",
+      )}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
+      <div className="min-w-0 flex-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <span
             className={[
               "size-2 shrink-0 rounded-full",
@@ -116,102 +114,114 @@ export function ModelCard({
             ].join(" ")}
             aria-hidden="true"
           />
-          <span className="text-foreground truncate text-sm font-medium tracking-tight">
+          <span className="text-foreground min-w-0 truncate text-sm font-medium">
             {model.model_name}
           </span>
-          <span className="text-muted-foreground shrink-0 text-[11px] leading-none">
+          <span className="text-muted-foreground shrink-0 text-xs">
             {statusLabel}
           </span>
           {isDefault && (
-            <span className="bg-primary/10 text-primary shrink-0 rounded px-1.5 py-0.5 font-mono text-[11px] leading-none font-semibold">
-              DEFAULT
+            <span className="bg-primary/10 text-primary shrink-0 rounded px-1.5 py-0.5 text-xs leading-none font-medium">
+              {t("models.badge.default")}
             </span>
           )}
           {model.is_virtual && (
-            <span className="bg-muted text-muted-foreground shrink-0 rounded px-1.5 py-0.5 font-mono text-[11px] leading-none font-medium">
-              VIRTUAL
+            <span className="bg-muted text-muted-foreground shrink-0 rounded px-1.5 py-0.5 text-xs leading-none font-medium">
+              {t("models.badge.virtual")}
             </span>
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-0.5 opacity-90 transition-opacity group-hover/card:opacity-100">
-          {isDefault ? (
-            <span
-              className="text-warning p-1"
-              aria-label={t("models.badge.default")}
-              role="img"
-            >
-              <IconStarFilled className="size-3.5" />
-            </span>
-          ) : (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="text-muted-foreground hover:text-warning h-7 w-7 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-              onClick={() => canSetDefault && onSetDefault(model)}
-              aria-disabled={!canSetDefault}
-              aria-label={setDefaultLabel}
-            >
-              <IconStar className="size-3.5" />
-            </Button>
-          )}
-
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="text-muted-foreground hover:text-foreground h-7 w-7"
-            onClick={() => onEdit(model)}
-            aria-label={editLabel}
-          >
-            <IconEdit className="size-3.5" />
-          </Button>
-
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="text-muted-foreground hover:text-foreground h-7 w-7 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-            onClick={() => canUseInFallback && onToggleFallback(model)}
-            aria-disabled={!canUseInFallback}
-            aria-label={toggleFallbackLabel}
-          >
-            <IconArrowAutofitDown
-              className={[
-                "size-3.5",
-                inFallbackChain ? "text-primary" : "",
-              ].join(" ")}
-            />
-          </Button>
-
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={() => !deleteDisabled && onDelete(model)}
-            aria-disabled={deleteDisabled}
-            aria-label={deleteLabel}
-            className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive h-7 w-7 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-          >
-            <IconTrash className="size-3.5" />
-          </Button>
-        </div>
+        {(model.model !== model.model_name ||
+          (status === "available" && model.api_key)) && (
+          <div className="text-muted-foreground mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+            {model.model !== model.model_name && (
+              <span className="truncate font-mono">{model.model}</span>
+            )}
+            {status === "available" && model.api_key ? (
+              <span className="flex min-w-0 items-center gap-1 font-mono">
+                <IconKey className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">{model.api_key}</span>
+              </span>
+            ) : null}
+          </div>
+        )}
       </div>
 
+      <div className="flex shrink-0 items-center gap-0.5 self-end sm:self-center">
+        {isDefault ? (
+          <span
+            className="text-warning flex size-8 items-center justify-center"
+            aria-label={t("models.badge.default")}
+            role="img"
+          >
+            <IconStarFilled className="size-4" />
+          </span>
+        ) : (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="text-muted-foreground hover:text-warning aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+            onClick={() => canSetDefault && onSetDefault(model)}
+            aria-disabled={!canSetDefault}
+            aria-label={setDefaultLabel}
+            aria-describedby={!canSetDefault ? reasonId : undefined}
+            title={canSetDefault ? setDefaultLabel : setDefaultDisabledReason}
+          >
+            <IconStar className="size-4" />
+          </Button>
+        )}
+
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="text-muted-foreground hover:text-foreground"
+          onClick={() => onEdit(model)}
+          aria-label={editLabel}
+          title={editLabel}
+        >
+          <IconEdit className="size-4" />
+        </Button>
+
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="text-muted-foreground hover:text-foreground aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+          onClick={() => canUseInFallback && onToggleFallback(model)}
+          aria-disabled={!canUseInFallback}
+          aria-label={toggleFallbackLabel}
+          aria-describedby={!canUseInFallback ? reasonId : undefined}
+          title={
+            canUseInFallback
+              ? toggleFallbackLabel
+              : toggleFallbackDisabledReason
+          }
+        >
+          <IconArrowAutofitDown
+            className={["size-4", inFallbackChain ? "text-primary" : ""].join(
+              " ",
+            )}
+          />
+        </Button>
+
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          onClick={() => !deleteDisabled && onDelete(model)}
+          aria-disabled={deleteDisabled}
+          aria-label={deleteLabel}
+          aria-describedby={deleteDisabled ? reasonId : undefined}
+          title={deleteDisabled ? deleteDisabledReason : deleteLabel}
+          className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+        >
+          <IconTrash className="size-4" />
+        </Button>
+      </div>
       {actionDisabledReason && (
-        <p className="text-muted-foreground text-xs">{actionDisabledReason}</p>
+        <span id={reasonId} className="sr-only">
+          {actionDisabledReason}
+        </span>
       )}
-
-      <div className="flex items-center justify-between gap-2 pt-2 text-xs">
-        <p className="text-muted-foreground truncate font-mono text-[11px]">
-          {model.model}
-        </p>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {status === "available" && model.api_key ? (
-            <span className="text-muted-foreground/70 flex items-center gap-1 font-mono text-[11px]">
-              <IconKey className="size-3" />
-              {model.api_key}
-            </span>
-          ) : null}
-        </div>
-      </div>
     </div>
   )
 }

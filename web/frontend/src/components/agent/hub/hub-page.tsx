@@ -36,11 +36,14 @@ export function HubPage() {
             marketSearchError={hub.marketSearchError}
             isMarketSearchInitialLoading={hub.isMarketSearchInitialLoading}
             isMarketSearchLoadingMore={hub.isMarketSearchLoadingMore}
+            hasMoreMarketResults={hub.hasMoreMarketResults}
             canInstallFromMarketplace={hub.canInstallFromMarketplace}
             getInstalledSkill={hub.getInstalledSkill}
             isInstallPending={hub.isInstallPending}
             onInstall={hub.handleInstall}
             onViewInstalled={hub.handleViewInstalled}
+            onLoadMore={hub.handleLoadMore}
+            onRetry={hub.retryMarketSearch}
           />
         </div>
       </div>

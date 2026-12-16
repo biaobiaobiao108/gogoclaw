@@ -9,7 +9,10 @@ export function UsageSummary({ data }: { data: UsageResponse }) {
 
   return (
     <section aria-label={t("usage.summary")}>
-      <div className="border-border/70 grid grid-cols-2 border-y md:grid-cols-4">
+      <h2 className="text-muted-foreground mb-2 text-xs font-medium">
+        {t("usage.periodLabel")}
+      </h2>
+      <div className="border-border/70 divide-border/60 grid divide-y border-y min-[390px]:grid-cols-3 min-[390px]:divide-x min-[390px]:divide-y-0">
         <Metric
           label={t("usage.calls")}
           value={formatNumber(data.totals.calls)}
@@ -22,10 +25,20 @@ export function UsageSummary({ data }: { data: UsageResponse }) {
           label={t("usage.estimatedCost")}
           value={formatCost(data.totals.cost_usd)}
         />
-        <Metric
-          label={t("usage.todayTokens")}
-          value={formatNumber(data.today.total_tokens)}
-        />
+      </div>
+      <div className="text-muted-foreground mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs">
+        <span className="text-foreground font-medium">
+          {t("usage.todayLabel")}
+        </span>
+        <span>
+          {t("usage.calls")} {formatNumber(data.today.calls)}
+        </span>
+        <span>
+          {t("usage.tokens")} {formatNumber(data.today.total_tokens)}
+        </span>
+        <span>
+          {t("usage.cost")} {formatCost(data.today.cost_usd)}
+        </span>
       </div>
       {data.governance.daily_token_budget ? (
         <p className="text-muted-foreground mt-3 text-xs">
@@ -45,9 +58,11 @@ export function UsageSummary({ data }: { data: UsageResponse }) {
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="border-border/60 border-r px-4 py-5 first:pl-0 last:border-r-0">
+    <div className="min-w-0 py-4 min-[390px]:px-3 min-[390px]:first:pl-0 min-[390px]:last:pr-0">
       <div className="text-muted-foreground text-xs">{label}</div>
-      <div className="mt-2 text-2xl font-medium tracking-tight">{value}</div>
+      <div className="mt-1.5 truncate text-2xl font-medium tracking-tight">
+        {value}
+      </div>
     </div>
   )
 }

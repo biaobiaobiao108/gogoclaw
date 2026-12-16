@@ -3,81 +3,75 @@ import { useTranslation } from "react-i18next"
 
 import type { SkillSupportItem } from "@/api/skills"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+
+import { OriginBadge } from "./origin-badge"
+import { getOriginLabel, getSkillOriginKind } from "./origin-utils"
 
 interface SkillCardProps {
   skill: SkillSupportItem
+  showOrigin?: boolean
   onView: () => void
   onDelete: () => void
 }
 
-export function SkillCard({ skill, onView, onDelete }: SkillCardProps) {
+export function SkillCard({
+  skill,
+  showOrigin = true,
+  onView,
+  onDelete,
+}: SkillCardProps) {
   const { t } = useTranslation()
+  const origin = getSkillOriginKind(skill)
 
   return (
-    <Card
-      className="group border-border bg-card hover:bg-muted/15 hover:border-border/80 relative overflow-hidden rounded-lg border transition-colors"
-      size="sm"
-    >
-      <CardHeader className="pb-3">
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0 flex-1 space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <CardTitle className="text-base font-semibold tracking-tight">
-                {skill.name}
-              </CardTitle>
-              {skill.registry_name ? (
-                <span className="bg-muted text-muted-foreground inline-flex items-center rounded-sm px-2 py-0.5 text-[11px] font-medium">
-                  {skill.registry_name}
-                </span>
-              ) : null}
-            </div>
-            <CardDescription className="line-clamp-2 text-sm leading-relaxed">
-              {skill.description || t("pages.agent.skills.no_description")}
-            </CardDescription>
-          </div>
-          <div className="flex items-center gap-1 opacity-80 transition-opacity group-hover:opacity-100">
+    <article className="border-border/70 bg-card hover:border-border flex min-w-0 flex-col rounded-lg border p-4 transition-colors">
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+        <h3 className="text-foreground min-w-0 text-sm font-semibold break-words">
+          {skill.name}
+        </h3>
+        {showOrigin && (
+          <OriginBadge origin={origin} label={getOriginLabel(origin, t)} />
+        )}
+      </div>
+
+      <p className="text-muted-foreground mt-2 line-clamp-2 flex-1 text-sm leading-5">
+        {skill.description || t("pages.agent.skills.no_description")}
+      </p>
+
+      <div className="border-border/60 mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+        <div className="text-muted-foreground min-w-0 flex-1 text-xs">
+          {skill.registry_url ? (
+            <a
+              href={skill.registry_url}
+              target="_blank"
+              rel="noreferrer"
+              className="text-primary hover:text-primary block truncate hover:underline hover:underline-offset-4"
+              title={skill.registry_url}
+            >
+              {skill.registry_name || skill.registry_url}
+            </a>
+          ) : skill.registry_name ? (
+            <span className="block truncate">{skill.registry_name}</span>
+          ) : null}
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <Button variant="ghost" size="sm" onClick={onView}>
+            <IconFileInfo className="size-4" aria-hidden="true" />
+            {t("pages.agent.skills.view")}
+          </Button>
+          {skill.source === "workspace" ? (
             <Button
               variant="ghost"
-              size="icon-sm"
-              className="text-muted-foreground hover:bg-muted hover:text-foreground"
-              onClick={onView}
-              aria-label={t("pages.agent.skills.view")}
+              size="sm"
+              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+              onClick={onDelete}
             >
-              <IconFileInfo className="size-4" />
+              <IconTrash className="size-4" aria-hidden="true" />
+              {t("pages.agent.skills.delete")}
             </Button>
-            {skill.source === "workspace" ? (
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                onClick={onDelete}
-                aria-label={t("pages.agent.skills.delete")}
-              >
-                <IconTrash className="size-4" />
-              </Button>
-            ) : null}
-          </div>
+          ) : null}
         </div>
-      </CardHeader>
-      <CardContent>
-        {skill.registry_url ? (
-          <a
-            href={skill.registry_url}
-            target="_blank"
-            rel="noreferrer"
-            className="text-primary/80 hover:text-primary inline-flex items-center text-xs transition-colors hover:underline hover:underline-offset-4"
-          >
-            {skill.registry_url}
-          </a>
-        ) : null}
-      </CardContent>
-    </Card>
+      </div>
+    </article>
   )
 }

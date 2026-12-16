@@ -68,6 +68,7 @@ export function historyMetadataPatch(
     historyTurn: history.historyTurn,
     branches: history.branches ?? [],
     activeProjectId: history.projectId || undefined,
+    activeSessionProjectName: history.projectName || undefined,
   }
 }
 
@@ -84,6 +85,7 @@ export async function loadSessionHistory(
   contextUsage?: ContextUsage
   nextCursor?: string
   hasOlder: boolean
+  projectName?: string
   branches?: ChatBranchGroup[]
   projectId?: string
 }> {
@@ -209,6 +211,7 @@ export async function loadSessionHistory(
       })),
     })),
     projectId: detail.project_id,
+    projectName: detail.project_name,
   }
 }
 

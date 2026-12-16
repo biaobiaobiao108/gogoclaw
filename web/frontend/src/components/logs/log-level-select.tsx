@@ -67,6 +67,7 @@ export function LogLevelSelect() {
       })
       await queryClient.invalidateQueries({ queryKey: ["config"] })
       await refreshGatewayState({ force: true })
+      toast.success(t("pages.logs.log_level_updated"))
     } catch (error) {
       setLogLevel(previousLevel)
       toast.error(
@@ -81,6 +82,9 @@ export function LogLevelSelect() {
 
   return (
     <div className="flex items-center gap-2">
+      <span className="text-muted-foreground hidden text-xs sm:inline">
+        {t("pages.logs.log_level")}
+      </span>
       <Select
         value={logLevel}
         onValueChange={handleLogLevelChange}

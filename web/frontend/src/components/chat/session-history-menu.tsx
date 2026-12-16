@@ -14,7 +14,6 @@ import {
   IconSettings,
   IconTrash,
 } from "@tabler/icons-react"
-import { Link } from "@tanstack/react-router"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { useAtomValue } from "jotai"
 import { selectAtom } from "jotai/utils"
@@ -27,6 +26,7 @@ import {
   useRef,
   useState,
 } from "react"
+import { createPortal } from "react-dom"
 import { useTranslation } from "react-i18next"
 
 import type { ChatProject } from "@/api/projects"
@@ -67,6 +67,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
+import { useWorkspaceShell } from "@/components/workspace-shell"
 import { useIsHistorySheet } from "@/hooks/use-mobile"
 import { useSessionHistory } from "@/hooks/use-session-history"
 import { chatAtom } from "@/store/chat"
@@ -78,7 +79,6 @@ const pendingSessionIdAtom = selectAtom(
 )
 
 interface SessionHistoryMenuProps {
-  collapsed: boolean
   open: boolean
   activeSessionId: string
   onOpenChange: (open: boolean) => void
@@ -89,7 +89,6 @@ interface SessionHistoryMenuProps {
 }
 
 export const SessionHistoryMenu = memo(function SessionHistoryMenu({
-  collapsed,
   open,
   activeSessionId,
   onOpenChange,
@@ -100,6 +99,7 @@ export const SessionHistoryMenu = memo(function SessionHistoryMenu({
 }: SessionHistoryMenuProps) {
   const { t } = useTranslation()
   const pendingSessionId = useAtomValue(pendingSessionIdAtom)
+  const { chatHistorySlot, chatRailCollapsed, isChat } = useWorkspaceShell()
   const {
     projects,
     groups,
@@ -135,7 +135,9 @@ export const SessionHistoryMenu = memo(function SessionHistoryMenu({
   const [searchError, setSearchError] = useState(false)
   const isHistorySheet = useIsHistorySheet()
   const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null)
-  const visible = isHistorySheet ? open : !collapsed
+  const visible = isHistorySheet
+    ? open
+    : isChat && !chatRailCollapsed && chatHistorySlot !== null
   const treePositions = useRef<
     Record<string, { offset: number; key?: string; inset: number }>
   >({})
@@ -269,18 +271,11 @@ export const SessionHistoryMenu = memo(function SessionHistoryMenu({
   }
 
   const content = (
-    <div className="flex h-full min-h-0 flex-col gap-3 p-3">
-      <Link
-        to="/chat"
-        className="flex h-10 items-center gap-2.5 px-2 text-[17px] font-semibold"
-      >
-        <img className="size-7" src="/public/logo.svg" alt="" />
-        <span>GoGoClaw</span>
-      </Link>
+    <div className="flex h-full min-h-0 flex-col gap-2 p-2 pt-2">
       <Button
         type="button"
         variant="ghost"
-        className="h-10 justify-start rounded-lg px-3"
+        className="h-10 justify-start rounded-lg px-3 text-sm"
         onClick={onNewChat}
       >
         <IconPlus className="size-4" />
@@ -295,7 +290,7 @@ export const SessionHistoryMenu = memo(function SessionHistoryMenu({
             type="button"
             variant="ghost"
             size="icon-sm"
-            className="text-muted-foreground hover:text-foreground size-7"
+            className="text-muted-foreground hover:text-foreground size-8"
             onClick={() => setProjectSettings(null)}
             aria-label={t("chat.newProject")}
           >
@@ -305,7 +300,7 @@ export const SessionHistoryMenu = memo(function SessionHistoryMenu({
             type="button"
             variant="ghost"
             size="icon-sm"
-            className="text-muted-foreground hover:text-foreground size-7"
+            className="text-muted-foreground hover:text-foreground size-8"
             onClick={() => {
               setQuery("")
               onArchivedChange(!archived)
@@ -456,7 +451,7 @@ export const SessionHistoryMenu = memo(function SessionHistoryMenu({
                 >
                   <button
                     type="button"
-                    className="focus-visible:ring-ring flex min-h-10 min-w-0 flex-1 items-center gap-1.5 rounded-md px-2 text-left focus-visible:ring-2 focus-visible:outline-none"
+                    className="focus-visible:ring-ring flex min-h-10 min-w-0 flex-1 items-center gap-1.5 rounded-md px-2 text-left focus-visible:ring-2 focus-visible:outline-none [@media(pointer:coarse)]:min-h-11"
                     aria-expanded={expanded}
                     onClick={() => onToggleProject(row.groupKey)}
                   >
@@ -553,7 +548,7 @@ export const SessionHistoryMenu = memo(function SessionHistoryMenu({
                   aria-current={
                     session.id === activeSessionId ? "page" : undefined
                   }
-                  className="focus-visible:ring-ring flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-md py-2 pr-2 pl-9 text-left focus-visible:ring-2 focus-visible:outline-none"
+                  className="focus-visible:ring-ring flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-md py-2 pr-2 pl-9 text-left focus-visible:ring-2 focus-visible:outline-none [@media(pointer:coarse)]:min-h-11"
                   onClick={() => {
                     onSwitchSession(session.id, session.title)
                     onOpenChange(false)
@@ -667,25 +662,17 @@ export const SessionHistoryMenu = memo(function SessionHistoryMenu({
           </p>
         )}
       </nav>
-      <Link
-        to="/settings"
-        className="border-border text-foreground/82 hover:bg-secondary flex h-10 shrink-0 items-center gap-3 rounded-lg border-t px-3 text-sm transition-colors"
-      >
-        <IconSettings className="size-[18px]" stroke={1.7} aria-hidden="true" />
-        <span>{t("navigation.settings")}</span>
-      </Link>
     </div>
   )
 
+  const desktopPortal =
+    !isHistorySheet && chatHistorySlot
+      ? createPortal(content, chatHistorySlot)
+      : null
+
   return (
     <>
-      {!isHistorySheet && (
-        <aside
-          className={`bg-background hidden h-full w-[248px] shrink-0 ${collapsed ? "" : "md:block"}`}
-        >
-          {content}
-        </aside>
-      )}
+      {desktopPortal}
       <Sheet open={isHistorySheet && open} onOpenChange={onOpenChange}>
         <SheetContent
           side="left"

@@ -49,7 +49,10 @@ function getToolSupportMessage(
     return null
   }
   if (tool.reason_code) {
-    return `${t(`pages.agent.tools.reasons.${tool.reason_code}`)} ${t("pages.agent.skills.marketplace_status_enable_hint")}`
+    return `${t(
+      `pages.agent.tools.reasons.${tool.reason_code}`,
+      t("pages.agent.tools.reason_unknown"),
+    )} ${t("pages.agent.skills.marketplace_status_enable_hint")}`
   }
   return t("pages.agent.skills.marketplace_status_disabled")
 }

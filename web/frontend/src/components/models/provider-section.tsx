@@ -37,11 +37,11 @@ export function ProviderSection({
   const [open, setOpen] = useState(true)
 
   return (
-    <section className="space-y-3">
+    <section>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="hover:bg-muted/50 flex w-full items-center justify-between rounded-md py-2 text-left transition-colors"
+        className="hover:bg-muted/50 flex min-h-11 w-full items-center justify-between rounded-md px-1 py-2 text-left transition-colors"
         aria-expanded={open}
       >
         <div className="flex items-center gap-2">
@@ -49,7 +49,7 @@ export function ProviderSection({
           <span className="text-foreground text-sm font-semibold">
             {provider.label}
           </span>
-          <span className="text-muted-foreground font-mono text-[11px]">
+          <span className="text-muted-foreground text-xs">
             ({models.length})
           </span>
         </div>
@@ -62,7 +62,7 @@ export function ProviderSection({
       </button>
 
       {open && (
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        <div className="border-border/60 divide-border/60 border-t">
           {models.map((model) => (
             <ModelCard
               key={model.index}

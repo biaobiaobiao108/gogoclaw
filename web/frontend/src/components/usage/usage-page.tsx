@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next"
 
 import { getUsage, type UsageResponse } from "@/api/usage"
 import { PageHeader } from "@/components/page-header"
-import { Button } from "@/components/ui/button"
+import { SegmentedControl } from "@/components/ui/segmented-control"
 
 import { UsageBreakdownTable } from "./usage-breakdown-table"
 import { UsageDailyTrend } from "./usage-daily-trend"
@@ -49,26 +49,23 @@ export function UsagePage() {
 
   return (
     <div className="flex h-full flex-col">
-      <PageHeader title={t("navigation.usage")}>
-        <div className="flex items-center gap-0.5">
-          {ranges.map((range) => {
-            const label = t("usage.days", { count: range })
-            return (
-              <Button
-                key={range}
-                size="sm"
-                variant={days === range ? "secondary" : "ghost"}
-                className="h-8 min-w-8 px-2 sm:min-w-0 sm:px-2.5"
-                aria-label={label}
-                aria-pressed={days === range}
-                onClick={() => setDays(range)}
-              >
-                <span className="sm:hidden">{range}</span>
-                <span className="hidden sm:inline">{label}</span>
-              </Button>
-            )
-          })}
-        </div>
+      <PageHeader
+        title={t("navigation.usage")}
+        subtitle={
+          data
+            ? t("usage.dateRange", { from: data.from, to: data.to })
+            : undefined
+        }
+      >
+        <SegmentedControl
+          value={String(days)}
+          onChange={(value) => setDays(Number(value))}
+          ariaLabel={t("usage.rangeLabel")}
+          options={ranges.map((range) => ({
+            value: String(range),
+            label: t("usage.days", { count: range }),
+          }))}
+        />
       </PageHeader>
 
       <div className="flex-1 overflow-y-auto p-4 sm:p-8">

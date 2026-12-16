@@ -16,6 +16,7 @@ function isNearBottom(viewport: HTMLDivElement) {
 type LogsPanelProps = {
   logs: string[]
   wrapColumns: number
+  wrap: boolean
   contentRef: RefObject<HTMLDivElement | null>
   measureRef: RefObject<HTMLSpanElement | null>
 }
@@ -23,6 +24,7 @@ type LogsPanelProps = {
 export function LogsPanel({
   logs,
   wrapColumns,
+  wrap,
   contentRef,
   measureRef,
 }: LogsPanelProps) {
@@ -95,7 +97,11 @@ export function LogsPanel({
             </div>
           ) : (
             logs.map((log, index) => (
-              <AnsiLogLine key={index} line={log} wrapColumns={wrapColumns} />
+              <AnsiLogLine
+                key={index}
+                line={log}
+                wrapColumns={wrap ? wrapColumns : undefined}
+              />
             ))
           )}
         </div>

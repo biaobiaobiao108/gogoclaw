@@ -191,6 +191,7 @@ export interface ChatStoreState {
   activeSessionId: string
   pendingSessionId?: string
   activeSessionTitle?: string
+  activeSessionProjectName?: string
   activeProjectId?: string
   hasHydratedActiveSession: boolean
   isHistoryLoading: boolean
@@ -220,6 +221,9 @@ const DEFAULT_CHAT_STATE: ChatStoreState = {
 export const chatAtom = atom<ChatStoreState>(DEFAULT_CHAT_STATE)
 export const activeSessionTitleAtom = atom(
   (get) => get(chatAtom).activeSessionTitle,
+)
+export const activeSessionProjectNameAtom = atom(
+  (get) => get(chatAtom).activeSessionProjectName,
 )
 export const activeChatProjectIdAtom = atom(
   (get) => get(chatAtom).activeProjectId,

@@ -213,7 +213,7 @@ export const AssistantMessage = memo(function AssistantMessage({
                     "FILE"}
                 </span>
               </div>
-              <IconDownload className="text-muted-foreground h-3.5 w-3.5" />
+              <IconDownload className="text-muted-foreground size-4" />
             </a>
           ))}
         </div>
@@ -341,14 +341,14 @@ export function AssistantMessageActions({
       <Button
         variant="ghost"
         size="icon"
-        className="text-muted-foreground hover:text-foreground h-7 w-7 rounded-md opacity-100 transition-opacity focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+        className="text-muted-foreground hover:text-foreground size-8 rounded-md opacity-100 transition-opacity focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
         onClick={() => void copy(content)}
         aria-label={copyMessageLabel}
       >
         {isCopied ? (
-          <IconCheck className="text-success h-3.5 w-3.5" />
+          <IconCheck className="text-success size-4" />
         ) : (
-          <IconCopy className="h-3.5 w-3.5" />
+          <IconCopy className="size-4" />
         )}
       </Button>
 
@@ -358,27 +358,27 @@ export function AssistantMessageActions({
             variant="ghost"
             size="icon"
             className={cn(
-              "text-muted-foreground hover:text-foreground h-7 w-7 rounded-md",
+              "text-muted-foreground hover:text-foreground size-8 rounded-md",
               feedback === "up" && "bg-muted text-foreground",
             )}
             onClick={() => onFeedback("up")}
             aria-label={t("chat.feedbackUp")}
             aria-pressed={feedback === "up"}
           >
-            <IconThumbUp className="h-3.5 w-3.5" />
+            <IconThumbUp className="size-4" />
           </Button>
           <Button
             variant="ghost"
             size="icon"
             className={cn(
-              "text-muted-foreground hover:text-foreground h-7 w-7 rounded-md",
+              "text-muted-foreground hover:text-foreground size-8 rounded-md",
               feedback === "down" && "bg-muted text-foreground",
             )}
             onClick={() => onFeedback("down")}
             aria-label={t("chat.feedbackDown")}
             aria-pressed={feedback === "down"}
           >
-            <IconThumbDown className="h-3.5 w-3.5" />
+            <IconThumbDown className="size-4" />
           </Button>
         </>
       )}
@@ -386,12 +386,12 @@ export function AssistantMessageActions({
         <Button
           variant="ghost"
           size="icon"
-          className="text-muted-foreground hover:text-foreground h-7 w-7 rounded-md"
+          className="text-muted-foreground hover:text-foreground size-8 rounded-md"
           onClick={onRegenerate}
           disabled={actionsDisabled}
           aria-label={t("chat.regenerate")}
         >
-          <IconRefresh className="h-3.5 w-3.5" />
+          <IconRefresh className="size-4" />
         </Button>
       )}
 
@@ -403,7 +403,7 @@ export function AssistantMessageActions({
           <Button
             variant="ghost"
             size="icon"
-            className="h-7 w-7 rounded-md"
+            className="size-8 rounded-md"
             disabled={
               actionsDisabled ||
               branchSwitchPending ||
@@ -418,9 +418,9 @@ export function AssistantMessageActions({
             }}
             aria-label={t("chat.previousBranch")}
           >
-            <IconChevronLeft className="h-3.5 w-3.5" />
+            <IconChevronLeft className="size-4" />
           </Button>
-          <span className="min-w-8 text-center font-mono text-[11px] tabular-nums">
+          <span className="min-w-8 text-center font-mono text-xs tabular-nums">
             {Math.max(
               1,
               branchGroup.versions.findIndex(
@@ -433,7 +433,7 @@ export function AssistantMessageActions({
           <Button
             variant="ghost"
             size="icon"
-            className="h-7 w-7 rounded-md"
+            className="size-8 rounded-md"
             disabled={
               actionsDisabled ||
               branchSwitchPending ||
@@ -448,19 +448,19 @@ export function AssistantMessageActions({
             }}
             aria-label={t("chat.nextBranch")}
           >
-            <IconChevronRight className="h-3.5 w-3.5" />
+            <IconChevronRight className="size-4" />
           </Button>
         </div>
       )}
 
       {modelName && (
-        <span className="text-muted-foreground/50 font-mono text-[11px] opacity-0 transition-opacity group-hover:opacity-100">
+        <span className="text-muted-foreground font-mono text-xs">
           {modelName}
         </span>
       )}
 
       {formattedTimestamp && (
-        <span className="text-muted-foreground/40 text-[11px] opacity-0 transition-opacity group-hover:opacity-100">
+        <span className="text-muted-foreground text-xs">
           {formattedTimestamp}
         </span>
       )}

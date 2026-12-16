@@ -1,5 +1,4 @@
 import {
-  IconArrowsSort,
   IconDatabase,
   IconLoader2,
   IconPlus,
@@ -24,9 +23,9 @@ import {
   type ModelReferenceRename,
   updateDefaultChain,
 } from "@/api/models"
-import { ConfigChangeNotice } from "@/components/config-change-notice"
 import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
+import { StickyActionBar } from "@/components/ui/sticky-action-bar"
 import { showSaveSuccessOrRestartToast } from "@/lib/restart-required"
 import { refreshGatewayState } from "@/store/gateway"
 
@@ -464,48 +463,29 @@ export function ModelsPage() {
   return (
     <div className="flex h-full flex-col">
       <PageHeader title={t("navigation.models")}>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             size="sm"
             variant="outline"
-            onClick={() => setDefaultChainOpen(true)}
-            aria-label={t("models.defaultChain.button")}
-            disabled={
-              savingChain ||
-              modelUpdatePending ||
-              (models.length === 0 && !defaultModelDraft)
-            }
-          >
-            <IconArrowsSort className="size-4" />
-            <span className="hidden sm:inline">
-              {t("models.defaultChain.button")}
-            </span>
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
+            className="gap-1.5"
             onClick={() => setCatalogOpen(true)}
-            aria-label={t("models.catalog.button")}
             disabled={
               savingChain || modelUpdatePending || providerOptions.length === 0
             }
           >
             <IconDatabase className="size-4" />
-            <span className="hidden sm:inline">
-              {t("models.catalog.button")}
-            </span>
+            {t("models.catalog.button")}
           </Button>
           <Button
             size="sm"
-            variant="outline"
+            className="gap-1.5"
             onClick={openAddSheet}
-            aria-label={t("models.add.button")}
             disabled={
               savingChain || modelUpdatePending || providerOptions.length === 0
             }
           >
             <IconPlus className="size-4" />
-            <span className="hidden sm:inline">{t("models.add.button")}</span>
+            {t("models.add.button")}
           </Button>
         </div>
       </PageHeader>
@@ -725,32 +705,31 @@ export function ModelsPage() {
       />
 
       {chainDirty && (
-        <div className="border-border/70 bg-background/95 supports-backdrop-filter:bg-background/80 shrink-0 border-t px-4 py-3 shadow-[0_-12px_30px_rgba(15,23,42,0.10)] backdrop-blur">
-          <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex-1">
-              <ConfigChangeNotice
-                kind="save"
-                title={t("common.saveChangesTitle")}
-                description={t("models.defaultChain.unsaved")}
-              />
-            </div>
-            <div className="flex items-center justify-end gap-2">
-              <Button
-                variant="outline"
-                onClick={handleResetChain}
-                disabled={savingChain || modelUpdatePending}
-              >
-                {t("common.reset")}
-              </Button>
-              <Button
-                onClick={handleSaveChain}
-                disabled={savingChain || modelUpdatePending}
-              >
-                {savingChain ? t("common.saving") : t("common.save")}
-              </Button>
-            </div>
+        <StickyActionBar>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium">
+              {t("common.saveChangesTitle")}
+            </p>
+            <p className="text-muted-foreground text-xs">
+              {t("models.defaultChain.unsaved")}
+            </p>
           </div>
-        </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={handleResetChain}
+              disabled={savingChain || modelUpdatePending}
+            >
+              {t("common.reset")}
+            </Button>
+            <Button
+              onClick={handleSaveChain}
+              disabled={savingChain || modelUpdatePending}
+            >
+              {savingChain ? t("common.saving") : t("common.save")}
+            </Button>
+          </div>
+        </StickyActionBar>
       )}
     </div>
   )

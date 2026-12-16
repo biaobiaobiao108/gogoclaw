@@ -11,7 +11,6 @@ import { FilterBar } from "./filter-bar"
 import { ImportDialog } from "./import-dialog"
 import { PageSkeleton } from "./page-skeleton"
 import { SkillsList } from "./skills-list"
-import { Stats } from "./stats"
 import { useSkillsPage } from "./use-skills-page"
 
 export function SkillsPage() {
@@ -29,7 +28,6 @@ export function SkillsPage() {
     skillPendingDelete,
     availableOrigins,
     groupedSkills,
-    stats,
     sortedSkills,
     hasActiveFilters,
     importInputRef,
@@ -99,9 +97,7 @@ export function SkillsPage() {
             </div>
           ) : (
             <section className="space-y-3">
-              <Stats stats={stats} />
-
-              <div className="flex flex-col gap-4 py-3">
+              <div className="flex flex-col gap-4 pb-3">
                 <FilterBar
                   searchQuery={searchQuery}
                   sourceFilter={sourceFilter}

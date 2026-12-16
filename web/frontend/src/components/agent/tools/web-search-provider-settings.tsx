@@ -54,7 +54,7 @@ export function WebSearchProviderSettings({
         {t("pages.agent.tools.web_search.providers_config", "Integrations")}
       </h3>
 
-      <div className="bg-card border-border divide-border divide-y overflow-hidden rounded-lg border">
+      <div className="border-border/60 divide-border/60 border-y">
         {Object.entries(settings).map(([providerId, providerSettings]) => (
           <ProviderCard
             key={providerId}
@@ -114,7 +114,7 @@ function ProviderCard({
         isExpanded ? "bg-muted/5" : "hover:bg-muted/20",
       )}
     >
-      <div className="flex items-center justify-between gap-4 p-5">
+      <div className="flex items-center justify-between gap-4 py-3">
         <button
           type="button"
           className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 text-left select-none"
@@ -130,16 +130,16 @@ function ProviderCard({
           >
             <IconChevronDown className="size-[18px]" />
           </div>
-          <div className="flex items-center gap-3">
-            <span className="text-foreground/90 text-[15px] font-semibold tracking-tight">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-foreground text-sm font-medium">
               {providerLabel}
             </span>
             {settings.enabled ? (
-              <span className="bg-success/10 text-success inline-block rounded-sm px-2 py-0.5 text-[11px] font-medium">
+              <span className="bg-success/10 text-success inline-block rounded-sm px-2 py-0.5 text-xs font-medium">
                 {t("pages.agent.tools.filter.enabled", "Enabled")}
               </span>
             ) : (
-              <span className="bg-muted text-muted-foreground inline-block rounded-sm px-2 py-0.5 text-[11px] font-medium">
+              <span className="bg-muted text-muted-foreground inline-block rounded-sm px-2 py-0.5 text-xs font-medium">
                 {t("pages.agent.tools.filter.disabled", "Disabled")}
               </span>
             )}
@@ -170,9 +170,9 @@ function ProviderCard({
       {isExpanded && (
         <div
           id={`web-search-provider-${providerId}`}
-          className="animate-in fade-in slide-in-from-top-1 border-border/10 border-t px-6 pt-1 pb-6 duration-200"
+          className="border-border/60 border-t px-4 pt-4 pb-5 sm:px-6"
         >
-          <div className="ml-8 flex max-w-xl flex-col gap-5">
+          <div className="flex max-w-xl flex-col gap-4 sm:ml-8">
             <ProviderField
               label={t(
                 "pages.agent.tools.web_search.max_results",

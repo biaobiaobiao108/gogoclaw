@@ -1,6 +1,6 @@
-import { IconLayoutSidebar, IconLoader2 } from "@tabler/icons-react"
+import { IconLayoutSidebar, IconLoader2, IconSearch } from "@tabler/icons-react"
 import { Link } from "@tanstack/react-router"
-import { useAtom } from "jotai"
+import { useAtom, useAtomValue } from "jotai"
 import {
   type ChangeEvent,
   type ClipboardEvent,
@@ -24,6 +24,7 @@ import { getCachedUploadLimit } from "@/components/chat/chat-upload-limit"
 import { ModelSelector } from "@/components/chat/model-selector"
 import { SessionHistoryMenu } from "@/components/chat/session-history-menu"
 import { Button } from "@/components/ui/button"
+import { useWorkspaceShell } from "@/components/workspace-shell"
 import {
   retryChatMessage,
   saveMessageFeedback,
@@ -45,7 +46,12 @@ import { useGateway } from "@/hooks/use-gateway"
 import { useIsHistorySheet } from "@/hooks/use-mobile"
 import { usePicoChat } from "@/hooks/use-pico-chat"
 import { isFirstUse, setFirstUse } from "@/lib/first-use"
-import { type ChatDraft, chatDraftsAtom } from "@/store/chat"
+import {
+  activeSessionProjectNameAtom,
+  activeSessionTitleAtom,
+  type ChatDraft,
+  chatDraftsAtom,
+} from "@/store/chat"
 import type { ChatAttachment, ChatMessage } from "@/store/chat"
 
 import {
@@ -60,6 +66,10 @@ export function ChatPage() {
   const chatColumnRef = useRef<HTMLDivElement>(null)
   const chatDockRef = useRef<HTMLDivElement>(null)
   const isHistorySheet = useIsHistorySheet()
+  const { chatRailCollapsed, toggleChatRail, openCommandPalette } =
+    useWorkspaceShell()
+  const activeSessionTitle = useAtomValue(activeSessionTitleAtom)
+  const activeSessionProjectName = useAtomValue(activeSessionProjectNameAtom)
 
   useEffect(() => {
     const column = chatColumnRef.current
@@ -129,29 +139,12 @@ export function ChatPage() {
   }
 
   const [historyOpen, setHistoryOpen] = useState(false)
-  const [historyCollapsed, setHistoryCollapsed] = useState(() => {
-    try {
-      return localStorage.getItem("gogoclaw:chat-history-collapsed") === "true"
-    } catch {
-      return false
-    }
-  })
   const [drafts, setDrafts] = useAtom(chatDraftsAtom)
   const [isDragActive, setIsDragActive] = useState(false)
   const [maxAttachmentSize, setMaxAttachmentSize] = useState(
     () => 20 * 1024 * 1024,
   )
   const composerTextareaRef = useRef<HTMLTextAreaElement>(null)
-
-  const toggleHistoryCollapsed = useCallback(() => {
-    setHistoryCollapsed((prev) => {
-      const next = !prev
-      try {
-        localStorage.setItem("gogoclaw:chat-history-collapsed", String(next))
-      } catch {}
-      return next
-    })
-  }, [])
 
   const messageActionsDisabled = Boolean(
     activeTurn || isTyping || isBranchSwitching,
@@ -618,7 +611,6 @@ export function ChatPage() {
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <SessionHistoryMenu
           activeSessionId={activeSessionId}
-          collapsed={historyCollapsed}
           open={historyOpen}
           onOpenChange={setHistoryOpen}
           onSwitchSession={switchSession}
@@ -636,10 +628,10 @@ export function ChatPage() {
               size="icon"
               className="text-muted-foreground"
               aria-label={t("chat.history")}
-              aria-expanded={isHistorySheet ? historyOpen : !historyCollapsed}
+              aria-expanded={isHistorySheet ? historyOpen : !chatRailCollapsed}
               onClick={() => {
-                if (!isHistorySheet) toggleHistoryCollapsed()
-                else setHistoryOpen(true)
+                if (isHistorySheet) setHistoryOpen(true)
+                else toggleChatRail()
               }}
             >
               {isHistorySheet && pendingSessionId ? (
@@ -648,7 +640,35 @@ export function ChatPage() {
                 <IconLayoutSidebar className="size-4" />
               )}
             </Button>
-            <div className="ml-auto">
+            <div className="flex min-w-0 flex-1 items-center gap-2 pl-1">
+              {activeSessionProjectName && (
+                <>
+                  <span className="text-muted-foreground hidden max-w-[35%] truncate text-xs sm:inline">
+                    {activeSessionProjectName}
+                  </span>
+                  <span
+                    className="text-muted-foreground hidden text-xs sm:inline"
+                    aria-hidden="true"
+                  >
+                    /
+                  </span>
+                </>
+              )}
+              <span className="text-foreground min-w-0 truncate text-sm font-medium">
+                {activeSessionTitle || t("chat.newChat")}
+              </span>
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="text-muted-foreground shrink-0 md:hidden"
+              onClick={openCommandPalette}
+              aria-label={t("commandPalette.open")}
+              title={t("commandPalette.open")}
+            >
+              <IconSearch className="size-4" aria-hidden="true" />
+            </Button>
+            <div className="shrink-0">
               {hasAvailableModels && (
                 <ModelSelector
                   defaultModelName={defaultModelName}

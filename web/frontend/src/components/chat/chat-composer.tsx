@@ -247,7 +247,7 @@ export function ChatComposer({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="text-muted-foreground hover:text-foreground size-8 rounded-full"
+                className="text-muted-foreground hover:text-foreground rounded-full"
                 onClick={onAddAttachments}
                 disabled={!canInput}
                 aria-label={t("chat.attachFile")}
@@ -258,7 +258,9 @@ export function ChatComposer({
 
             <div className="flex items-center gap-2">
               <label className="text-muted-foreground flex items-center gap-1.5 text-xs">
-                <span className="sr-only">{t("chat.thinkingLevel")}</span>
+                <span className="whitespace-nowrap">
+                  {t("chat.thinkingLevel")}
+                </span>
                 <select
                   value={thinkingLevel}
                   onChange={(event) =>
@@ -294,7 +296,7 @@ export function ChatComposer({
                   type="button"
                   disabled
                   aria-label={t("chat.sendMessage")}
-                  className="bg-muted text-muted-foreground/35 flex size-8 cursor-not-allowed items-center justify-center rounded-full"
+                  className="bg-muted text-muted-foreground/35 flex size-8 cursor-not-allowed items-center justify-center rounded-full [@media(pointer:coarse)]:size-11"
                 >
                   <IconArrowUp className="size-4 stroke-[2.5]" />
                 </button>
@@ -304,7 +306,7 @@ export function ChatComposer({
                     type="button"
                     onClick={onStop}
                     className={cn(
-                      "flex size-8 items-center justify-center rounded-full",
+                      "flex size-8 items-center justify-center rounded-full [@media(pointer:coarse)]:size-11",
                       canSend
                         ? "bg-muted hover:bg-secondary text-foreground cursor-pointer"
                         : "bg-primary text-primary-foreground hover:bg-primary/88",
@@ -318,7 +320,7 @@ export function ChatComposer({
                       type="button"
                       onClick={onSend}
                       aria-label={t("chat.steeringInstruction")}
-                      className="bg-primary text-primary-foreground hover:bg-primary/88 flex size-8 cursor-pointer items-center justify-center rounded-full"
+                      className="bg-primary text-primary-foreground hover:bg-primary/88 flex size-8 cursor-pointer items-center justify-center rounded-full [@media(pointer:coarse)]:size-11"
                     >
                       <IconArrowUp className="size-4 stroke-[2.5]" />
                     </button>
@@ -331,7 +333,7 @@ export function ChatComposer({
                   disabled={!canSend}
                   aria-label={t("chat.sendMessage")}
                   className={cn(
-                    "flex size-8 items-center justify-center rounded-full",
+                    "flex size-8 items-center justify-center rounded-full [@media(pointer:coarse)]:size-11",
                     canSend
                       ? "bg-primary text-primary-foreground hover:bg-primary/88 cursor-pointer"
                       : "bg-muted text-muted-foreground/35 cursor-not-allowed",

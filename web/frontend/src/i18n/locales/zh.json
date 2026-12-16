@@ -73,9 +73,20 @@
     "deliveryStatus": {
       "queued": "等待发送",
       "dispatching": "正在发送",
+      "streaming": "正在发送",
+      "delivered_to_bus": "已交给频道",
       "acknowledged": "平台已接收",
+      "delivered_by_tool": "已由工具发送",
+      "failed": "发送失败",
       "dead_letter": "投递失败",
       "delivery_unknown": "平台接收状态未知"
+    },
+    "role": {
+      "user": "用户",
+      "assistant": "助手",
+      "system": "系统",
+      "tool": "工具",
+      "other": "其他"
     },
     "reasoning": "思考过程",
     "toolCall": "工具调用",
@@ -83,14 +94,20 @@
     "media": "媒体",
     "stopRuntime": "请先停止正在运行的 Gateway 或命令行 Agent，再删除会话。",
     "title": "会话管理",
+    "subtitle": "来自渠道与其他入口的会话",
     "refresh": "刷新",
     "search": "搜索渠道、用户或会话 ID",
     "loading": "正在加载…",
     "empty": "没有找到会话",
+    "emptyDescription": "来自渠道和其他入口的会话会显示在这里。",
+    "loadError": "加载会话失败",
+    "clearSearch": "清空搜索",
+    "backToList": "返回会话列表",
     "unknown": "未知渠道",
     "messages_one": "{{count}} 条消息",
     "messages_other": "{{count}} 条消息",
     "select": "选择一个会话查看历史",
+    "selectDescription": "选择左侧会话查看消息记录。",
     "delete": "删除",
     "older": "加载更早的消息",
     "more": "加载更多会话",
@@ -100,11 +117,13 @@
     "cancel": "取消"
   },
   "navigation": {
+    "primary_nav": "主导航",
+    "secondary_nav": "分区导航",
     "chat": "对话",
     "model_group": "模型",
     "models": "模型",
     "agent_group": "智能体",
-    "hub": "Hub",
+    "hub": "技能市场",
     "skills": "技能",
     "tools": "工具",
     "services": "服务",
@@ -116,10 +135,31 @@
     "usage": "用量与成本",
     "sessions": "会话",
     "runs": "运行",
+    "capabilities": "能力",
+    "channels": "渠道",
     "settings": "设置",
     "general": "通用",
     "overview": "概览",
+    "runOverview": "运行概览",
+    "system_config": "系统配置",
     "system": "系统"
+  },
+  "commandPalette": {
+    "trigger": "搜索",
+    "open": "搜索页面、会话和操作",
+    "title": "命令菜单",
+    "description": "跳转页面、切换会话或执行操作。",
+    "placeholder": "搜索页面、会话和操作…",
+    "pages": "页面",
+    "actions": "操作",
+    "sessions": "会话",
+    "newChat": "开始新对话",
+    "toggleTheme": "切换浅色与深色主题",
+    "loadingSessions": "正在加载会话…",
+    "noSessions": "没有匹配的会话",
+    "sessionLoadError": "会话加载失败",
+    "noResults": "没有匹配的页面或操作",
+    "shortcut": "{{keys}}"
   },
   "usage": {
     "days_one": "{{count}} 天",
@@ -143,6 +183,10 @@
     "loading": "正在加载用量数据",
     "retry": "重试",
     "loadError": "用量数据加载失败",
+    "dateRange": "{{from}} 至 {{to}}",
+    "rangeLabel": "时间范围",
+    "periodLabel": "区间合计",
+    "todayLabel": "今日",
     "budgetStatus": "今日已使用 {{used}} / {{limit}} Token，超出限制时{{mode}}。",
     "trendRow": "{{day}}，{{tokens}} Token"
   },
@@ -166,8 +210,50 @@
     "errorMismatch": "两次输入的密码不一致。",
     "errorNetwork": "网络错误，请重试。"
   },
+  "settings": {
+    "appearance": "外观",
+    "theme": "主题",
+    "themeLight": "浅色",
+    "themeDark": "深色",
+    "language": "语言",
+    "languageLabel": "界面语言",
+    "documentation": "文档",
+    "openDocs": "打开文档",
+    "account": "账户",
+    "accountHint": "退出当前控制台会话，需要重新输入密码才能访问。"
+  },
+  "runtime": {
+    "gateway": "Gateway",
+    "configuration": "配置状态",
+    "details": "运行信息",
+    "recentLogs": "最近日志",
+    "viewAllLogs": "查看全部日志",
+    "pid": "进程 PID",
+    "defaultModel": "默认模型",
+    "runningModel": "启动时模型",
+    "version": "版本",
+    "build": "构建信息",
+    "noDefaultModel": "未配置默认模型",
+    "configureModels": "配置模型",
+    "noLogs": "暂无日志",
+    "readiness": "就绪状态",
+    "ready": "就绪",
+    "notReady": "未就绪",
+    "unavailable": "服务不可用",
+    "checks": "检查项",
+    "noChecks": "没有额外的就绪检查项。",
+    "restartTitle": "重新启动 Gateway？",
+    "restartDescription": "重新启动会中断正在进行的任务。",
+    "restartConfirm": "重新启动",
+    "checkStatus": {
+      "ok": "正常",
+      "fail": "失败",
+      "warn": "注意",
+      "unknown": "未知"
+    }
+  },
   "chat": {
-    "welcome": "今天想做什么？",
+    "welcome": "今天要处理什么？",
     "placeholder": "描述任务或提出问题…",
     "disabledPlaceholder": {
       "gatewayUnknown": "无法对话：网关状态仍在检测中。请稍候重试，如仍无效请刷新页面或重启 Launcher。",
@@ -408,20 +494,20 @@
     "composerDisclaimer": "GoGoClaw 可能会产生错误，请核对重要信息。",
     "promptExamples": [
       {
-        "category": "自媒体",
-        "prompt": "盘点这周值得做的中文互联网选题，先给我 5 个方向"
+        "category": "工作区",
+        "prompt": "检查这个项目今天的改动，列出风险最高的 3 个问题"
       },
       {
-        "category": "写稿",
-        "prompt": "把这份资料整理成一篇 3000 字左右的口播初稿"
+        "category": "运维",
+        "prompt": "总结 Gateway 最近的错误日志，告诉我下一步该检查什么"
       },
       {
-        "category": "生活",
-        "prompt": "提醒我今晚 9 点检查明天要发的内容"
+        "category": "自动化",
+        "prompt": "帮我配置一个每天 9 点执行的提醒任务"
       },
       {
-        "category": "核查",
-        "prompt": "查一下这条消息是否属实，并给我可靠来源"
+        "category": "检索",
+        "prompt": "搜索并核实这条说法，给出可靠来源"
       }
     ]
   },
@@ -789,11 +875,29 @@
     },
     "page": {
       "docLink": "配置文档",
+      "backToList": "返回渠道列表",
+      "switchChannel": "切换渠道",
       "enableLabel": "启用频道",
       "notFound": "未找到频道 {{name}}。",
       "saveError": "保存频道配置失败，请重试。",
       "savePrompt": "保存后，频道连接会按新配置重新加载。",
       "saveSuccess": "频道配置已保存。"
+    },
+    "list": {
+      "enabled": "已启用",
+      "disabled": "未启用",
+      "loadError": "加载渠道失败",
+      "empty": "没有可用渠道",
+      "emptyDescription": "当前版本没有可配置的消息渠道。",
+      "description": {
+        "default": "连接外部消息渠道",
+        "pico": "控制台内置的 Pico 会话入口",
+        "telegram": "通过 Telegram 机器人收发消息",
+        "discord": "通过 Discord 机器人收发消息",
+        "feishu": "通过飞书机器人收发消息",
+        "weixin": "绑定个人微信收发消息",
+        "qq": "通过 QQ 机器人收发消息"
+      }
     },
     "validation": {
       "requiredField": "此字段为必填项。"
@@ -846,6 +950,7 @@
           "grouped": "分组布局",
           "grid": "网格布局"
         },
+        "layout_label": "布局",
         "dropzone_title": "导入到工作区",
         "dropzone_description": "将技能文件拖到这里，或从本地选择一个文件。",
         "dropzone_label": "将技能文件拖到这里",
@@ -855,6 +960,7 @@
         "marketplace_description": "搜索第三方技能源，并将技能安装到当前工作区",
         "marketplace_search_placeholder": "搜索 GitHub、Docker、数据库等技能",
         "marketplace_search_action": "搜索",
+        "marketplace_searching": "搜索中…",
         "marketplace_search_status": "搜索状态",
         "marketplace_install_status": "安装状态",
         "marketplace_notice_title": "安全提示",
@@ -871,8 +977,13 @@
         "marketplace_view_installed": "查看本地技能",
         "marketplace_installed_hint": "该技能已在当前工作区中可用，名称为「{{name}}」。",
         "marketplace_empty_results": "没有找到与“{{query}}”匹配的可安装技能。",
+        "marketplace_empty_title": "没有匹配的技能",
         "marketplace_idle": "输入一个关键词，搜索可安装的第三方技能。",
         "marketplace_unavailable": "当前无法使用技能搜索，请检查 Skills 相关工具配置。",
+        "marketplace_unavailable_title": "技能搜索不可用",
+        "marketplace_open_tools": "打开工具设置",
+        "marketplace_load_more": "加载更多技能",
+        "marketplace_retry": "重试搜索",
         "sort": {
           "name_asc": "名称（A-Z）",
           "name_desc": "名称（Z-A）",
@@ -883,9 +994,6 @@
           "builtin": "内置",
           "third_party": "第三方",
           "manual": "手动导入"
-        },
-        "summary": {
-          "total": "技能总数"
         },
         "detail_tabs": {
           "preview": "预览",
@@ -919,6 +1027,7 @@
           "blocked": "被阻塞"
         },
         "empty": "当前没有可用工具。",
+        "reason_unknown": "当前环境无法使用此工具。",
         "enable_success": "工具已启用。",
         "disable_success": "工具已禁用。",
         "toggle_error": "更新工具状态失败。",
@@ -956,6 +1065,7 @@
           "load_error": "加载 Web Search 配置失败。",
           "save": "保存更改",
           "open_settings": "打开设置",
+          "configure": "配置搜索",
           "save_success": "设置保存成功。",
           "save_error": "保存设置失败。",
           "provider": "首选服务",
@@ -973,6 +1083,12 @@
           "model": "模型",
           "model_placeholder": "服务商要求的模型名称",
           "none": "未配置"
+        },
+        "access": {
+          "allowed": "已允许",
+          "approval": "需要批准",
+          "blocked": "不可用",
+          "disabled": "已禁用"
         },
         "status": {
           "enabled": "已启用",
@@ -1090,9 +1206,7 @@
       "heartbeat_enabled": "心跳开关",
       "heartbeat_enabled_hint": "按间隔发送系统心跳",
       "heartbeat_interval": "心跳间隔（分钟）",
-      "heartbeat_interval_hint": "两次心跳发送之间的分钟间隔",
       "devices_enabled": "启用设备功能",
-      "devices_enabled_hint": "启用与本机硬件设备相关的能力",
       "monitor_usb": "监听 USB",
       "monitor_usb_hint": "在启用设备功能时，监听 USB 插拔事件",
       "server_port": "服务端口",
@@ -1104,10 +1218,8 @@
       "dashboard_current_password_hint": "修改登录密码前需要验证当前密码",
       "dashboard_current_password_placeholder": "输入当前登录密码",
       "dashboard_current_password_required": "请输入当前登录密码",
-      "dashboard_password_hint": "设置新的登录密码",
       "dashboard_password_placeholder": "至少 8 个字符",
       "dashboard_password_confirm": "确认新密码",
-      "dashboard_password_confirm_hint": "再次输入新的登录密码",
       "dashboard_password_confirm_placeholder": "再次输入密码",
       "dashboard_password_required": "请输入并确认新的登录密码",
       "dashboard_password_mismatch": "两次输入的登录密码不一致",
@@ -1172,9 +1284,7 @@
       "evolution_status_rolled_back": "已回滚",
       "mcp_section_hint": "通过可视化界面配置 MCP 服务器，无需手动编辑 config.json",
       "mcp_enabled": "启用 MCP",
-      "mcp_enabled_hint": "开启或关闭 MCP 服务集成",
       "mcp_servers": "MCP 服务器",
-      "mcp_servers_hint": "添加、编辑或删除 MCP 服务器",
       "mcp_server_new": "新 MCP 服务器",
       "mcp_server_add": "添加服务器",
       "mcp_server_remove": "移除",
@@ -1220,8 +1330,15 @@
     },
     "logs": {
       "log_level_error": "更新日志等级失败。",
+      "log_level_updated": "日志等级已更新。",
       "log_level": "日志等级",
+      "wrap": "自动换行",
+      "copy": "复制日志",
+      "copied": "已复制",
       "clear": "清空日志",
+      "clear_title": "清空全部日志？",
+      "clear_description": "当前 Gateway 运行期间记录的日志会被清空，此操作无法撤销。",
+      "clear_confirm": "清空日志",
       "empty": "等待日志中..."
     },
     "usage": {

@@ -22,6 +22,7 @@ Light is the default. The dark rail stays distinct from the canvas in both theme
 | Selected area | `#ececec` | `#303030` | Active navigation |
 | Focus | `#3867e8` | `#8aa8ff` | Keyboard focus and links |
 | Signal | `#f06b55` | `#f06b44` | User messages and intervention |
+| Signal text | `#201512` | `#1b120f` | Text on signal surfaces |
 | Success | `#26734d` | `#69b88d` | Healthy state |
 | Warning | `#9a5a12` | `#dca34a` | Recoverable attention |
 | Destructive | `#bd352f` | `#f0786e` | Failure and destructive action |
@@ -45,11 +46,11 @@ Use conventional casing. Do not use tracked uppercase labels, editorial serif he
 
 - Base step: 4px. Closed set: 0, 4, 8, 12, 16, 20, 24, 32, 48, 64.
 - Conversation history sidebar: 248px desktop. It becomes an accessible sheet below the desktop breakpoint.
-- Other workspaces use a 248px app sidebar on desktop and bottom navigation below 768px.
-- Settings and Runs use one horizontal secondary navigation strip above the page header.
+- All workspaces share a 248px rail on desktop and five-item bottom navigation below 768px.
+- Sections with secondary pages nest those links in the desktop rail and show a horizontal strip above the page header on mobile.
 - Workspace header: 64px. Screen padding: 16px mobile, 24px tablet, 32px desktop.
 - Reading column: 768px. Form column: 896px. Operational lists fill available width.
-- Controls: 32px compact, 36px standard, 44px touch-preferred.
+- Controls: 32px compact, 36px standard, and at least 44px on coarse pointers.
 - Supported matrix: 320x800, 375x812, 768x1024, 1024x768, 1280x800, 1440x900, 1920x1080; 100%, 150%, and 200% zoom.
 - Controls use 4px radii. Popovers and dialogs use 8px. User messages use 22px and the composer uses 28px.
 - Use 1px borders. Shadows belong only to overlays. Hover changes color and boundary, never elevation.
@@ -57,9 +58,13 @@ Use conventional casing. Do not use tracked uppercase labels, editorial serif he
 
 ## Shell And Navigation
 
-The Chat route uses conversation history as its full-height sidebar. It contains the brand, New Chat, search, projects, conversations, and account-level Settings entry. Other routes use the app sidebar for Sessions, Runs, and Settings. Settings owns Models, Channels, Agent capabilities, General, and System configuration. Runs owns Overview, Logs, and Usage. There is no global top bar.
+The desktop shell has one 248px rail with five primary destinations: Chat, Sessions, Runs, Capabilities, and Settings. Runs owns Overview, Logs, and Usage. Capabilities owns Tools, Skills, and Skill Hub. Settings owns General, Models, Channels, and System configuration. The current section's secondary links appear nested under its primary item. The command palette trigger sits at the rail footer.
 
-Chat has no title bar. History stays in the left sidebar, model choice sits at the top right, and the conversation begins immediately. Other workspaces have one functional header for the current page and save state. Theme, language, documentation, logout, and gateway controls live in Settings, General, or Runs.
+Below 768px, a fixed 60px bottom navigation keeps all five primary destinations visible. Sections with secondary pages show a 48px horizontal strip above the page header. Chat uses its conversation header instead.
+
+Chat has no title bar. Conversation history occupies the desktop rail between primary navigation and the command palette trigger; the header can collapse that rail. On mobile, history opens as a sheet from the header. Model choice sits at the top right and the conversation begins immediately. Other workspaces have one functional header for the title, actions, and save state. Theme, language, documentation, logout, and gateway controls live in Settings, General, or Runs.
+
+The command palette opens from the rail footer, mobile headers, or Ctrl/Cmd+K. It navigates pages, switches sessions, starts a new chat, and toggles the theme. Ctrl/Cmd+Shift+O starts a new chat.
 
 Navigation shows no status decoration while the gateway is healthy. Stopped, starting, failed, or restart-required states appear with text and open Runs. Chat remains usable for reading when the gateway is stopped and explains how to start it.
 
@@ -68,7 +73,7 @@ History belongs to Chat and remains separate from primary navigation. Projects a
 ## Components
 
 - Use existing shadcn/Radix primitives and Tabler icons. Rebuild their appearance through shared components; do not redraw standard icons.
-- Operational sections are separated by space and rules, not a border around every group. Cards are not the default page container.
+- Operational sections are separated by space and rules, not a border around every group. Models, tools, and marketplace results use full-width ruled rows; skill collections may use a 1/2/3-column card grid.
 - Buttons, fields, selects, tabs, menus, dialogs, skeletons, and empty states use the same control sizes and radii. Icon-only controls require an accessible name.
 - Settings use persistent labels, aligned control columns, and a maximum width of 896px. Hints appear only for limits, formats, consequences, or recovery.
 - Chat uses an open assistant canvas and compact right-aligned coral user messages. The rounded composer and reading column share an edge. Process steps stay inline with their reply. Approvals and recovery controls render next to the affected turn.
@@ -78,10 +83,10 @@ History belongs to Chat and remains separate from primary navigation. Projects a
 
 ## Motion
 
-- Press: visible response within 90ms, 2px travel, scale near 0.97, and a subtle pointer-origin fill.
+- Press: visible response within 90ms, 1px travel, scale 0.98, and a subtle pointer-origin fill.
 - State and focus: 140ms ease-out. Menus and sheets: 180ms standard easing. Large surfaces: 220ms.
-- Return: 420ms lightly overshooting spring.
-- Motion identifies feedback, causality, orientation, value change, or real activity. Do not use ambient motion or decorative entrance reveals.
+- Return: 180ms standard easing without overshoot.
+- Motion identifies feedback, causality, orientation, value change, or real activity. Do not use ambient motion, shimmer, or decorative entrance reveals.
 - Reduced motion keeps pressed and selected states, removes spatial transforms, and shortens transitions to 1ms.
 
 ## Voice

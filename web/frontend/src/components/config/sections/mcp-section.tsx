@@ -48,7 +48,6 @@ export function MCPSection({
     >
       <SwitchCardField
         label={t("pages.config.mcp_enabled")}
-        hint={t("pages.config.mcp_enabled_hint")}
         layout="setting-row"
         checked={form.mcpEnabled}
         onCheckedChange={(checked) => onFieldChange("mcpEnabled", checked)}
@@ -58,7 +57,6 @@ export function MCPSection({
         <>
           <Field
             label={t("pages.config.mcp_servers")}
-            hint={t("pages.config.mcp_servers_hint")}
             layout="setting-row"
             controlClassName="md:max-w-2xl"
           >

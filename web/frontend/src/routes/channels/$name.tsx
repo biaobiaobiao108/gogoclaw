@@ -1,16 +1,8 @@
 import { createFileRoute, lazyRouteComponent } from "@tanstack/react-router"
 
 export const Route = createFileRoute("/channels/$name")({
-  component: ChannelsByNameRoute,
+  component: lazyRouteComponent(
+    () => import("@/components/channels/channel-config-route"),
+    "ChannelConfigRoute",
+  ),
 })
-
-function ChannelsByNameRoute() {
-  const { name } = Route.useParams()
-
-  return <ChannelConfigPageLazy key={name} channelName={name} />
-}
-
-const ChannelConfigPageLazy = lazyRouteComponent(
-  () => import("@/components/channels/channel-config-page"),
-  "ChannelConfigPage",
-)

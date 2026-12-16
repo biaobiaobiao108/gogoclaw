@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useSyncExternalStore } from "react"
 
-type Theme = "light" | "dark"
+export type Theme = "light" | "dark"
 
-function getStoredTheme(): Theme {
+const listeners = new Set<() => void>()
+let currentTheme: Theme | null = null
+
+function readStoredTheme(): Theme {
   if (typeof window === "undefined") return "light"
   try {
     const stored = localStorage.getItem("theme")
@@ -12,29 +15,53 @@ function getStoredTheme(): Theme {
   }
 }
 
-export function useTheme() {
-  const [theme, setThemeState] = useState<Theme>(getStoredTheme)
+function getThemeSnapshot(): Theme {
+  if (currentTheme === null) {
+    currentTheme = readStoredTheme()
+  }
+  return currentTheme
+}
 
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+function updateTheme(next: Theme) {
+  currentTheme = next
+  try {
+    localStorage.setItem("theme", next)
+  } catch {}
+  listeners.forEach((listener) => listener())
+}
+
+function applyTheme(theme: Theme) {
+  const root = document.documentElement
+  if (theme === "dark") {
+    root.classList.add("dark")
+  } else {
+    root.classList.remove("dark")
+  }
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute("content", theme === "dark" ? "#1f2023" : "#e7e6e4")
+}
+
+export function useTheme() {
+  const theme = useSyncExternalStore(
+    subscribe,
+    getThemeSnapshot,
+    (): Theme => "light",
+  )
   useEffect(() => {
-    const root = document.documentElement
-    if (theme === "dark") {
-      root.classList.add("dark")
-    } else {
-      root.classList.remove("dark")
-    }
-    try {
-      localStorage.setItem("theme", theme)
-    } catch {
-      // Theme still applies in-memory when browser storage is unavailable.
-    }
-    document
-      .querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", theme === "dark" ? "#1f2023" : "#e7e6e4")
+    applyTheme(theme)
   }, [theme])
 
   const toggleTheme = useCallback(() => {
-    setThemeState((prev) => (prev === "dark" ? "light" : "dark"))
+    updateTheme(getThemeSnapshot() === "dark" ? "light" : "dark")
   }, [])
 
-  return { theme, toggleTheme }
+  const setTheme = useCallback((next: Theme) => updateTheme(next), [])
+
+  return { theme, setTheme, toggleTheme }
 }

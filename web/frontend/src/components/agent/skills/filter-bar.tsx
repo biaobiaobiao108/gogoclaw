@@ -1,7 +1,8 @@
-import { IconLayoutGrid, IconLayoutList, IconSearch } from "@tabler/icons-react"
+import { IconSearch } from "@tabler/icons-react"
 import { useTranslation } from "react-i18next"
 
 import { Input } from "@/components/ui/input"
+import { SegmentedControl } from "@/components/ui/segmented-control"
 import {
   Select,
   SelectContent,
@@ -9,7 +10,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { cn } from "@/lib/utils"
 
 import { getOriginLabel } from "./origin-utils"
 import type { SkillLayoutMode, SkillSortOption } from "./types"
@@ -40,97 +40,90 @@ export function FilterBar({
   const { t } = useTranslation()
 
   return (
-    <div className="border-border/40 bg-muted/20 flex flex-wrap items-center gap-3 rounded-lg border p-2">
-      <div className="relative min-w-[200px] flex-1">
-        <IconSearch className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+    <div className="border-border/60 flex flex-wrap items-end gap-3 border-y py-3">
+      <div className="relative min-w-48 flex-1">
+        <IconSearch
+          className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+          aria-hidden="true"
+        />
         <Input
+          type="search"
           value={searchQuery}
           onChange={(event) => onSearchQueryChange(event.target.value)}
           aria-label={t("pages.agent.skills.search_placeholder")}
           placeholder={t("pages.agent.skills.search_placeholder")}
-          className="hover:bg-background/50 focus-visible:bg-background h-9 border-transparent bg-transparent pl-9 shadow-none focus-visible:ring-1"
+          className="pl-9"
         />
       </div>
 
-      <div className="bg-border/60 hidden h-6 w-px sm:block" />
-
-      <Select value={sourceFilter} onValueChange={onSourceFilterChange}>
-        <SelectTrigger className="hover:bg-background/50 focus:bg-background h-9 w-[140px] border-transparent bg-transparent shadow-none hover:ring-1 focus:ring-1">
-          <SelectValue placeholder={t("pages.agent.skills.source_label")} />
-        </SelectTrigger>
-        <SelectContent align="end">
-          <SelectItem value="all">
-            {t("pages.agent.skills.origin.all")}
-          </SelectItem>
-          {availableOrigins.map((origin) => (
-            <SelectItem key={origin} value={origin}>
-              {getOriginLabel(origin, t)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-
-      <div className="bg-border/60 hidden h-6 w-px sm:block" />
-
-      <Select
-        value={sortOrder}
-        onValueChange={(value) => onSortOrderChange(value as SkillSortOption)}
-      >
-        <SelectTrigger className="hover:bg-background/50 focus:bg-background h-9 w-[160px] border-transparent bg-transparent shadow-none hover:ring-1 focus:ring-1">
-          <div className="flex items-center gap-2">
-            <span className="text-muted-foreground text-xs">
-              {t("pages.agent.skills.sort_label", {
-                defaultValue: "Sort by",
-              })}
-              :
-            </span>
+      <div className="w-[calc(50%-0.375rem)] space-y-1 sm:w-36">
+        <span className="text-muted-foreground block text-xs">
+          {t("pages.agent.skills.source_label")}
+        </span>
+        <Select value={sourceFilter} onValueChange={onSourceFilterChange}>
+          <SelectTrigger
+            className="w-full"
+            aria-label={t("pages.agent.skills.source_label")}
+          >
             <SelectValue />
-          </div>
-        </SelectTrigger>
-        <SelectContent align="end">
-          <SelectItem value="name-asc">
-            {t("pages.agent.skills.sort.name_asc")}
-          </SelectItem>
-          <SelectItem value="name-desc">
-            {t("pages.agent.skills.sort.name_desc")}
-          </SelectItem>
-          <SelectItem value="source">
-            {t("pages.agent.skills.sort.source")}
-          </SelectItem>
-        </SelectContent>
-      </Select>
+          </SelectTrigger>
+          <SelectContent align="end">
+            <SelectItem value="all">
+              {t("pages.agent.skills.origin.all")}
+            </SelectItem>
+            {availableOrigins.map((origin) => (
+              <SelectItem key={origin} value={origin}>
+                {getOriginLabel(origin, t)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
 
-      <div className="bg-border/60 hidden h-6 w-px sm:block" />
+      <div className="w-[calc(50%-0.375rem)] space-y-1 sm:w-40">
+        <span className="text-muted-foreground block text-xs">
+          {t("pages.agent.skills.sort_label")}
+        </span>
+        <Select
+          value={sortOrder}
+          onValueChange={(value) => onSortOrderChange(value as SkillSortOption)}
+        >
+          <SelectTrigger
+            className="w-full"
+            aria-label={t("pages.agent.skills.sort_label")}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent align="end">
+            <SelectItem value="name-asc">
+              {t("pages.agent.skills.sort.name_asc")}
+            </SelectItem>
+            <SelectItem value="name-desc">
+              {t("pages.agent.skills.sort.name_desc")}
+            </SelectItem>
+            <SelectItem value="source">
+              {t("pages.agent.skills.sort.source")}
+            </SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
 
-      <div className="bg-background/50 ring-border/20 inline-flex items-center rounded-lg p-0.5 ring-1">
-        <button
-          type="button"
-          aria-label={t("pages.agent.skills.layout.grouped")}
-          aria-pressed={layoutMode === "grouped"}
-          className={cn(
-            "rounded-md px-2.5 py-1.5 text-xs font-medium transition-[color,background-color,border-color,box-shadow]",
-            layoutMode === "grouped"
-              ? "bg-background text-foreground ring-border/30 hover:bg-muted/60 shadow-xs ring-1"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-          onClick={() => onLayoutModeChange("grouped")}
-        >
-          <IconLayoutList className="size-4" />
-        </button>
-        <button
-          type="button"
-          aria-label={t("pages.agent.skills.layout.grid")}
-          aria-pressed={layoutMode === "grid"}
-          className={cn(
-            "rounded-md px-2.5 py-1.5 text-xs font-medium transition-[color,background-color,border-color,box-shadow]",
-            layoutMode === "grid"
-              ? "bg-background text-foreground ring-border/30 hover:bg-muted/60 shadow-xs ring-1"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-          onClick={() => onLayoutModeChange("grid")}
-        >
-          <IconLayoutGrid className="size-4" />
-        </button>
+      <div className="space-y-1">
+        <span className="text-muted-foreground block text-xs">
+          {t("pages.agent.skills.layout_label")}
+        </span>
+        <SegmentedControl
+          value={layoutMode}
+          onChange={onLayoutModeChange}
+          ariaLabel={t("pages.agent.skills.layout_label")}
+          options={[
+            {
+              value: "grouped",
+              label: t("pages.agent.skills.layout.grouped"),
+            },
+            { value: "grid", label: t("pages.agent.skills.layout.grid") },
+          ]}
+        />
       </div>
     </div>
   )

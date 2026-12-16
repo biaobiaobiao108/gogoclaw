@@ -91,7 +91,7 @@ export function UserMessage({
               "px-4.5 py-3 text-base leading-relaxed break-words whitespace-pre-wrap shadow-xs",
               isCommand
                 ? "border-border bg-muted text-foreground rounded-lg border font-mono text-sm"
-                : "bg-signal rounded-[var(--radius-chat-bubble)] font-normal text-white",
+                : "bg-signal text-signal-foreground rounded-[var(--radius-chat-bubble)] font-normal",
             )}
           >
             {isCommand ? (

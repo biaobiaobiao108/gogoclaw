@@ -8,10 +8,3 @@ export interface SkillGroupSection {
   origin: string
   skills: SkillSupportItem[]
 }
-
-export interface SkillStatItem {
-  key: string
-  origin: string
-  label: string
-  count: number
-}

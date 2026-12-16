@@ -17,7 +17,6 @@ export function DevicesSection({ form, onFieldChange }: DevicesSectionProps) {
     <ConfigSectionCard title={t("pages.config.sections.devices")}>
       <SwitchCardField
         label={t("pages.config.devices_enabled")}
-        hint={t("pages.config.devices_enabled_hint")}
         layout="setting-row"
         checked={form.devicesEnabled}
         onCheckedChange={(checked) => onFieldChange("devicesEnabled", checked)}

@@ -366,7 +366,7 @@ export function ConfigPage() {
   return (
     <div className="flex h-full flex-col">
       <PageHeader
-        title={t("navigation.config")}
+        title={t("navigation.system_config")}
         titleExtra={
           versionInfo && (
             <Badge

@@ -11,13 +11,6 @@ import {
   type SkillSupportItem,
 } from "@/api/skills"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
 
 export function MarketSkillCard({
   result,
@@ -35,124 +28,95 @@ export function MarketSkillCard({
   onViewInstalled: () => void
 }) {
   const { t } = useTranslation()
-
-  const installDisabledReason = (() => {
-    if (installPending)
-      return t("pages.agent.skills.marketplace_installDisabled.installing")
-    if (result.installed)
-      return t("pages.agent.skills.marketplace_installDisabled.installed")
-    if (!canInstall)
-      return t("pages.agent.skills.marketplace_installDisabled.cannotInstall")
-    return t("pages.agent.skills.marketplace_install_action")
-  })()
+  const installDisabledReason = installPending
+    ? t("pages.agent.skills.marketplace_installDisabled.installing")
+    : result.installed
+      ? t("pages.agent.skills.marketplace_installDisabled.installed")
+      : !canInstall
+        ? t("pages.agent.skills.marketplace_installDisabled.cannotInstall")
+        : ""
   const installDisabled = !canInstall || result.installed || installPending
+  const reasonId = `skill-install-reason-${result.registry_name}-${result.slug}`
 
   return (
-    <Card
-      className="group border-border bg-card hover:border-border/80 hover:bg-muted/15 relative overflow-hidden rounded-lg border transition-colors"
-      size="sm"
-    >
-      <CardHeader className="pb-3">
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0 flex-1 space-y-2">
-            <div className="mb-1 flex flex-wrap items-center gap-2">
-              <CardTitle className="text-base font-semibold tracking-tight">
-                {result.display_name || result.slug}
-              </CardTitle>
-              <span className="bg-muted text-muted-foreground inline-flex items-center rounded-sm px-2 py-0.5 text-[11px] font-medium">
-                {result.registry_name}
-              </span>
-              {result.installed ? (
-                <span className="bg-success/10 text-success inline-flex items-center rounded-sm px-2 py-0.5 text-[11px] font-medium">
-                  {t("pages.agent.skills.marketplace_installed")}
-                </span>
-              ) : null}
-            </div>
-            <div className="text-muted-foreground font-mono text-xs opacity-80">
-              {result.slug}
-              {result.version ? (
-                <span className="text-muted-foreground/60">
-                  {" "}
-                  · v{result.version}
-                </span>
-              ) : null}
-            </div>
-            <CardDescription className="mt-2 line-clamp-2 text-sm leading-relaxed">
-              {result.summary}
-            </CardDescription>
-            {result.url ? (
-              <div className="pt-1">
-                <a
-                  href={result.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-primary/80 hover:text-primary inline-flex text-xs transition-colors hover:underline hover:underline-offset-4"
-                >
-                  {result.url}
-                </a>
-              </div>
-            ) : null}
-          </div>
-          <div className="flex shrink-0 flex-col items-end gap-2">
-            <div
-              className={installDisabled ? "cursor-not-allowed" : undefined}
-              tabIndex={installDisabled ? 0 : undefined}
-              aria-describedby={
-                installDisabled
-                  ? `skill-install-reason-${result.slug}`
-                  : undefined
-              }
-            >
-              <Button
-                size="sm"
-                variant={result.installed ? "secondary" : "default"}
-                className="transition-[color,background-color,border-color,opacity,box-shadow,transform]"
-                disabled={installDisabled}
-                onClick={onInstall}
-              >
-                {installPending ? (
-                  <IconLoader2 className="size-4 animate-spin" />
-                ) : result.installed ? (
-                  <IconCheck className="size-4" />
-                ) : (
-                  <IconPlus className="size-4" />
-                )}
-                {result.installed
-                  ? t("pages.agent.skills.marketplace_installed")
-                  : t("pages.agent.skills.marketplace_install_action")}
-              </Button>
-              {installDisabled && !result.installed && (
-                <p
-                  id={`skill-install-reason-${result.slug}`}
-                  className="text-muted-foreground mt-1 max-w-40 text-right text-xs"
-                >
-                  {installDisabledReason}
-                </p>
-              )}
-            </div>
-            {result.installed && installedSkill ? (
-              <Button
-                variant="outline"
-                size="xs"
-                onClick={onViewInstalled}
-                className="hover:bg-muted w-full"
-              >
-                <IconFileInfo className="mr-1 size-3.5" />
-                {t("pages.agent.skills.marketplace_view_installed")}
-              </Button>
-            ) : null}
-          </div>
+    <article className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between sm:gap-5">
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <h4 className="text-foreground min-w-0 text-sm font-semibold break-words">
+            {result.display_name || result.slug}
+          </h4>
+          <span className="bg-muted text-muted-foreground inline-flex items-center rounded-sm px-2 py-0.5 text-xs font-medium">
+            {result.registry_name}
+          </span>
+          {result.installed && (
+            <span className="bg-success/10 text-success inline-flex items-center rounded-sm px-2 py-0.5 text-xs font-medium">
+              {t("pages.agent.skills.marketplace_installed")}
+            </span>
+          )}
         </div>
-      </CardHeader>
-      {result.installed_name ? (
-        <CardContent className="pt-0 pb-4">
-          <div className="border-success/20 bg-success/5 text-success rounded-md border px-3 py-2 text-xs">
+
+        <p className="text-muted-foreground mt-1 font-mono text-xs break-all">
+          {result.slug}
+          {result.version ? ` · v${result.version}` : ""}
+        </p>
+
+        <p className="text-muted-foreground mt-2 line-clamp-3 text-sm leading-5">
+          {result.summary}
+        </p>
+
+        {result.url && (
+          <a
+            href={result.url}
+            target="_blank"
+            rel="noreferrer"
+            className="text-primary hover:text-primary mt-1.5 block truncate text-xs hover:underline hover:underline-offset-4"
+            title={result.url}
+          >
+            {result.url}
+          </a>
+        )}
+
+        {result.installed_name && (
+          <p className="text-success mt-1.5 text-xs">
             {t("pages.agent.skills.marketplace_installed_hint", {
               name: result.installed_name,
             })}
-          </div>
-        </CardContent>
-      ) : null}
-    </Card>
+          </p>
+        )}
+      </div>
+
+      <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-col sm:items-end">
+        <Button
+          size="sm"
+          variant={result.installed ? "secondary" : "default"}
+          disabled={installDisabled}
+          onClick={onInstall}
+          aria-describedby={installDisabled ? reasonId : undefined}
+          title={installDisabled ? installDisabledReason : undefined}
+        >
+          {installPending ? (
+            <IconLoader2 className="size-4 animate-spin" aria-hidden="true" />
+          ) : result.installed ? (
+            <IconCheck className="size-4" aria-hidden="true" />
+          ) : (
+            <IconPlus className="size-4" aria-hidden="true" />
+          )}
+          {result.installed
+            ? t("pages.agent.skills.marketplace_installed")
+            : t("pages.agent.skills.marketplace_install_action")}
+        </Button>
+        {installDisabled && (
+          <span id={reasonId} className="sr-only">
+            {installDisabledReason}
+          </span>
+        )}
+        {result.installed && installedSkill && (
+          <Button variant="outline" size="sm" onClick={onViewInstalled}>
+            <IconFileInfo className="size-4" aria-hidden="true" />
+            {t("pages.agent.skills.marketplace_view_installed")}
+          </Button>
+        )}
+      </div>
+    </article>
   )
 }

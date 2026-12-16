@@ -10,17 +10,19 @@ export function UsageLoadingState() {
     <div role="status" aria-live="polite" className="space-y-8">
       <span className="sr-only">{t("usage.loading")}</span>
       <section aria-hidden="true">
-        <div className="border-border/70 grid grid-cols-2 border-y md:grid-cols-4">
-          {[0, 1, 2, 3].map((index) => (
+        <Skeleton className="mb-2 h-3 w-16" />
+        <div className="border-border/70 divide-border/60 grid divide-y border-y min-[390px]:grid-cols-3 min-[390px]:divide-x min-[390px]:divide-y-0">
+          {[0, 1, 2].map((index) => (
             <div
               key={index}
-              className="border-border/60 border-r px-4 py-5 first:pl-0 last:border-r-0"
+              className="py-4 min-[390px]:px-3 min-[390px]:first:pl-0 min-[390px]:last:pr-0"
             >
               <Skeleton className="h-3 w-20" />
               <Skeleton className="mt-3 h-7 w-24" />
             </div>
           ))}
         </div>
+        <Skeleton className="mt-4 h-3 w-48" />
       </section>
       <section aria-hidden="true" className="space-y-3">
         <Skeleton className="h-4 w-24" />

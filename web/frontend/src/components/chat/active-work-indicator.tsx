@@ -74,7 +74,7 @@ export function ActiveWorkIndicator({
       ) : (
         <IconActivity className="text-accent size-4 shrink-0" />
       )}
-      <span className="process-shimmer min-w-0 truncate">{label}</span>
+      <span className="text-muted-foreground min-w-0 truncate">{label}</span>
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import { IconArrowLeft } from "@tabler/icons-react"
 import { useInfiniteQuery } from "@tanstack/react-query"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { useCallback, useMemo, useRef, useState } from "react"
@@ -13,10 +14,12 @@ export function ManagedTranscript({
   selected,
   onDelete,
   pending,
+  onBack,
 }: {
   selected: ManagedSession
   onDelete: () => void
   pending: boolean
+  onBack?: () => void
 }) {
   const { t } = useTranslation()
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -63,13 +66,27 @@ export function ManagedTranscript({
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b p-4">
-        <div className="min-w-0 flex-1 basis-full sm:basis-0">
-          <div className="truncate text-sm font-medium">
-            {selected.scope.channel || t("sessionManagement.unknown")} ·{" "}
-            {selected.scope.agent_id || "—"}
-          </div>
-          <div className="text-muted-foreground truncate font-mono text-xs">
-            {selected.key}
+        <div className="flex min-w-0 flex-1 basis-full items-center gap-2 sm:basis-0">
+          {onBack && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="text-muted-foreground hover:text-foreground -ml-2 shrink-0"
+              onClick={onBack}
+              aria-label={t("sessionManagement.backToList")}
+              title={t("sessionManagement.backToList")}
+            >
+              <IconArrowLeft className="size-4" aria-hidden="true" />
+            </Button>
+          )}
+          <div className="min-w-0">
+            <div className="truncate text-sm font-medium">
+              {selected.scope.channel || t("sessionManagement.unknown")} ·{" "}
+              {selected.scope.agent_id || "—"}
+            </div>
+            <div className="text-muted-foreground truncate font-mono text-xs">
+              {selected.key}
+            </div>
           </div>
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2">
@@ -139,7 +156,9 @@ export function ManagedTranscript({
                 {message ? (
                   <article className="border-b pb-4">
                     <div className="text-muted-foreground mb-2 text-xs">
-                      {message.role}
+                      {t(`sessionManagement.role.${message.role}`, {
+                        defaultValue: t("sessionManagement.role.other"),
+                      })}
                       {message.created_at
                         ? ` · ${new Date(message.created_at).toLocaleString()}`
                         : ""}
@@ -234,6 +253,11 @@ export function ManagedTranscript({
                               {delivery.channel} ·{" "}
                               {t(
                                 `sessionManagement.deliveryStatus.${delivery.status}`,
+                                {
+                                  defaultValue: t(
+                                    "sessionManagement.deliveryStatus.delivery_unknown",
+                                  ),
+                                },
                               )}
                             </span>
                             <time

@@ -16,6 +16,9 @@ export interface GatewayStoreState {
   canStart: boolean
   startReason?: string
   restartRequired: boolean
+  pid?: number
+  bootDefaultModel?: string
+  configDefaultModel?: string
 }
 
 type GatewayStorePatch = Partial<GatewayStoreState>
@@ -58,7 +61,10 @@ function normalizeGatewayStoreState(
     next.status === prev.status &&
     next.canStart === prev.canStart &&
     next.startReason === prev.startReason &&
-    next.restartRequired === prev.restartRequired
+    next.restartRequired === prev.restartRequired &&
+    next.pid === prev.pid &&
+    next.bootDefaultModel === prev.bootDefaultModel &&
+    next.configDefaultModel === prev.configDefaultModel
   ) {
     return prev
   }
@@ -113,6 +119,9 @@ export function applyGatewayStatusToStore(
       | "gateway_start_allowed"
       | "gateway_start_reason"
       | "gateway_restart_required"
+      | "pid"
+      | "boot_default_model"
+      | "config_default_model"
     >
   >,
 ) {
@@ -133,6 +142,9 @@ export function applyGatewayStatusToStore(
       prev.status === "stopping" && data.gateway_status === "running"
         ? false
         : (data.gateway_restart_required ?? prev.restartRequired),
+    pid: data.pid,
+    bootDefaultModel: data.boot_default_model,
+    configDefaultModel: data.config_default_model,
   }))
 }
 
