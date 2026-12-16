@@ -29,6 +29,8 @@ jobs:
     timeout-minutes: 5
     outputs:
       sha: ${{ steps.revision.outputs.sha }}
+      short: ${{ steps.revision.outputs.short }}
+      build_time: ${{ steps.revision.outputs.build_time }}
     steps:
       - name: Validate release tag
         run: |
@@ -40,7 +42,10 @@ jobs:
         with:
           ref: refs/tags/${{ env.RELEASE_TAG }}
       - id: revision
-        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "short=$(git rev-parse --short=8 HEAD)" >> "$GITHUB_OUTPUT"
+          echo "build_time=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
   build:
     name: build-${{ matrix.arch }}
@@ -72,6 +77,10 @@ jobs:
         with:
           context: .
           file: docker/Dockerfile
+          build-args: |
+            VERSION=${{ env.RELEASE_TAG }}
+            GIT_COMMIT=${{ needs.resolve.outputs.short }}
+            BUILD_TIME=${{ needs.resolve.outputs.build_time }}
           platforms: ${{ matrix.platform }}
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
           cache-from: type=gha,scope=image-${{ matrix.arch }}

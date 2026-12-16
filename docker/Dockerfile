@@ -12,6 +12,9 @@ FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee453
 
 ARG TARGETOS
 ARG TARGETARCH
+ARG VERSION=dev
+ARG GIT_COMMIT=
+ARG BUILD_TIME=
 
 RUN apk add --no-cache git make
 WORKDIR /src
@@ -21,9 +24,12 @@ RUN go mod download
 COPY . .
 COPY --from=frontend /src/web/backend/dist web/backend/dist
 
-RUN GOOS=$TARGETOS GOARCH=$TARGETARCH GO_BUILD_TAGS=goolm,stdjson make build && \
+RUN set -eu; \
+    if [ -z "$BUILD_TIME" ]; then BUILD_TIME=$(date +%FT%T%z); fi; \
+    export VERSION GIT_COMMIT BUILD_TIME; \
+    GOOS=$TARGETOS GOARCH=$TARGETARCH GO_BUILD_TAGS=goolm,stdjson make build && \
     CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -tags goolm,stdjson \
-      -ldflags "-s -w" \
+      -ldflags "-s -w -X github.com/biaobiaobiao108/gogoclaw/pkg/config.Version=$VERSION -X github.com/biaobiaobiao108/gogoclaw/pkg/config.GitCommit=$GIT_COMMIT -X github.com/biaobiaobiao108/gogoclaw/pkg/config.BuildTime=$BUILD_TIME" \
       -o build/gogoclaw-launcher ./web/backend/
 
 FROM oven/bun:1.4.4-alpine@sha256:4cf82f5686b196504fe119db3fcd9185b191f82ece82c40680e597228ec6070a AS bun
