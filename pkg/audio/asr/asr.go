@@ -38,12 +38,13 @@ func supportsAudioTranscription(modelCfg *config.ModelConfig) bool {
 		"vivgrid", "volcengine", "vllm", "qwen-portal", "qwen-intl", "qwen-us",
 		"mistral", "avian", "minimax", "longcat", "modelscope", "novita",
 		"alibaba-coding", "zai":
-		// These protocols all go through the OpenAI-compatible or Azure provider path in
-		// providers.CreateProviderFromConfig, so they are the only ones that can supply
-		// the audio media payload shape expected by NewAudioModelTranscriber.
-
-		// TODO: Further restrict this by modelID, since not every model under these
-		// protocols supports audio transcription.
+		// These protocols all go through the OpenAI-compatible or Azure provider
+		// path in providers.CreateProviderFromConfig, so they are the only ones
+		// that can supply the audio media payload shape expected by
+		// NewAudioModelTranscriber. Whether a specific deployed model accepts
+		// audio input varies by provider and deployment; an unsupported model
+		// surfaces the provider error at transcription time. There is no
+		// authoritative model-level capability list to gate on here.
 		return true
 	default:
 		return false
