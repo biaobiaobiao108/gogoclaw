@@ -16,7 +16,7 @@ Light is the default. The dark rail stays distinct from the canvas in both theme
 
 | Role | Light | Dark | Use |
 | --- | --- | --- | --- |
-| Canvas | `#f7f7f4` | `#171717` | Page and sidebar ground |
+| Canvas | `#f7f7f4` | `#212121` | Page ground |
 | Surface | `#ffffff` | `#212121` | Conversation canvas and controls |
 | Popover | `#ffffff` | `#2b2b2b` | Menus, dialogs, sheets |
 | Text | `#202123` | `#f2f2f0` | Primary content |
@@ -30,9 +30,9 @@ Light is the default. The dark rail stays distinct from the canvas in both theme
 | Success | `#26734d` | `#69b88d` | Healthy state |
 | Warning | `#9a5a12` | `#dca34a` | Recoverable attention |
 | Destructive | `#bd352f` | `#f0786e` | Failure and destructive action |
-| Code surface | `#202123` | `#0b0e0c` | Logs and code |
+| Code surface | `#151916` | `#0b0e0c` | Logs and code |
 
-Primary actions use ink. Blue is reserved for focus and links. Coral marks the user's message and work that needs intervention. Navigation selection uses neutral grey. Status always includes text or an icon. Tailwind palette literals are not semantic tokens.
+Primary actions use ink. Blue is reserved for focus and links. Coral marks the user's message and work that needs intervention. Navigation selection uses neutral grey. Status always includes text or an icon. Tailwind palette literals are not semantic tokens. The rail ground equals Canvas in light and `#171717` in dark. Sidebar seam tokens are `#e3e5e1`/`#303030` (border) and `#ececec`/`#2f2f2f` (accent). Code foreground is `#e9ede7`; code muted text is `#a1aaa2` in light and `#99a29a` in dark.
 
 ## Typography
 
