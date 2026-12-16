@@ -124,7 +124,7 @@ export function ChatComposer({
         <div
           data-chat-dropzone
           className={cn(
-            "border-border focus-within:border-input relative flex w-full flex-col rounded-t-[var(--radius-chat-composer)] border bg-[var(--chat-composer)] transition-[background-color,border-color] duration-150 ease-out",
+            "border-border focus-within:border-input relative flex w-full flex-col rounded-[var(--radius-chat-composer)] border bg-[var(--chat-composer)] transition-[background-color,border-color] duration-150 ease-out",
             isDragActive &&
               "border-accent/80 bg-accent/5 ring-accent/20 ring-2",
           )}
@@ -134,7 +134,7 @@ export function ChatComposer({
           onDrop={onDrop}
         >
           {isDragActive && (
-            <div className="border-ring bg-card/95 pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-t-[var(--radius-chat-composer)] border-2 border-dashed">
+            <div className="border-ring bg-card/95 pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-[var(--radius-chat-composer)] border-2 border-dashed">
               <div className="text-foreground font-mono text-xs font-medium">
                 {t("chat.dropAttachmentsActive")}
               </div>

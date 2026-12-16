@@ -56,7 +56,7 @@ Use conventional casing. Do not use tracked uppercase labels, editorial serif he
 - Reading column: 768px. Form column: 896px. Operational lists fill available width.
 - Controls: 32px compact, 36px standard, and at least 44px on coarse pointers.
 - Supported matrix: 320x800, 375x812, 768x1024, 1024x768, 1280x800, 1440x900, 1920x1080; 100%, 150%, and 200% zoom.
-- Controls use 4px radii. Popovers and dialogs use 8px. User messages use 22px and the docked composer uses 28px on its top corners, flush with the viewport bottom.
+- Controls use 4px radii. Popovers and dialogs use 8px. User messages use 22px and the docked composer uses 28px on all corners, flush with the viewport bottom.
 - Use 1px borders. Shadows belong only to overlays. Hover changes color and boundary, never elevation.
 - The application shell declares `100vh` before `100dvh`, so embedded browsers without dynamic viewport units still keep the composer at the viewport bottom.
 
