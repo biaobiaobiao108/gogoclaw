@@ -694,6 +694,9 @@ export function ChatPage() {
             className="min-h-0 flex-1 overflow-y-auto px-4 py-6 md:px-8"
             style={{
               paddingBottom: "calc(var(--chat-dock-height, 144px) + 12px)",
+              // Keep the centered reading column aligned with the composer
+              // outside the scrollbar's width.
+              scrollbarGutter: "stable both-edges",
             }}
           >
             <div

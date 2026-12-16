@@ -56,7 +56,7 @@ Use conventional casing. Do not use tracked uppercase labels, editorial serif he
 - Reading column: 768px. Form column: 896px. Operational lists fill available width.
 - Controls: 32px compact, 36px standard, and at least 44px on coarse pointers.
 - Supported matrix: 320x800, 375x812, 768x1024, 1024x768, 1280x800, 1440x900, 1920x1080; 100%, 150%, and 200% zoom.
-- Controls use 4px radii. Popovers and dialogs use 8px. User messages use 22px and the composer uses 28px.
+- Controls use 4px radii. Popovers and dialogs use 8px. User messages use 22px and the docked composer uses 28px on its top corners, flush with the viewport bottom.
 - Use 1px borders. Shadows belong only to overlays. Hover changes color and boundary, never elevation.
 - The application shell declares `100vh` before `100dvh`, so embedded browsers without dynamic viewport units still keep the composer at the viewport bottom.
 
@@ -81,7 +81,7 @@ History belongs to Chat and remains separate from primary navigation. Projects a
 - Buttons, fields, selects, tabs, menus, dialogs, skeletons, and empty states use the same control sizes and radii. Icon-only controls require an accessible name.
 - Settings use persistent labels, aligned control columns, and a maximum width of 896px. Hints appear only for limits, formats, consequences, or recovery.
 - Chat uses an open assistant canvas and compact right-aligned coral user messages. The rounded composer and reading column share an edge. Process steps stay inline with their reply. Approvals and recovery controls render next to the affected turn.
-- The composer dock overlays the conversation viewport. Scroll content reserves the measured dock height at its end, so messages remain visible behind the dock while the final reply can always scroll fully above it.
+- The composer dock overlays the conversation viewport and sits flush with its bottom edge. The reading column and composer share the same center line, including when a classic scrollbar is present. Scroll content reserves the measured dock height at its end so the final reply can always scroll fully above the composer.
 - Upload surfaces show a labeled picker and a drop zone, with drag, pending, ready, failed, and retry states visible without hover.
 - Loading skeletons match final geometry. Errors state what failed and how to recover. Empty states start the task without marketing copy.
 
