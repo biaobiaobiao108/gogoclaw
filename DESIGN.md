@@ -6,6 +6,10 @@ GoGoClaw is a calm conversation workspace for running and supervising agents. A 
 
 Target qualities: quiet, composed, legible. Avoid: settings scattered through navigation, ornamental status chrome, and generic dashboard grids.
 
+## Brand Mark
+
+The mark is a speech bubble with three coral claw cuts on a white rounded tile. Conversation uses Text, the claw uses Signal, and the tile uses Surface with a Border seam. Maskable app icons use a full-bleed Canvas with the mark scaled inside the safe area.
+
 ## Themes
 
 Light is the default. The dark rail stays distinct from the canvas in both themes.

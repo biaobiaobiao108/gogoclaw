@@ -232,7 +232,7 @@ export function AppNavigation() {
             to="/chat"
             className="mb-3 flex h-10 items-center gap-2.5 rounded-lg px-2 text-[17px] font-semibold"
           >
-            <img className="size-7" src="/public/logo.svg" alt="" />
+            <img className="size-8" src="/public/logo.svg" alt="" />
             <span>GoGoClaw</span>
           </Link>
 
