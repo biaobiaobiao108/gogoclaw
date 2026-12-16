@@ -188,6 +188,7 @@ func TestProcessMessage_UsesRouteSessionKey(t *testing.T) {
 	msgBus := bus.NewMessageBus()
 	provider := &simpleMockProvider{response: "ok"}
 	al := NewAgentLoop(cfg, msgBus, provider)
+	t.Cleanup(al.Close)
 
 	msg := bus.InboundMessage{
 		Context: bus.InboundContext{
@@ -243,6 +244,7 @@ func TestProcessMessage_CommandOutcomes(t *testing.T) {
 	msgBus := bus.NewMessageBus()
 	provider := &countingMockProvider{response: "LLM reply"}
 	al := NewAgentLoop(cfg, msgBus, provider)
+	t.Cleanup(al.Close)
 	helper := testHelper{al: al}
 
 	baseMsg := bus.InboundMessage{
@@ -342,6 +344,7 @@ func TestProcessMessage_ClearCommandClearsRoutedAgentSession(t *testing.T) {
 	}
 
 	al := NewAgentLoop(cfg, bus.NewMessageBus(), &countingMockProvider{response: "LLM reply"})
+	t.Cleanup(al.Close)
 	mainAgent, ok := al.registry.GetAgent("main")
 	if !ok {
 		t.Fatal("expected main agent")
@@ -436,6 +439,7 @@ func TestProcessMessage_MCPCommandsHandledWithoutLLMCall(t *testing.T) {
 	msgBus := bus.NewMessageBus()
 	provider := &countingMockProvider{response: "LLM reply"}
 	al := NewAgentLoop(cfg, msgBus, provider)
+	t.Cleanup(al.Close)
 	helper := testHelper{al: al}
 
 	baseContext := bus.InboundContext{
@@ -504,6 +508,7 @@ func TestProcessMessage_SwitchModelShowModelConsistency(t *testing.T) {
 	msgBus := bus.NewMessageBus()
 	provider := &countingMockProvider{response: "LLM reply"}
 	al := NewAgentLoop(cfg, msgBus, provider)
+	t.Cleanup(al.Close)
 	helper := testHelper{al: al}
 
 	switchResp := helper.executeAndGetResponse(t, context.Background(), bus.InboundMessage{
@@ -561,6 +566,7 @@ func TestProcessMessage_SwitchModelRejectsUnknownAlias(t *testing.T) {
 	msgBus := bus.NewMessageBus()
 	provider := &countingMockProvider{response: "LLM reply"}
 	al := NewAgentLoop(cfg, msgBus, provider)
+	t.Cleanup(al.Close)
 	helper := testHelper{al: al}
 
 	switchResp := helper.executeAndGetResponse(t, context.Background(), bus.InboundMessage{
@@ -643,6 +649,7 @@ func TestProcessMessage_SwitchModelRoutesSubsequentRequestsToSelectedProvider(t 
 		t.Fatalf("CreateProvider() error = %v", err)
 	}
 	al := NewAgentLoop(cfg, msgBus, provider)
+	t.Cleanup(al.Close)
 	helper := testHelper{al: al}
 
 	firstResp := helper.executeAndGetResponse(t, context.Background(), bus.InboundMessage{
@@ -743,6 +750,7 @@ func TestProcessMessage_SwitchModelPreservesPrimaryProviderFallbackInheritance(t
 		t.Fatalf("CreateProvider() error = %v", err)
 	}
 	al := NewAgentLoop(cfg, bus.NewMessageBus(), provider)
+	t.Cleanup(al.Close)
 	helper := testHelper{al: al}
 
 	switchResp := helper.executeAndGetResponse(t, context.Background(), bus.InboundMessage{
@@ -832,6 +840,7 @@ func TestProcessMessage_ModelRoutingUsesLightProvider(t *testing.T) {
 		t.Fatalf("CreateProvider() error = %v", err)
 	}
 	al := NewAgentLoop(cfg, msgBus, provider)
+	t.Cleanup(al.Close)
 	helper := testHelper{al: al}
 
 	resp := helper.executeAndGetResponse(t, context.Background(), bus.InboundMessage{
@@ -913,6 +922,7 @@ func TestProcessMessage_FallbackUsesPerCandidateProvider(t *testing.T) {
 	}
 	msgBus := bus.NewMessageBus()
 	al := NewAgentLoop(cfg, msgBus, provider)
+	t.Cleanup(al.Close)
 	helper := testHelper{al: al}
 
 	resp := helper.executeAndGetResponse(t, context.Background(), bus.InboundMessage{
@@ -1019,6 +1029,7 @@ func TestProcessMessage_FallbackReceivesExplicitThinkingOff(t *testing.T) {
 		t.Fatalf("CreateProvider() error = %v", err)
 	}
 	al := NewAgentLoop(cfg, bus.NewMessageBus(), provider)
+	t.Cleanup(al.Close)
 	helper := testHelper{al: al}
 
 	resp := helper.executeAndGetResponse(t, context.Background(), bus.InboundMessage{
@@ -1113,6 +1124,7 @@ func TestProcessMessage_PrimaryThinkingOffDoesNotLeakToFallback(t *testing.T) {
 		t.Fatalf("CreateProvider() error = %v", err)
 	}
 	al := NewAgentLoop(cfg, bus.NewMessageBus(), provider)
+	t.Cleanup(al.Close)
 	helper := testHelper{al: al}
 
 	resp := helper.executeAndGetResponse(t, context.Background(), bus.InboundMessage{
@@ -1214,6 +1226,7 @@ func TestProcessMessage_FallbackThinkingOffUsesCandidateIdentity(t *testing.T) {
 		t.Fatalf("CreateProvider() error = %v", err)
 	}
 	al := NewAgentLoop(cfg, bus.NewMessageBus(), provider)
+	t.Cleanup(al.Close)
 	helper := testHelper{al: al}
 
 	resp := helper.executeAndGetResponse(t, context.Background(), bus.InboundMessage{
@@ -1284,6 +1297,7 @@ func TestProcessMessage_FallbackUsesActiveProviderWhenCandidateNotRegistered(t *
 	}
 	msgBus := bus.NewMessageBus()
 	al := NewAgentLoop(cfg, msgBus, provider)
+	t.Cleanup(al.Close)
 
 	helper := testHelper{al: al}
 	resp := helper.executeAndGetResponse(t, context.Background(), bus.InboundMessage{

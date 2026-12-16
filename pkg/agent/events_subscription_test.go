@@ -22,6 +22,7 @@ func TestAgentEventsSubscriptionFiltersByKind(t *testing.T) {
 		},
 	}
 	al := NewAgentLoop(cfg, bus.NewMessageBus(), &simpleMockProvider{response: "ok"})
+	t.Cleanup(al.Close)
 	defer al.Close()
 
 	eventsCh, cleanupSub := subscribeAgentEvents(t, al, runtimeevents.KindAgentTurnStart)

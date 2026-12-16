@@ -362,7 +362,7 @@ func newTestAgentLoop(
 	msgBus = bus.NewMessageBus()
 	provider = &mockProvider{}
 	al = NewAgentLoop(cfg, msgBus, provider)
-	return al, cfg, msgBus, provider, func() { os.RemoveAll(tmpDir) }
+	return al, cfg, msgBus, provider, func() { al.Close(); os.RemoveAll(tmpDir) }
 }
 
 type simpleMockProvider struct {

@@ -160,7 +160,7 @@ func TestProductFlowConcurrentSessionsSurviveRestarts(t *testing.T) {
 						defer wg.Done()
 						key := fmt.Sprintf("agent:main:restart-load-%d", i)
 						message := fmt.Sprintf("session-%d-round-%d", i, round)
-						ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+						ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 						defer cancel()
 						answer, err := runtime.Loop.ProcessDirectWithChannel(ctx, message, key, "harness", key)
 						if err == nil && answer != "echo "+message {

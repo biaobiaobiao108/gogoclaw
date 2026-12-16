@@ -634,6 +634,7 @@ func TestEvolutionBridge_DraftModeUsesProviderDefaultModel(t *testing.T) {
 	}
 
 	al := NewAgentLoop(cfg, bus.NewMessageBus(), provider)
+	t.Cleanup(al.Close)
 	defer al.Close()
 
 	if _, err := al.ProcessDirectWithChannel(
@@ -679,6 +680,7 @@ func TestEvolutionBridge_DraftModePrefersConfigDefaultModelName(t *testing.T) {
 	cfg.Agents.Defaults.ModelName = "resolved-config-model"
 
 	al := NewAgentLoop(cfg, bus.NewMessageBus(), provider)
+	t.Cleanup(al.Close)
 	defer al.Close()
 
 	if _, err := al.ProcessDirectWithChannel(
@@ -1001,6 +1003,7 @@ func TestAgentLoop_ReloadProviderAndConfig_RebuildsEvolutionBridge(t *testing.T)
 	}
 
 	al := NewAgentLoop(cfg, bus.NewMessageBus(), &mockProvider{})
+	t.Cleanup(al.Close)
 	defer al.Close()
 
 	oldBridge := al.evolution

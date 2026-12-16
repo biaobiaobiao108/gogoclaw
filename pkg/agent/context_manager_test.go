@@ -114,7 +114,7 @@ func TestResolveContextManager_Default(t *testing.T) {
 			},
 		},
 	}
-	al := newCMTestAgentLoop(cfg)
+	al := newCMTestAgentLoop(t, cfg)
 
 	cm := al.contextManager
 	if cm == nil {
@@ -140,7 +140,7 @@ func TestResolveContextManager_ExplicitLegacy(t *testing.T) {
 			},
 		},
 	}
-	al := newCMTestAgentLoop(cfg)
+	al := newCMTestAgentLoop(t, cfg)
 
 	if _, ok := al.contextManager.(*legacyContextManager); !ok {
 		t.Fatalf("expected *legacyContextManager, got %T", al.contextManager)
@@ -162,7 +162,7 @@ func TestResolveContextManager_UnknownFallsBackToLegacy(t *testing.T) {
 			},
 		},
 	}
-	al := newCMTestAgentLoop(cfg)
+	al := newCMTestAgentLoop(t, cfg)
 
 	if _, ok := al.contextManager.(*legacyContextManager); !ok {
 		t.Fatalf("expected fallback to *legacyContextManager, got %T", al.contextManager)
@@ -191,7 +191,7 @@ func TestResolveContextManager_RegisteredFactory(t *testing.T) {
 			},
 		},
 	}
-	al := newCMTestAgentLoop(cfg)
+	al := newCMTestAgentLoop(t, cfg)
 
 	if _, ok := al.contextManager.(*noopContextManager); !ok {
 		t.Fatalf("expected *noopContextManager, got %T", al.contextManager)
@@ -220,7 +220,7 @@ func TestResolveContextManager_FactoryError(t *testing.T) {
 			},
 		},
 	}
-	al := newCMTestAgentLoop(cfg)
+	al := newCMTestAgentLoop(t, cfg)
 
 	// Should fall back to legacy when factory returns error
 	if _, ok := al.contextManager.(*legacyContextManager); !ok {
@@ -232,7 +232,7 @@ func TestResolveContextManager_FactoryError(t *testing.T) {
 
 func TestLegacyAssemble_Passthrough(t *testing.T) {
 	cfg := testConfig(t)
-	al := newCMTestAgentLoop(cfg)
+	al := newCMTestAgentLoop(t, cfg)
 
 	agent := al.registry.GetDefaultAgent()
 	if agent == nil {
@@ -265,7 +265,7 @@ func TestLegacyAssemble_Passthrough(t *testing.T) {
 
 func TestLegacyAssemble_EmptyHistory(t *testing.T) {
 	cfg := testConfig(t)
-	al := newCMTestAgentLoop(cfg)
+	al := newCMTestAgentLoop(t, cfg)
 
 	resp, err := al.contextManager.Assemble(context.Background(), &AssembleRequest{
 		SessionKey: "test-session",
@@ -284,7 +284,7 @@ func TestLegacyAssemble_EmptyHistory(t *testing.T) {
 
 func TestLegacyCompact_Overflow(t *testing.T) {
 	cfg := testConfig(t)
-	al := newCMTestAgentLoop(cfg)
+	al := newCMTestAgentLoop(t, cfg)
 
 	defaultAgent := al.registry.GetDefaultAgent()
 	if defaultAgent == nil {
@@ -345,7 +345,7 @@ func TestLegacyCompact_Overflow(t *testing.T) {
 
 func TestLegacyCompact_DoesNotGrowExistingSummary(t *testing.T) {
 	cfg := testConfig(t)
-	al := newCMTestAgentLoop(cfg)
+	al := newCMTestAgentLoop(t, cfg)
 	agent := al.registry.GetDefaultAgent()
 	if agent == nil {
 		t.Fatal("expected default agent")
@@ -375,7 +375,7 @@ func TestLegacyCompact_DoesNotGrowExistingSummary(t *testing.T) {
 
 func TestLegacyCompact_Overflow_ProactiveReason(t *testing.T) {
 	cfg := testConfig(t)
-	al := newCMTestAgentLoop(cfg)
+	al := newCMTestAgentLoop(t, cfg)
 
 	defaultAgent := al.registry.GetDefaultAgent()
 	if defaultAgent == nil {
@@ -423,7 +423,7 @@ func TestLegacyCompact_Overflow_ProactiveReason(t *testing.T) {
 
 func TestLegacyCompact_Overflow_TooShortToCompress(t *testing.T) {
 	cfg := testConfig(t)
-	al := newCMTestAgentLoop(cfg)
+	al := newCMTestAgentLoop(t, cfg)
 
 	defaultAgent := al.registry.GetDefaultAgent()
 	if defaultAgent == nil {
@@ -454,7 +454,7 @@ func TestLegacyCompact_Overflow_TooShortToCompress(t *testing.T) {
 
 func TestLegacyCompact_PostTurn_BelowThreshold(t *testing.T) {
 	cfg := testConfig(t)
-	al := newCMTestAgentLoop(cfg)
+	al := newCMTestAgentLoop(t, cfg)
 
 	defaultAgent := al.registry.GetDefaultAgent()
 	if defaultAgent == nil {
@@ -499,6 +499,7 @@ func TestLegacyCompact_PostTurn_ExceedsMessageThreshold(t *testing.T) {
 	}
 	msgBus := bus.NewMessageBus()
 	al := NewAgentLoop(cfg, msgBus, &simpleMockProvider{response: "summary"})
+	t.Cleanup(al.Close)
 
 	defaultAgent := al.registry.GetDefaultAgent()
 	if defaultAgent == nil {
@@ -546,7 +547,7 @@ func TestLegacyCompact_PostTurn_ExceedsMessageThreshold(t *testing.T) {
 
 func TestLegacyIngest_NoOp(t *testing.T) {
 	cfg := testConfig(t)
-	al := newCMTestAgentLoop(cfg)
+	al := newCMTestAgentLoop(t, cfg)
 
 	err := al.contextManager.Ingest(context.Background(), &IngestRequest{
 		SessionKey: "session-ingest",
@@ -582,7 +583,7 @@ func TestAgentLoop_UsesCustomContextManager(t *testing.T) {
 			},
 		},
 	}
-	al := newCMTestAgentLoop(cfg)
+	al := newCMTestAgentLoop(t, cfg)
 
 	if al.contextManager != mock {
 		t.Fatalf("expected mock context manager, got %T", al.contextManager)
@@ -650,6 +651,7 @@ func TestIngestCalledDuringTurn(t *testing.T) {
 
 	msgBus := bus.NewMessageBus()
 	al := NewAgentLoop(cfg, msgBus, &simpleMockProvider{response: "done"})
+	t.Cleanup(al.Close)
 	defaultAgent := al.registry.GetDefaultAgent()
 	if defaultAgent == nil {
 		t.Fatal("expected default agent")
@@ -725,6 +727,7 @@ func TestClearCommandRoutedAgentCallsContextManagerClear(t *testing.T) {
 	}
 
 	al := NewAgentLoop(cfg, bus.NewMessageBus(), &simpleMockProvider{response: "done"})
+	t.Cleanup(al.Close)
 	if al.contextManager != mock {
 		t.Fatalf("expected mock context manager, got %T", al.contextManager)
 	}
@@ -763,7 +766,7 @@ func TestClearCommandRoutedAgentCallsContextManagerClear(t *testing.T) {
 
 func TestLegacyCompact_Overflow_SingleTurnKeepsLastUserMessage(t *testing.T) {
 	cfg := testConfig(t)
-	al := newCMTestAgentLoop(cfg)
+	al := newCMTestAgentLoop(t, cfg)
 
 	defaultAgent := al.registry.GetDefaultAgent()
 	if defaultAgent == nil {
@@ -881,7 +884,10 @@ func testConfig(t *testing.T) *config.Config {
 	}
 }
 
-func newCMTestAgentLoop(cfg *config.Config) *AgentLoop {
+func newCMTestAgentLoop(t *testing.T, cfg *config.Config) *AgentLoop {
+	t.Helper()
 	msgBus := bus.NewMessageBus()
-	return NewAgentLoop(cfg, msgBus, &simpleMockProvider{response: "test"})
+	al := NewAgentLoop(cfg, msgBus, &simpleMockProvider{response: "test"})
+	t.Cleanup(al.Close)
+	return al
 }

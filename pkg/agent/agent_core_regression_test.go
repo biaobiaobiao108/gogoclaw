@@ -80,6 +80,7 @@ func newCoreLoopTestAgent(t *testing.T, provider providers.LLMProvider) (*AgentL
 	cfg.Agents.Defaults.MaxParallelTurns = 2
 	msgBus := bus.NewMessageBus()
 	al := NewAgentLoop(cfg, msgBus, provider)
+	t.Cleanup(al.Close)
 	runCtx, cancelRun := context.WithCancel(context.Background())
 	runDone := make(chan error, 1)
 	go func() { runDone <- al.Run(runCtx) }()
@@ -176,6 +177,7 @@ func TestRuntimeSnapshotStaysCoherentDuringReload(t *testing.T) {
 	cfg.Agents.Defaults.Workspace = t.TempDir()
 	msgBus := bus.NewMessageBus()
 	al := NewAgentLoop(cfg, msgBus, &mockProvider{})
+	t.Cleanup(al.Close)
 	t.Cleanup(func() {
 		al.Close()
 		msgBus.Close()
@@ -230,6 +232,7 @@ func TestMessageToolAllowedTargetsFollowReload(t *testing.T) {
 	cfg.Tools.Message.AllowedTargets = []config.MessageTarget{{Channel: "telegram", ChatID: "old"}}
 	msgBus := bus.NewMessageBus()
 	al := NewAgentLoop(cfg, msgBus, &mockProvider{})
+	t.Cleanup(al.Close)
 	t.Cleanup(func() { al.Close(); msgBus.Close() })
 
 	execute := func(chatID string) bool {
@@ -266,6 +269,7 @@ func TestStopCancelsAndWaitsForBackgroundWork(t *testing.T) {
 	cfg.Agents.Defaults.Workspace = t.TempDir()
 	msgBus := bus.NewMessageBus()
 	al := NewAgentLoop(cfg, msgBus, &mockProvider{})
+	t.Cleanup(al.Close)
 	t.Cleanup(func() { msgBus.Close() })
 
 	var completed atomic.Bool
@@ -296,6 +300,7 @@ func TestStopCancelsCriticalSubTurn(t *testing.T) {
 	msgBus := bus.NewMessageBus()
 	provider := &criticalWaitProvider{started: make(chan struct{})}
 	al := NewAgentLoop(cfg, msgBus, provider)
+	t.Cleanup(al.Close)
 	t.Cleanup(func() { msgBus.Close() })
 
 	parent := &turnState{
@@ -334,6 +339,7 @@ func TestRespondApprovalConcurrentCAS(t *testing.T) {
 	cfg.Agents.Defaults.Workspace = t.TempDir()
 	msgBus := bus.NewMessageBus()
 	al := NewAgentLoop(cfg, msgBus, &mockProvider{})
+	t.Cleanup(al.Close)
 	t.Cleanup(func() { al.Close(); msgBus.Close() })
 
 	store := session.NewSessionManager(t.TempDir())

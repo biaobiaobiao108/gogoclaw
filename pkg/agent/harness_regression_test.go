@@ -282,6 +282,7 @@ func TestStreamingFallbackBeforeVisibleOutputKeepsCandidateChain(t *testing.T) {
 	b := bus.NewMessageBus()
 	b.SetStreamDelegate(configuredStreamingDelegate{streamer: &recordingStreamer{}})
 	al := NewAgentLoop(cfg, b, provider)
+	t.Cleanup(al.Close)
 	defer al.Close()
 	runConfiguredStreamingTurn(t, al, "pico")
 	if provider.streamCalls != 1 || provider.chatCalls != 1 {

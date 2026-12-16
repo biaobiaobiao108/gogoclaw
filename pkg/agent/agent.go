@@ -71,6 +71,7 @@ type AgentLoop struct {
 	backgroundWG       sync.WaitGroup
 	backgroundStopping bool
 	backgroundTimedOut bool
+	closeOnce          sync.Once
 
 	lifecycleCtx    context.Context
 	lifecycleCancel context.CancelFunc
@@ -480,6 +481,10 @@ func (al *AgentLoop) Stop() {
 
 // Close releases resources held by agent session stores. Call after Stop.
 func (al *AgentLoop) Close() {
+	al.closeOnce.Do(al.close)
+}
+
+func (al *AgentLoop) close() {
 	al.Stop()
 	mcpManager := al.mcp.takeManager()
 

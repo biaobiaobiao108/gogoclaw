@@ -270,6 +270,7 @@ Research agent.
 	cfg.Tools.Subagent.Enabled = true
 
 	al := NewAgentLoop(cfg, bus.NewMessageBus(), &mockRegistryProvider{})
+	t.Cleanup(al.Close)
 	defer al.Close()
 
 	research, ok := al.GetRegistry().GetAgent("research")
@@ -319,6 +320,7 @@ Research agent.
 	cfg.Tools.Web.DuckDuckGo.Enabled = true
 
 	al := NewAgentLoop(cfg, bus.NewMessageBus(), &mockRegistryProvider{})
+	t.Cleanup(al.Close)
 	defer al.Close()
 
 	research, ok := al.GetRegistry().GetAgent("research")

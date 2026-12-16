@@ -715,6 +715,7 @@ func TestSeahorseRealLoopNoDuplicateMessages(t *testing.T) {
 	mockProvider := &simpleMockProvider{response: "I received your message."}
 	al := NewAgentLoop(cfg, msgBus, mockProvider)
 	t.Cleanup(al.Close)
+	t.Cleanup(al.Close)
 	defaultAgent := al.registry.GetDefaultAgent()
 	if defaultAgent == nil {
 		t.Fatal("expected default agent")
@@ -1057,6 +1058,7 @@ func TestSeahorseSteeringMessageIngested(t *testing.T) {
 	mockProvider := &simpleMockProvider{response: "I received your message."}
 	al := NewAgentLoop(cfg, msgBus, mockProvider)
 	t.Cleanup(al.Close)
+	t.Cleanup(al.Close)
 	defaultAgent := al.registry.GetDefaultAgent()
 	if defaultAgent == nil {
 		t.Fatal("expected default agent")
@@ -1163,6 +1165,7 @@ func TestSeahorseSummarizeSkipsCondensedWhenBelowThreshold(t *testing.T) {
 	provider := &seahorseTestProvider{}
 	al := NewAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
+	t.Cleanup(al.Close)
 	defaultAgent := al.registry.GetDefaultAgent()
 	if defaultAgent == nil {
 		t.Fatal("expected default agent")
@@ -1262,6 +1265,7 @@ func TestSeahorseUsesSharedWorkspaceDatabase(t *testing.T) {
 		List:     []config.AgentConfig{{ID: "main", Default: true}, {ID: "support"}},
 	}}
 	al := NewAgentLoop(cfg, bus.NewMessageBus(), &simpleMockProvider{response: "ok"})
+	t.Cleanup(al.Close)
 	t.Cleanup(al.Close)
 	support, ok := al.registry.GetAgent("support")
 	if !ok {

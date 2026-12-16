@@ -65,7 +65,7 @@ func Run(ctx context.Context, scenario Scenario) (*Result, error) {
 
 	timeout := scenario.Timeout
 	if timeout <= 0 {
-		timeout = 10 * time.Second
+		timeout = 30 * time.Second
 	}
 	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()

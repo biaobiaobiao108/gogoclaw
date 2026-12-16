@@ -85,6 +85,7 @@ func TestAgentRegistry_ListSpawnableAgentsRespectsPermissions(t *testing.T) {
 	cfg.Tools.Subagent.Enabled = true
 
 	al := NewAgentLoop(cfg, bus.NewMessageBus(), &mockRegistryProvider{})
+	t.Cleanup(al.Close)
 	defer al.Close()
 
 	descriptors := al.GetRegistry().ListSpawnableAgents("parent")
@@ -110,6 +111,7 @@ func TestAgentRegistry_ListSpawnableAgentsRequiresSpawnTool(t *testing.T) {
 	cfg.Tools.Subagent.Enabled = true
 
 	al := NewAgentLoop(cfg, bus.NewMessageBus(), &mockRegistryProvider{})
+	t.Cleanup(al.Close)
 	defer al.Close()
 
 	if descriptors := al.GetRegistry().ListSpawnableAgents("parent"); len(descriptors) != 0 {
@@ -172,6 +174,7 @@ Handle restricted work.
 	cfg.Tools.Subagent.Enabled = true
 
 	al := NewAgentLoop(cfg, bus.NewMessageBus(), &mockRegistryProvider{})
+	t.Cleanup(al.Close)
 	defer al.Close()
 
 	mainAgent, ok := al.GetRegistry().GetAgent("main")
@@ -248,6 +251,7 @@ Investigate deeply.
 	cfg.Tools.Subagent.Enabled = true
 
 	al := NewAgentLoop(cfg, bus.NewMessageBus(), &mockRegistryProvider{})
+	t.Cleanup(al.Close)
 	defer al.Close()
 
 	mainAgent, ok := al.GetRegistry().GetAgent("main")
@@ -319,6 +323,7 @@ Investigate deeply.
 	cfg.Tools.Subagent.Enabled = true
 
 	al := NewAgentLoop(cfg, bus.NewMessageBus(), &mockRegistryProvider{})
+	t.Cleanup(al.Close)
 	defer al.Close()
 
 	mainAgent, ok := al.GetRegistry().GetAgent("main")
@@ -370,6 +375,7 @@ Generalist.
 	cfg.Tools.Subagent.Enabled = true
 
 	al := NewAgentLoop(cfg, bus.NewMessageBus(), &mockRegistryProvider{})
+	t.Cleanup(al.Close)
 	defer al.Close()
 
 	mainAgent, ok := al.GetRegistry().GetAgent("main")

@@ -656,6 +656,7 @@ func TestProcessMessage_NativeSearchHandlesHookClearingOptions(t *testing.T) {
 
 	provider := &nativeSearchProvider{supported: true}
 	al := NewAgentLoop(cfg, bus.NewMessageBus(), provider)
+	t.Cleanup(al.Close)
 	defer al.Close()
 	agent := al.registry.GetDefaultAgent()
 	agent.Provider = provider
@@ -875,6 +876,7 @@ func TestParallelMessageProcessing_DifferentSessionsProcessedConcurrently(t *tes
 	}
 
 	al := NewAgentLoop(cfg, msgBus, provider)
+	t.Cleanup(al.Close)
 	defer al.Close()
 
 	go func() {
@@ -968,6 +970,7 @@ func TestParallelMessageProcessing_SameSessionProcessedSequentially(t *testing.T
 			return "ok"
 		},
 	})
+	t.Cleanup(al.Close)
 	defer al.Close()
 
 	runtimeCh, closeRuntimeEvents := subscribeRuntimeEventsForTest(
@@ -1052,6 +1055,7 @@ func TestRunWorkerPanicReleasesSessionTurnState(t *testing.T) {
 	msgBus := bus.NewMessageBus()
 	provider := &panicAfterStartProvider{started: make(chan struct{})}
 	al := NewAgentLoop(cfg, msgBus, provider)
+	t.Cleanup(al.Close)
 	defer al.Close()
 
 	runCtx, cancelRun := context.WithCancel(context.Background())

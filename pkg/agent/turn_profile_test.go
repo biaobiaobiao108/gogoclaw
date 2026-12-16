@@ -74,7 +74,9 @@ func newTurnProfileAgentLoop(
 	if cfg.Agents.Defaults.MaxToolIterations == 0 {
 		cfg.Agents.Defaults.MaxToolIterations = 10
 	}
-	return NewAgentLoop(cfg, bus.NewMessageBus(), provider)
+	al := NewAgentLoop(cfg, bus.NewMessageBus(), provider)
+	t.Cleanup(al.Close)
+	return al
 }
 
 func writeTurnProfileSkill(t *testing.T, workspace, name, body string) {
@@ -255,6 +257,7 @@ func TestTurnProfile_BtwCommandUsesEnabledTurnProfile(t *testing.T) {
 	t.Setenv("GOGOCLAW_BUILTIN_SKILLS", t.TempDir())
 	sideProvider := &turnProfileSideQuestionCaptureProvider{}
 	al := NewAgentLoop(cfg, bus.NewMessageBus(), &turnProfileCaptureProvider{})
+	t.Cleanup(al.Close)
 	al.providerFactory = func(mc *config.ModelConfig) (providers.LLMProvider, string, error) {
 		return sideProvider, "test-model", nil
 	}
@@ -316,6 +319,7 @@ func TestTurnProfile_BtwCommandDoesNotAddToolFallbackWhenSystemPromptOff(t *test
 	t.Setenv("GOGOCLAW_BUILTIN_SKILLS", t.TempDir())
 	sideProvider := &turnProfileSideQuestionCaptureProvider{}
 	al := NewAgentLoop(cfg, bus.NewMessageBus(), &turnProfileCaptureProvider{})
+	t.Cleanup(al.Close)
 	al.RegisterTool(&echoTextTool{})
 	al.providerFactory = func(mc *config.ModelConfig) (providers.LLMProvider, string, error) {
 		return sideProvider, "test-model", nil
@@ -362,6 +366,7 @@ func TestTurnProfile_BtwHookCannotReenableNativeSearchWhenToolsOff(t *testing.T)
 	}
 	provider := &nativeSearchCaptureProvider{}
 	al := NewAgentLoop(cfg, bus.NewMessageBus(), provider)
+	t.Cleanup(al.Close)
 	al.providerFactory = func(mc *config.ModelConfig) (providers.LLMProvider, string, error) {
 		return provider, "test-model", nil
 	}
@@ -789,6 +794,7 @@ func TestTurnProfile_ToolsOffDisablesProviderAndNativeSearchTools(t *testing.T) 
 	cfg.Agents.Defaults.MaxToolIterations = 10
 	provider := &nativeSearchCaptureProvider{}
 	al := NewAgentLoop(cfg, bus.NewMessageBus(), provider)
+	t.Cleanup(al.Close)
 
 	_, err := al.runAgentLoop(
 		context.Background(),
@@ -917,6 +923,7 @@ func TestTurnProfile_ToolsCustomAllowsNativeWebSearch(t *testing.T) {
 	}
 	provider := &nativeSearchCaptureProvider{}
 	al := NewAgentLoop(cfg, bus.NewMessageBus(), provider)
+	t.Cleanup(al.Close)
 
 	_, err := al.runAgentLoop(
 		context.Background(),
@@ -964,6 +971,7 @@ func TestTurnProfile_SystemPromptOffAddsToolFallbackForNativeWebSearch(t *testin
 	}
 	provider := &nativeSearchCaptureProvider{}
 	al := NewAgentLoop(cfg, bus.NewMessageBus(), provider)
+	t.Cleanup(al.Close)
 
 	_, err := al.runAgentLoop(
 		context.Background(),
@@ -1009,6 +1017,7 @@ func TestTurnProfile_BeforeLLMHookCannotReenableNativeSearchWhenToolsOff(t *test
 	}
 	provider := &nativeSearchCaptureProvider{}
 	al := NewAgentLoop(cfg, bus.NewMessageBus(), provider)
+	t.Cleanup(al.Close)
 	if err := al.MountHook(NamedHook("enable-native-search", turnProfileEnableNativeSearchHook{})); err != nil {
 		t.Fatalf("MountHook() error = %v", err)
 	}
@@ -1059,6 +1068,7 @@ func TestTurnProfile_BeforeLLMHookCannotReenableNativeSearchWhenCustomToolsResol
 	}
 	provider := &nativeSearchCaptureProvider{}
 	al := NewAgentLoop(cfg, bus.NewMessageBus(), provider)
+	t.Cleanup(al.Close)
 	if err := al.MountHook(NamedHook("enable-native-search", turnProfileEnableNativeSearchHook{})); err != nil {
 		t.Fatalf("MountHook() error = %v", err)
 	}
@@ -1101,6 +1111,7 @@ func TestTurnProfile_ToolExecutionRejectsDisallowedToolCalls(t *testing.T) {
 	}
 	provider := &turnProfileToolCallProvider{}
 	al := NewAgentLoop(cfg, bus.NewMessageBus(), provider)
+	t.Cleanup(al.Close)
 	al.RegisterTool(&echoTextTool{})
 	al.RegisterTool(&echoTextRewrittenTool{})
 
@@ -1153,6 +1164,7 @@ func TestTurnProfile_BeforeToolRespondCannotBypassDisallowedTool(t *testing.T) {
 	}
 	provider := &turnProfileToolCallProvider{}
 	al := NewAgentLoop(cfg, bus.NewMessageBus(), provider)
+	t.Cleanup(al.Close)
 	al.RegisterTool(&echoTextTool{})
 	al.RegisterTool(&echoTextRewrittenTool{})
 	if err := al.MountHook(NamedHook("respond-tool", turnProfileRespondToolHook{})); err != nil {

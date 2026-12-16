@@ -861,6 +861,7 @@ func TestSpawnSubTurn_PanicRecovery(t *testing.T) {
 		},
 	}
 	al := NewAgentLoop(cfg, bus.NewMessageBus(), panicProvider)
+	t.Cleanup(al.Close)
 
 	parent := &turnState{
 		ctx:        context.Background(),
@@ -952,6 +953,7 @@ func TestGetActiveTurn(t *testing.T) {
 		},
 	}
 	al := NewAgentLoop(cfg, nil, &simpleMockProviderAPI{response: "ok"})
+	t.Cleanup(al.Close)
 
 	rootCtx := context.Background()
 	rootTS := &turnState{
@@ -1010,6 +1012,7 @@ func TestGetActiveTurn_WithChildren(t *testing.T) {
 		},
 	}
 	al := NewAgentLoop(cfg, nil, &simpleMockProviderAPI{response: "ok"})
+	t.Cleanup(al.Close)
 
 	rootCtx := context.Background()
 	rootTS := &turnState{
@@ -1093,6 +1096,7 @@ func TestInjectFollowUp(t *testing.T) {
 	}
 
 	al := NewAgentLoop(cfg, nil, &simpleMockProviderAPI{response: "ok"})
+	t.Cleanup(al.Close)
 
 	msg := providers.Message{
 		Role:    "user",
@@ -1125,6 +1129,7 @@ func TestAPIAliases(t *testing.T) {
 	}
 
 	al := NewAgentLoop(cfg, nil, &simpleMockProviderAPI{response: "ok"})
+	t.Cleanup(al.Close)
 
 	msg := providers.Message{
 		Role:    "user",
@@ -1163,6 +1168,7 @@ func TestInterruptHard_Alias(t *testing.T) {
 		},
 	}
 	al := NewAgentLoop(cfg, nil, &simpleMockProviderAPI{response: "ok"})
+	t.Cleanup(al.Close)
 
 	rootCtx := context.Background()
 	rootTS := &turnState{
@@ -1340,6 +1346,7 @@ func TestConcurrencySemaphore_Timeout(t *testing.T) {
 	msgBus := bus.NewMessageBus()
 	provider := &simpleMockProviderAPI{}
 	al := NewAgentLoop(cfg, msgBus, provider)
+	t.Cleanup(al.Close)
 
 	ctx := context.Background()
 	parentTS := &turnState{
@@ -1437,6 +1444,7 @@ func TestContextWrapping_SingleLayer(t *testing.T) {
 	msgBus := bus.NewMessageBus()
 	provider := &simpleMockProviderAPI{}
 	al := NewAgentLoop(cfg, msgBus, provider)
+	t.Cleanup(al.Close)
 
 	ctx := context.Background()
 	parentTS := &turnState{
@@ -1483,6 +1491,7 @@ func TestSyncSubTurn_NoChannelDelivery(t *testing.T) {
 	msgBus := bus.NewMessageBus()
 	provider := &simpleMockProviderAPI{}
 	al := NewAgentLoop(cfg, msgBus, provider)
+	t.Cleanup(al.Close)
 
 	ctx := context.Background()
 	parentTS := &turnState{
@@ -1530,6 +1539,7 @@ func TestAsyncSubTurn_ChannelDelivery(t *testing.T) {
 	msgBus := bus.NewMessageBus()
 	provider := &simpleMockProviderAPI{}
 	al := NewAgentLoop(cfg, msgBus, provider)
+	t.Cleanup(al.Close)
 
 	ctx := context.Background()
 	parentTS := &turnState{
@@ -1688,6 +1698,7 @@ func TestSpawnDuringAbort_RaceCondition(t *testing.T) {
 	msgBus := bus.NewMessageBus()
 	provider := &simpleMockProviderAPI{}
 	al := NewAgentLoop(cfg, msgBus, provider)
+	t.Cleanup(al.Close)
 
 	ctx := context.Background()
 	parentTS := &turnState{
@@ -1786,6 +1797,7 @@ func TestAsyncSubTurn_ParentFinishesEarly(t *testing.T) {
 	msgBus := bus.NewMessageBus()
 	provider := &slowMockProvider{delay: 500 * time.Millisecond}
 	al := NewAgentLoop(cfg, msgBus, provider)
+	t.Cleanup(al.Close)
 
 	var mu sync.Mutex
 	var events []runtimeevents.Event
@@ -1872,6 +1884,7 @@ func TestAsyncSubTurn_ParentWaitsForChild(t *testing.T) {
 	msgBus := bus.NewMessageBus()
 	provider := &slowMockProvider{delay: 200 * time.Millisecond} // SubTurn takes 200ms
 	al := NewAgentLoop(cfg, msgBus, provider)
+	t.Cleanup(al.Close)
 
 	ctx := context.Background()
 	parentTS := &turnState{
@@ -2031,6 +2044,7 @@ func TestSubTurn_IndependentContext(t *testing.T) {
 	msgBus := bus.NewMessageBus()
 	provider := &slowMockProvider{delay: 500 * time.Millisecond}
 	al := NewAgentLoop(cfg, msgBus, provider)
+	t.Cleanup(al.Close)
 
 	ctx := context.Background()
 	parentTS := &turnState{
@@ -2149,6 +2163,7 @@ func newMultiAgentLoop(t *testing.T, provider providers.LLMProvider) (*AgentLoop
 	cfg.Tools.ListDir.Enabled = true
 	msgBus := bus.NewMessageBus()
 	al := NewAgentLoop(cfg, msgBus, provider)
+	t.Cleanup(al.Close)
 
 	return al, func() { al.Close(); os.RemoveAll(tmpDir) }
 }
