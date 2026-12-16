@@ -39,7 +39,7 @@ func TestToolResult_SilentToolDoesNotSendUserMessage(t *testing.T) {
 
 	msgBus := bus.NewMessageBus()
 	provider := &simpleMockProvider{response: "File operation complete"}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 	helper := testHelper{al: al}
 
@@ -82,7 +82,7 @@ func TestToolResult_UserFacingToolDoesSendMessage(t *testing.T) {
 
 	msgBus := bus.NewMessageBus()
 	provider := &simpleMockProvider{response: "Command output: hello world"}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 	helper := testHelper{al: al}
 
@@ -133,7 +133,7 @@ func TestAgentLoop_ContextExhaustionRetry(t *testing.T) {
 		successResp: "Recovered from context error",
 	}
 
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 
 	// Inject some history to simulate a full context.
@@ -201,7 +201,7 @@ func TestAgentLoop_VisionUnsupportedErrorReturnsClearFailure(t *testing.T) {
 
 	msgBus := bus.NewMessageBus()
 	provider := &visionUnsupportedMediaProvider{}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 
 	sessionKey := "agent:main:telegram:direct:user1"
@@ -281,7 +281,7 @@ func TestAgentLoop_UserAttachmentRoutesToImageModelAfterMediaResolution(t *testi
 
 	msgBus := bus.NewMessageBus()
 	textProvider := &unexpectedTextAttachmentProvider{}
-	al := NewAgentLoop(cfg, msgBus, textProvider)
+	al := newAgentLoop(cfg, msgBus, textProvider)
 	t.Cleanup(al.Close)
 
 	store := media.NewFileMediaStore()
@@ -371,7 +371,7 @@ func TestAgentLoop_TextFollowUpAfterUserAttachmentStaysOnTextModel(t *testing.T)
 
 	msgBus := bus.NewMessageBus()
 	textProvider := &unexpectedTextAttachmentProvider{}
-	al := NewAgentLoop(cfg, msgBus, textProvider)
+	al := newAgentLoop(cfg, msgBus, textProvider)
 	t.Cleanup(al.Close)
 
 	store := media.NewFileMediaStore()
@@ -461,7 +461,7 @@ func TestAgentLoop_GenericImagePlaceholderDoesNotRouteToImageModel(t *testing.T)
 
 	msgBus := bus.NewMessageBus()
 	textProvider := &unexpectedTextAttachmentProvider{}
-	al := NewAgentLoop(cfg, msgBus, textProvider)
+	al := newAgentLoop(cfg, msgBus, textProvider)
 	t.Cleanup(al.Close)
 
 	agent := al.registry.GetDefaultAgent()
@@ -534,7 +534,7 @@ func TestAgentLoop_TextFollowUpAfterLoadImageStaysOnTextModel(t *testing.T) {
 
 	msgBus := bus.NewMessageBus()
 	textProvider := &loadImageThenTextFollowUpProvider{path: pngPath}
-	al := NewAgentLoop(cfg, msgBus, textProvider)
+	al := newAgentLoop(cfg, msgBus, textProvider)
 	t.Cleanup(al.Close)
 	al.SetMediaStore(media.NewFileMediaStore())
 
@@ -642,7 +642,7 @@ func TestAgentLoop_LoadImageFollowUpRoutesToImageModel(t *testing.T) {
 
 	msgBus := bus.NewMessageBus()
 	planner := &loadImagePlanningProvider{path: pngPath}
-	al := NewAgentLoop(cfg, msgBus, planner)
+	al := newAgentLoop(cfg, msgBus, planner)
 	t.Cleanup(al.Close)
 	al.SetMediaStore(media.NewFileMediaStore())
 
@@ -728,7 +728,7 @@ func TestAgentLoop_LoadImageFollowUpWithoutImageModelFailsClearly(t *testing.T) 
 			`API request failed: Status: 404 Body: {"error":{"message":"No endpoints found that support image input"}}`,
 		),
 	}
-	al := NewAgentLoop(cfg, msgBus, planner)
+	al := newAgentLoop(cfg, msgBus, planner)
 	t.Cleanup(al.Close)
 	al.SetMediaStore(media.NewFileMediaStore())
 
@@ -780,7 +780,7 @@ func TestAgentLoop_EmptyModelResponseUsesAccurateFallback(t *testing.T) {
 
 	msgBus := bus.NewMessageBus()
 	provider := &simpleMockProvider{response: ""}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 
 	response, err := al.ProcessDirectWithChannel(context.Background(), "hello", "empty-response", "test", "chat1")
@@ -812,7 +812,7 @@ func TestAgentLoop_ToolLimitUsesDedicatedFallback(t *testing.T) {
 
 	msgBus := bus.NewMessageBus()
 	provider := &toolLimitOnlyProvider{}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 	al.RegisterTool(&toolLimitTestTool{})
 
@@ -880,7 +880,7 @@ func TestProcessDirectWithChannel_TriggersMCPInitialization(t *testing.T) {
 
 	msgBus := bus.NewMessageBus()
 	provider := &mockProvider{}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 	defer al.Close()
 
@@ -923,7 +923,7 @@ func TestTargetReasoningChannelID_AllChannels(t *testing.T) {
 		},
 	}
 
-	al := NewAgentLoop(cfg, bus.NewMessageBus(), &mockProvider{})
+	al := newAgentLoop(cfg, bus.NewMessageBus(), &mockProvider{})
 	t.Cleanup(al.Close)
 	chManager, err := channels.NewManager(&config.Config{}, bus.NewMessageBus(), nil)
 	if err != nil {
@@ -982,7 +982,7 @@ func TestHandleReasoning(t *testing.T) {
 			},
 		}
 		msgBus := bus.NewMessageBus()
-		return NewAgentLoop(cfg, msgBus, &mockProvider{}), msgBus
+		return newAgentLoop(cfg, msgBus, &mockProvider{}), msgBus
 	}
 
 	t.Run("skips when any required field is empty", func(t *testing.T) {
@@ -1152,7 +1152,7 @@ func TestProcessMessage_PublishesReasoningContentToReasoningChannel(t *testing.T
 		response:         "final answer",
 		reasoningContent: "thinking trace",
 	}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 
 	chManager, err := channels.NewManager(&config.Config{}, msgBus, nil)
@@ -1212,7 +1212,7 @@ func TestProcessMessage_PicoPublishesReasoningAsThoughtMessage(t *testing.T) {
 		response:         "final answer",
 		reasoningContent: "thinking trace",
 	}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 
 	response, err := al.processMessage(context.Background(), bus.InboundMessage{
@@ -1284,7 +1284,7 @@ func TestProcessHeartbeat_DoesNotPublishToolFeedback(t *testing.T) {
 
 	msgBus := bus.NewMessageBus()
 	provider := &toolFeedbackProvider{filePath: heartbeatFile}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 
 	response, err := al.ProcessHeartbeat(context.Background(), "check heartbeat tasks", "telegram", "chat-1")
@@ -1331,7 +1331,7 @@ func TestProcessMessage_PublishesToolFeedbackWhenEnabled(t *testing.T) {
 
 	msgBus := bus.NewMessageBus()
 	provider := &toolFeedbackProvider{filePath: heartbeatFile}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 
 	response, err := al.processMessage(context.Background(), testInboundMessage(bus.InboundMessage{
@@ -1409,7 +1409,7 @@ func TestProcessMessage_PersistsReasoningContentInSessionHistory(t *testing.T) {
 		response:         "final answer",
 		reasoningContent: "thinking trace",
 	}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 
 	response, err := al.processMessage(context.Background(), bus.InboundMessage{
@@ -1462,7 +1462,7 @@ func TestProcessMessage_PersistsReasoningToolResponseAsSingleAssistantRecord(t *
 
 	msgBus := bus.NewMessageBus()
 	provider := &reasoningVisibleToolProvider{filePath: inspectPath}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 
 	response, err := al.processMessage(context.Background(), bus.InboundMessage{
@@ -1571,7 +1571,7 @@ func TestProcessMessage_DoesNotLeakReasoningContentInToolFeedback(t *testing.T) 
 
 	msgBus := bus.NewMessageBus()
 	provider := &toolFeedbackReasoningProvider{filePath: heartbeatFile}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 
 	response, err := al.processMessage(context.Background(), testInboundMessage(bus.InboundMessage{
@@ -1635,7 +1635,7 @@ func TestProcessMessage_MessageToolPublishesOutboundWithTurnMetadata(t *testing.
 
 	msgBus := bus.NewMessageBus()
 	provider := &messageToolProvider{}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 
 	response, err := al.processMessage(context.Background(), testInboundMessage(bus.InboundMessage{
@@ -1689,7 +1689,7 @@ func TestRun_PicoPublishesAssistantContentDuringToolCallsWithoutFinalDuplicate(t
 
 	msgBus := bus.NewMessageBus()
 	provider := &picoDistinctToolCallContentProvider{}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 
 	agent := al.GetRegistry().GetDefaultAgent()
@@ -1769,7 +1769,7 @@ func TestProcessMessage_PublishesInterimAssistantTextToExternalChannels(t *testi
 				ToolFeedback:      config.ToolFeedbackConfig{Enabled: true},
 			}}}
 			msgBus := bus.NewMessageBus()
-			al := NewAgentLoop(cfg, msgBus, &picoInterleavedContentProvider{})
+			al := newAgentLoop(cfg, msgBus, &picoInterleavedContentProvider{})
 			t.Cleanup(al.Close)
 			al.GetRegistry().GetDefaultAgent().Tools.Register(&toolLimitTestTool{})
 			ctx := context.Background()
@@ -1832,7 +1832,7 @@ func TestRunAgentLoop_PicoSkipsInterimPublishWhenNotAllowed(t *testing.T) {
 
 	msgBus := bus.NewMessageBus()
 	provider := &picoInterleavedContentProvider{}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 
 	agent := al.GetRegistry().GetDefaultAgent()
@@ -1885,7 +1885,7 @@ func TestRun_PicoKeepsInterimAssistantContentOutsideToolFeedback(t *testing.T) {
 
 	msgBus := bus.NewMessageBus()
 	provider := &picoInterleavedContentProvider{}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 
 	agent := al.GetRegistry().GetDefaultAgent()

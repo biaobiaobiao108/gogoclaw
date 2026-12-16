@@ -24,6 +24,21 @@ import (
 	"github.com/biaobiaobiao108/gogoclaw/pkg/providers"
 )
 
+func mustNewAgentLoop(
+	t *testing.T,
+	cfg *config.Config,
+	msgBus *bus.MessageBus,
+	provider providers.LLMProvider,
+	opts ...agent.AgentLoopOption,
+) *agent.AgentLoop {
+	t.Helper()
+	al, err := agent.NewAgentLoopChecked(cfg, msgBus, provider, opts...)
+	if err != nil {
+		t.Fatalf("NewAgentLoopChecked: %v", err)
+	}
+	return al
+}
+
 func TestRun_StartupFailuresReturnErrorAndEmitStructuredLog(t *testing.T) {
 	t.Parallel()
 
@@ -237,7 +252,7 @@ func TestFailedReloadKeepsGatewayUnreadyUntilSuccessfulRetry(t *testing.T) {
 	msgBus := bus.NewMessageBus()
 	t.Cleanup(msgBus.Close)
 	var provider providers.LLMProvider = &startupBlockedProvider{reason: "test"}
-	al := agent.NewAgentLoop(cfg, msgBus, provider)
+	al := mustNewAgentLoop(t, cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 	manager, err := channels.NewManager(cfg, msgBus, nil)
 	if err != nil {
@@ -293,7 +308,7 @@ func TestPublishGatewayEvent(t *testing.T) {
 		}
 	})
 
-	al := agent.NewAgentLoop(
+	al := mustNewAgentLoop(t,
 		config.DefaultConfig(),
 		bus.NewMessageBus(),
 		&startupBlockedProvider{reason: "not used"},
@@ -324,7 +339,7 @@ func TestPublishGatewayEvent(t *testing.T) {
 
 func TestShutdownGatewayClosesMessageBus(t *testing.T) {
 	msgBus := bus.NewMessageBus()
-	al := agent.NewAgentLoop(
+	al := mustNewAgentLoop(t,
 		config.DefaultConfig(),
 		msgBus,
 		&startupBlockedProvider{reason: "not used"},
@@ -377,7 +392,7 @@ func TestShutdownGatewayDrainsAgentBeforeClosingProvider(t *testing.T) {
 	cfg.Agents.Defaults.Workspace = t.TempDir()
 	msgBus := bus.NewMessageBus()
 	provider := &gatewayOrderProvider{}
-	al := agent.NewAgentLoop(cfg, msgBus, provider)
+	al := mustNewAgentLoop(t, cfg, msgBus, provider)
 
 	var backgroundDone atomic.Bool
 	agent.NewSubTurnSpawner(al).RunBackground(func() {
@@ -403,7 +418,7 @@ func TestStartScheduledServicesAndCleanupAreIdempotent(t *testing.T) {
 	cfg.Heartbeat.Enabled = true
 	cfg.Heartbeat.Interval = 5
 	msgBus := bus.NewMessageBus()
-	al := agent.NewAgentLoop(cfg, msgBus, &startupBlockedProvider{reason: "not used"})
+	al := mustNewAgentLoop(t, cfg, msgBus, &startupBlockedProvider{reason: "not used"})
 	t.Cleanup(al.Close)
 
 	cronService, heartbeatService, err := startScheduledServices(
@@ -436,7 +451,7 @@ func TestStartScheduledServicesReturnsNoPartialServices(t *testing.T) {
 	}
 	cfg.Agents.Defaults.Workspace = t.TempDir()
 	msgBus := bus.NewMessageBus()
-	al := agent.NewAgentLoop(cfg, msgBus, &startupBlockedProvider{reason: "not used"})
+	al := mustNewAgentLoop(t, cfg, msgBus, &startupBlockedProvider{reason: "not used"})
 	t.Cleanup(al.Close)
 
 	cronService, heartbeatService, err := startScheduledServices(

@@ -713,7 +713,7 @@ func TestSeahorseRealLoopNoDuplicateMessages(t *testing.T) {
 
 	msgBus := bus.NewMessageBus()
 	mockProvider := &simpleMockProvider{response: "I received your message."}
-	al := NewAgentLoop(cfg, msgBus, mockProvider)
+	al := newAgentLoop(cfg, msgBus, mockProvider)
 	t.Cleanup(al.Close)
 	t.Cleanup(al.Close)
 	defaultAgent := al.registry.GetDefaultAgent()
@@ -1056,7 +1056,7 @@ func TestSeahorseSteeringMessageIngested(t *testing.T) {
 
 	msgBus := bus.NewMessageBus()
 	mockProvider := &simpleMockProvider{response: "I received your message."}
-	al := NewAgentLoop(cfg, msgBus, mockProvider)
+	al := newAgentLoop(cfg, msgBus, mockProvider)
 	t.Cleanup(al.Close)
 	t.Cleanup(al.Close)
 	defaultAgent := al.registry.GetDefaultAgent()
@@ -1163,7 +1163,7 @@ func TestSeahorseSummarizeSkipsCondensedWhenBelowThreshold(t *testing.T) {
 
 	msgBus := bus.NewMessageBus()
 	provider := &seahorseTestProvider{}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 	t.Cleanup(al.Close)
 	defaultAgent := al.registry.GetDefaultAgent()
@@ -1264,7 +1264,7 @@ func TestSeahorseUsesSharedWorkspaceDatabase(t *testing.T) {
 		Defaults: config.AgentDefaults{Workspace: mainDir, ModelName: "test-model", MaxTokens: 4096, MaxToolIterations: 10, ContextManager: "seahorse"},
 		List:     []config.AgentConfig{{ID: "main", Default: true}, {ID: "support"}},
 	}}
-	al := NewAgentLoop(cfg, bus.NewMessageBus(), &simpleMockProvider{response: "ok"})
+	al := newAgentLoop(cfg, bus.NewMessageBus(), &simpleMockProvider{response: "ok"})
 	t.Cleanup(al.Close)
 	t.Cleanup(al.Close)
 	support, ok := al.registry.GetAgent("support")

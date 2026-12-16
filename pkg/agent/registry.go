@@ -20,8 +20,9 @@ type AgentRegistry struct {
 	users    sync.WaitGroup
 }
 
-// NewAgentRegistry creates a registry from config, instantiating all agents.
-func NewAgentRegistry(cfg *config.Config, provider providers.LLMProvider) *AgentRegistry {
+// mustNewAgentRegistry is the test-only counterpart of newAgentRegistry: it
+// panics on error instead of returning one.
+func mustNewAgentRegistry(cfg *config.Config, provider providers.LLMProvider) *AgentRegistry {
 	registry, err := newAgentRegistry(cfg, provider)
 	if err != nil {
 		panic(err)

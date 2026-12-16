@@ -39,7 +39,7 @@ Handle support tickets carefully.
 	})
 
 	cfg.Agents.Defaults.Workspace = mainWorkspace
-	registry := NewAgentRegistry(cfg, &mockRegistryProvider{})
+	registry := mustNewAgentRegistry(cfg, &mockRegistryProvider{})
 
 	descriptors := registry.ListAgents(mainWorkspace)
 	if len(descriptors) != 2 {
@@ -84,7 +84,7 @@ func TestAgentRegistry_ListSpawnableAgentsRespectsPermissions(t *testing.T) {
 	cfg.Tools.Spawn.Enabled = true
 	cfg.Tools.Subagent.Enabled = true
 
-	al := NewAgentLoop(cfg, bus.NewMessageBus(), &mockRegistryProvider{})
+	al := newAgentLoop(cfg, bus.NewMessageBus(), &mockRegistryProvider{})
 	t.Cleanup(al.Close)
 	defer al.Close()
 
@@ -110,7 +110,7 @@ func TestAgentRegistry_ListSpawnableAgentsRequiresSpawnTool(t *testing.T) {
 	})
 	cfg.Tools.Subagent.Enabled = true
 
-	al := NewAgentLoop(cfg, bus.NewMessageBus(), &mockRegistryProvider{})
+	al := newAgentLoop(cfg, bus.NewMessageBus(), &mockRegistryProvider{})
 	t.Cleanup(al.Close)
 	defer al.Close()
 
@@ -173,7 +173,7 @@ Handle restricted work.
 	cfg.Tools.Spawn.Enabled = true
 	cfg.Tools.Subagent.Enabled = true
 
-	al := NewAgentLoop(cfg, bus.NewMessageBus(), &mockRegistryProvider{})
+	al := newAgentLoop(cfg, bus.NewMessageBus(), &mockRegistryProvider{})
 	t.Cleanup(al.Close)
 	defer al.Close()
 
@@ -250,7 +250,7 @@ Investigate deeply.
 	cfg.Tools.Spawn.Enabled = true
 	cfg.Tools.Subagent.Enabled = true
 
-	al := NewAgentLoop(cfg, bus.NewMessageBus(), &mockRegistryProvider{})
+	al := newAgentLoop(cfg, bus.NewMessageBus(), &mockRegistryProvider{})
 	t.Cleanup(al.Close)
 	defer al.Close()
 
@@ -322,7 +322,7 @@ Investigate deeply.
 	cfg.Tools.Spawn.Enabled = true
 	cfg.Tools.Subagent.Enabled = true
 
-	al := NewAgentLoop(cfg, bus.NewMessageBus(), &mockRegistryProvider{})
+	al := newAgentLoop(cfg, bus.NewMessageBus(), &mockRegistryProvider{})
 	t.Cleanup(al.Close)
 	defer al.Close()
 
@@ -374,7 +374,7 @@ Generalist.
 	cfg.Tools.Spawn.Enabled = true
 	cfg.Tools.Subagent.Enabled = true
 
-	al := NewAgentLoop(cfg, bus.NewMessageBus(), &mockRegistryProvider{})
+	al := newAgentLoop(cfg, bus.NewMessageBus(), &mockRegistryProvider{})
 	t.Cleanup(al.Close)
 	defer al.Close()
 
@@ -421,7 +421,7 @@ Second line.
 	})
 
 	cfg.Agents.Defaults.Workspace = workspace
-	registry := NewAgentRegistry(cfg, &mockRegistryProvider{})
+	registry := mustNewAgentRegistry(cfg, &mockRegistryProvider{})
 	descriptor, ok := registry.GetAgentDescriptor("research")
 	if !ok || descriptor == nil {
 		t.Fatal("expected research descriptor lookup to succeed")

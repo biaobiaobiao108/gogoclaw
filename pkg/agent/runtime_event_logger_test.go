@@ -145,7 +145,7 @@ func TestReloadProviderAndConfigRefreshesRuntimeEventLogger(t *testing.T) {
 	cfg.Agents.Defaults.Workspace = t.TempDir()
 	cfg.Events.Logging.Include = []string{"agent.*"}
 
-	al := NewAgentLoop(cfg, bus.NewMessageBus(), &mockProvider{})
+	al := newAgentLoop(cfg, bus.NewMessageBus(), &mockProvider{})
 	t.Cleanup(al.Close)
 	defer al.Close()
 
@@ -244,7 +244,7 @@ func TestReloadProviderAndConfigWaitsForInFlightRequestsBeforeClosingOldProvider
 		releaseChat: make(chan struct{}),
 		closeCalled: make(chan struct{}),
 	}
-	al := NewAgentLoop(cfg, bus.NewMessageBus(), oldProvider)
+	al := newAgentLoop(cfg, bus.NewMessageBus(), oldProvider)
 	t.Cleanup(al.Close)
 	defer al.Close()
 	oldStore := al.GetRegistry().GetDefaultAgent().Sessions
@@ -331,7 +331,7 @@ func TestReloadProviderAndConfigReturnsCanceledErrorWhenRegistryCreationPanics(t
 	cfg := config.DefaultConfig()
 	cfg.Agents.Defaults.Workspace = t.TempDir()
 
-	al := NewAgentLoop(cfg, bus.NewMessageBus(), &mockProvider{})
+	al := newAgentLoop(cfg, bus.NewMessageBus(), &mockProvider{})
 	t.Cleanup(al.Close)
 	defer al.Close()
 

@@ -153,7 +153,7 @@ func TestAgentLoop_EmitsMinimalTurnEvents(t *testing.T) {
 
 	msgBus := bus.NewMessageBus()
 	provider := &scriptedToolProvider{}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 	al.RegisterTool(&mockCustomTool{})
 	defaultAgent := al.registry.GetDefaultAgent()
@@ -336,7 +336,7 @@ func TestAgentLoop_EmitsSteeringAndSkippedToolEvents(t *testing.T) {
 	}
 
 	msgBus := bus.NewMessageBus()
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 	al.RegisterTool(tool1)
 	al.RegisterTool(tool2)
@@ -445,7 +445,7 @@ func TestAgentLoop_EmitsContextCompressEventOnRetry(t *testing.T) {
 		successResp: "Recovered from context error",
 	}
 	msgBus := bus.NewMessageBus()
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 	defaultAgent := al.registry.GetDefaultAgent()
 	if defaultAgent == nil {
@@ -539,7 +539,7 @@ func TestAgentLoop_EmitsSessionSummarizeEvent(t *testing.T) {
 	}
 
 	msgBus := bus.NewMessageBus()
-	al := NewAgentLoop(cfg, msgBus, &simpleMockProvider{response: "summary text"})
+	al := newAgentLoop(cfg, msgBus, &simpleMockProvider{response: "summary text"})
 	t.Cleanup(al.Close)
 	defaultAgent := al.registry.GetDefaultAgent()
 	if defaultAgent == nil {
@@ -615,7 +615,7 @@ func TestAgentLoop_EmitsFollowUpQueuedEvent(t *testing.T) {
 	}
 
 	msgBus := bus.NewMessageBus()
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 	doneCh := make(chan struct{})
 	release := make(chan struct{})

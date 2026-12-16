@@ -73,7 +73,7 @@ func TestNewAgentInstance_UsesDefaultsTemperatureAndMaxTokens(t *testing.T) {
 	cfg.Agents.Defaults.Temperature = &configuredTemp
 
 	provider := &mockProvider{}
-	agent := NewAgentInstance(nil, &cfg.Agents.Defaults, cfg, provider)
+	agent := mustNewAgentInstance(nil, &cfg.Agents.Defaults, cfg, provider)
 
 	if agent.MaxTokens != 1234 {
 		t.Fatalf("MaxTokens = %d, want %d", agent.MaxTokens, 1234)
@@ -105,7 +105,7 @@ func TestNewAgentInstance_DefaultsTemperatureWhenZero(t *testing.T) {
 	cfg.Agents.Defaults.Temperature = &configuredTemp
 
 	provider := &mockProvider{}
-	agent := NewAgentInstance(nil, &cfg.Agents.Defaults, cfg, provider)
+	agent := mustNewAgentInstance(nil, &cfg.Agents.Defaults, cfg, provider)
 
 	if agent.Temperature != 0.0 {
 		t.Fatalf("Temperature = %f, want %f", agent.Temperature, 0.0)
@@ -131,7 +131,7 @@ func TestNewAgentInstance_DefaultsTemperatureWhenUnset(t *testing.T) {
 	}
 
 	provider := &mockProvider{}
-	agent := NewAgentInstance(nil, &cfg.Agents.Defaults, cfg, provider)
+	agent := mustNewAgentInstance(nil, &cfg.Agents.Defaults, cfg, provider)
 
 	if agent.Temperature != 0.7 {
 		t.Fatalf("Temperature = %f, want %f", agent.Temperature, 0.7)
@@ -201,7 +201,7 @@ func TestNewAgentInstance_ResolveCandidatesFromModelListAlias(t *testing.T) {
 			}
 
 			provider := &mockProvider{}
-			agent := NewAgentInstance(nil, &cfg.Agents.Defaults, cfg, provider)
+			agent := mustNewAgentInstance(nil, &cfg.Agents.Defaults, cfg, provider)
 
 			if len(agent.Candidates) != 1 {
 				t.Fatalf("len(Candidates) = %d, want 1", len(agent.Candidates))
@@ -241,7 +241,7 @@ func TestNewAgentInstance_PreservesDistinctLimiterIdentityForSharedResolvedModel
 		},
 	}
 
-	agent := NewAgentInstance(nil, &cfg.Agents.Defaults, cfg, &mockProvider{})
+	agent := mustNewAgentInstance(nil, &cfg.Agents.Defaults, cfg, &mockProvider{})
 	if len(agent.Candidates) != 2 {
 		t.Fatalf("len(Candidates) = %d, want 2", len(agent.Candidates))
 	}
@@ -288,7 +288,7 @@ func TestNewAgentInstance_PreservesConfigIdentityForExplicitProviderModelRef(t *
 		},
 	}
 
-	agent := NewAgentInstance(nil, &cfg.Agents.Defaults, cfg, &mockProvider{})
+	agent := mustNewAgentInstance(nil, &cfg.Agents.Defaults, cfg, &mockProvider{})
 	if len(agent.Candidates) != 1 {
 		t.Fatalf("len(Candidates) = %d, want 1", len(agent.Candidates))
 	}
@@ -345,7 +345,7 @@ func TestNewAgentInstance_MediaReadAllowanceDoesNotGrantExec(t *testing.T) {
 		},
 	}
 
-	agent := NewAgentInstance(nil, &cfg.Agents.Defaults, cfg, &mockProvider{})
+	agent := mustNewAgentInstance(nil, &cfg.Agents.Defaults, cfg, &mockProvider{})
 
 	readTool, ok := agent.Tools.Get("read_file")
 	if !ok {
@@ -887,7 +887,7 @@ func TestNewAgentInstance_CandidateProvidersPopulatedForCrossProviderFallbacks(t
 	}
 
 	primaryProvider := &mockProvider{}
-	agent := NewAgentInstance(nil, &cfg.Agents.Defaults, cfg, primaryProvider)
+	agent := mustNewAgentInstance(nil, &cfg.Agents.Defaults, cfg, primaryProvider)
 
 	// Only fallback models need entries — the primary uses the injected provider directly.
 	wantKeys := []string{
@@ -943,7 +943,7 @@ func TestNewAgentInstance_ReadFileModeSelectsSchema(t *testing.T) {
 		},
 	}
 
-	agent := NewAgentInstance(nil, &cfg.Agents.Defaults, cfg, &mockProvider{})
+	agent := mustNewAgentInstance(nil, &cfg.Agents.Defaults, cfg, &mockProvider{})
 	readTool, ok := agent.Tools.Get("read_file")
 	if !ok {
 		t.Fatal("read_file tool not registered")
@@ -980,7 +980,7 @@ func TestNewAgentInstance_DocumentSearchToolsRespectEnablement(t *testing.T) {
 		},
 	}
 
-	agent := NewAgentInstance(nil, &cfg.Agents.Defaults, cfg, &mockProvider{})
+	agent := mustNewAgentInstance(nil, &cfg.Agents.Defaults, cfg, &mockProvider{})
 	if _, ok := agent.Tools.Get("extract_document"); !ok {
 		t.Fatal("extract_document tool not registered")
 	}
@@ -990,7 +990,7 @@ func TestNewAgentInstance_DocumentSearchToolsRespectEnablement(t *testing.T) {
 
 	cfg.Tools.ExtractDocument.Enabled = false
 	cfg.Tools.SearchFiles.Enabled = false
-	agent = NewAgentInstance(nil, &cfg.Agents.Defaults, cfg, &mockProvider{})
+	agent = mustNewAgentInstance(nil, &cfg.Agents.Defaults, cfg, &mockProvider{})
 	if _, ok := agent.Tools.Get("extract_document"); ok {
 		t.Fatal("extract_document should not be registered when disabled")
 	}
@@ -1018,7 +1018,7 @@ func TestNewAgentInstance_WriteFileCopyReflectsAvailableAltTools(t *testing.T) {
 	}
 
 	writeToolDesc := func(cfg *config.Config) string {
-		agent := NewAgentInstance(nil, &cfg.Agents.Defaults, cfg, &mockProvider{})
+		agent := mustNewAgentInstance(nil, &cfg.Agents.Defaults, cfg, &mockProvider{})
 		writeTool, ok := agent.Tools.Get("write_file")
 		if !ok {
 			t.Fatal("write_file tool not registered")
@@ -1073,7 +1073,7 @@ func TestNewAgentInstance_WriteFileCopyExcludesAllowlistHiddenAltTools(t *testin
 		},
 	}
 
-	agent := NewAgentInstance(&config.AgentConfig{
+	agent := mustNewAgentInstance(&config.AgentConfig{
 		ID:        "restricted",
 		Workspace: workspace,
 	}, &cfg.Agents.Defaults, cfg, &mockProvider{})
@@ -1115,7 +1115,7 @@ func TestNewAgentInstance_InvalidExecConfigDoesNotExit(t *testing.T) {
 		},
 	}
 
-	agent := NewAgentInstance(nil, &cfg.Agents.Defaults, cfg, &mockProvider{})
+	agent := mustNewAgentInstance(nil, &cfg.Agents.Defaults, cfg, &mockProvider{})
 	if agent == nil {
 		t.Fatal("expected agent instance, got nil")
 	}
@@ -1152,7 +1152,7 @@ Use frontmatter identity.
 		},
 	}
 
-	agent := NewAgentInstance(&config.AgentConfig{
+	agent := mustNewAgentInstance(&config.AgentConfig{
 		ID:        "research",
 		Workspace: workspace,
 		Model: &config.AgentModelConfig{
@@ -1207,7 +1207,7 @@ model: claude-frontmatter
 	}
 
 	defaultProvider := &mockProvider{}
-	agent := NewAgentInstance(&config.AgentConfig{
+	agent := mustNewAgentInstance(&config.AgentConfig{
 		ID:        "research",
 		Workspace: workspace,
 	}, &cfg.Agents.Defaults, cfg, defaultProvider)
@@ -1256,7 +1256,7 @@ mcpServers: []
 		},
 	}
 
-	agent := NewAgentInstance(&config.AgentConfig{
+	agent := mustNewAgentInstance(&config.AgentConfig{
 		ID:        "research",
 		Workspace: workspace,
 	}, &cfg.Agents.Defaults, cfg, &mockProvider{})
@@ -1297,7 +1297,7 @@ mcpServers: [github]
 		},
 	}
 
-	agent := NewAgentInstance(&config.AgentConfig{
+	agent := mustNewAgentInstance(&config.AgentConfig{
 		ID:        "research",
 		Workspace: workspace,
 	}, &cfg.Agents.Defaults, cfg, &mockProvider{})
@@ -1331,7 +1331,7 @@ mcpServers: [github]
 		},
 	}
 
-	agent := NewAgentInstance(&config.AgentConfig{
+	agent := mustNewAgentInstance(&config.AgentConfig{
 		ID:        "research",
 		Workspace: workspace,
 	}, &cfg.Agents.Defaults, cfg, &mockProvider{})
@@ -1383,7 +1383,7 @@ func TestNewAgentInstance_ExplicitEmptyToolsFieldBlocksAllTools(t *testing.T) {
 				},
 			}
 
-			agent := NewAgentInstance(&config.AgentConfig{
+			agent := mustNewAgentInstance(&config.AgentConfig{
 				ID:        "research",
 				Workspace: workspace,
 			}, &cfg.Agents.Defaults, cfg, &mockProvider{})

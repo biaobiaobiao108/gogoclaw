@@ -633,7 +633,7 @@ func TestEvolutionBridge_DraftModeUsesProviderDefaultModel(t *testing.T) {
 		},
 	}
 
-	al := NewAgentLoop(cfg, bus.NewMessageBus(), provider)
+	al := newAgentLoop(cfg, bus.NewMessageBus(), provider)
 	t.Cleanup(al.Close)
 	defer al.Close()
 
@@ -679,7 +679,7 @@ func TestEvolutionBridge_DraftModePrefersConfigDefaultModelName(t *testing.T) {
 	}
 	cfg.Agents.Defaults.ModelName = "resolved-config-model"
 
-	al := NewAgentLoop(cfg, bus.NewMessageBus(), provider)
+	al := newAgentLoop(cfg, bus.NewMessageBus(), provider)
 	t.Cleanup(al.Close)
 	defer al.Close()
 
@@ -1002,7 +1002,7 @@ func TestAgentLoop_ReloadProviderAndConfig_RebuildsEvolutionBridge(t *testing.T)
 		},
 	}
 
-	al := NewAgentLoop(cfg, bus.NewMessageBus(), &mockProvider{})
+	al := newAgentLoop(cfg, bus.NewMessageBus(), &mockProvider{})
 	t.Cleanup(al.Close)
 	defer al.Close()
 
@@ -1120,7 +1120,7 @@ func TestEvolutionBridge_ScheduledColdPathSeedsConfiguredAgentWorkspaces(t *test
 			ColdPathTimes:   []string{"03:00"},
 		},
 	}
-	registry := NewAgentRegistry(cfg, &simpleMockProvider{response: "ok"})
+	registry := mustNewAgentRegistry(cfg, &simpleMockProvider{response: "ok"})
 	bridge, err := newEvolutionBridge(registry, cfg, &simpleMockProvider{response: "ok"})
 	if err != nil {
 		t.Fatalf("newEvolutionBridge: %v", err)
@@ -1173,7 +1173,7 @@ func newEvolutionTestLoop(
 		Evolution: evo,
 	}
 
-	return NewAgentLoop(cfg, bus.NewMessageBus(), provider)
+	return newAgentLoop(cfg, bus.NewMessageBus(), provider)
 }
 
 func evolutionStoreForPath(path string) *evolution.Store {

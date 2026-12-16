@@ -498,7 +498,7 @@ func TestLegacyCompact_PostTurn_ExceedsMessageThreshold(t *testing.T) {
 		},
 	}
 	msgBus := bus.NewMessageBus()
-	al := NewAgentLoop(cfg, msgBus, &simpleMockProvider{response: "summary"})
+	al := newAgentLoop(cfg, msgBus, &simpleMockProvider{response: "summary"})
 	t.Cleanup(al.Close)
 
 	defaultAgent := al.registry.GetDefaultAgent()
@@ -650,7 +650,7 @@ func TestIngestCalledDuringTurn(t *testing.T) {
 	}
 
 	msgBus := bus.NewMessageBus()
-	al := NewAgentLoop(cfg, msgBus, &simpleMockProvider{response: "done"})
+	al := newAgentLoop(cfg, msgBus, &simpleMockProvider{response: "done"})
 	t.Cleanup(al.Close)
 	defaultAgent := al.registry.GetDefaultAgent()
 	if defaultAgent == nil {
@@ -726,7 +726,7 @@ func TestClearCommandRoutedAgentCallsContextManagerClear(t *testing.T) {
 		},
 	}
 
-	al := NewAgentLoop(cfg, bus.NewMessageBus(), &simpleMockProvider{response: "done"})
+	al := newAgentLoop(cfg, bus.NewMessageBus(), &simpleMockProvider{response: "done"})
 	t.Cleanup(al.Close)
 	if al.contextManager != mock {
 		t.Fatalf("expected mock context manager, got %T", al.contextManager)
@@ -887,7 +887,7 @@ func testConfig(t *testing.T) *config.Config {
 func newCMTestAgentLoop(t *testing.T, cfg *config.Config) *AgentLoop {
 	t.Helper()
 	msgBus := bus.NewMessageBus()
-	al := NewAgentLoop(cfg, msgBus, &simpleMockProvider{response: "test"})
+	al := newAgentLoop(cfg, msgBus, &simpleMockProvider{response: "test"})
 	t.Cleanup(al.Close)
 	return al
 }

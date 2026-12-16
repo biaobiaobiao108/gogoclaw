@@ -366,7 +366,7 @@ func TestConfiguredStreamingEligibilityGates(t *testing.T) {
 
 			if tt.streamingProvider {
 				provider := &configuredStreamingProvider{}
-				al := NewAgentLoop(cfg, msgBus, provider)
+				al := newAgentLoop(cfg, msgBus, provider)
 				t.Cleanup(al.Close)
 				runConfiguredStreamingTurn(t, al, tt.channel)
 				if provider.streamCalls != tt.wantStreamCalls {
@@ -379,7 +379,7 @@ func TestConfiguredStreamingEligibilityGates(t *testing.T) {
 			}
 
 			provider := &configuredStreamingChatOnlyProvider{}
-			al := NewAgentLoop(cfg, msgBus, provider)
+			al := newAgentLoop(cfg, msgBus, provider)
 			t.Cleanup(al.Close)
 			runConfiguredStreamingTurn(t, al, tt.channel)
 			if provider.chatCalls != tt.wantChatCalls {
@@ -399,7 +399,7 @@ func TestConfiguredStreamingPreChunkFailureFallsBackToChat(t *testing.T) {
 		}},
 		chatResponse: &providers.LLMResponse{Content: "chat after stream failure"},
 	}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 
 	got := runConfiguredStreamingTurn(t, al, "pico")
@@ -426,7 +426,7 @@ func TestConfiguredStreamingBudgetStopDoesNotEnterFallback(t *testing.T) {
 	msgBus := bus.NewMessageBus()
 	msgBus.SetStreamDelegate(configuredStreamingDelegate{streamer: &recordingStreamer{}})
 	provider := &configuredStreamingProvider{}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 	defer al.Close()
 	agent := al.GetRegistry().GetDefaultAgent()
@@ -460,7 +460,7 @@ func TestConfiguredStreamingDisabledForInternalTurnWithoutUserVisibleOutput(t *t
 		}},
 		chatResponse: &providers.LLMResponse{Content: "chat response"},
 	}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 	opts := configuredStreamingProcessOptions("pico")
 	opts.SendResponse = false
@@ -492,7 +492,7 @@ func TestConfiguredStreamingVisibleSendResponseFalseRetainsFinalizedStreamMarker
 			response: &providers.LLMResponse{Content: "stream response"},
 		}},
 	}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 
 	got := runConfiguredStreamingTurn(t, al, "pico")
@@ -516,7 +516,7 @@ func TestRunTurnWithSteeringDoesNotRepublishStreamedFinal(t *testing.T) {
 			response: &providers.LLMResponse{Content: "hello"},
 		}},
 	}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 
 	al.runTurnWithSteering(context.Background(), bus.InboundMessage{
@@ -557,7 +557,7 @@ func TestConfiguredStreamingStreamsPicoReasoningBeforeAnswerContent(t *testing.T
 			},
 		}},
 	}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 
 	got := runConfiguredStreamingTurn(t, al, "pico")
@@ -604,7 +604,7 @@ func TestConfiguredStreamingSuppressesPicoReasoningWhenThinkingOff(t *testing.T)
 			},
 		}},
 	}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 
 	got := runConfiguredStreamingTurn(t, al, "pico")
@@ -638,7 +638,7 @@ func TestConfiguredStreamingFinalFlushFailureAfterVisibleOutputReturnsErrorWitho
 			response: &providers.LLMResponse{Content: "stream response"},
 		}},
 	}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 
 	_, err := al.runAgentLoop(
@@ -669,7 +669,7 @@ func TestConfiguredStreamingFinalFlushFailureBeforeVisibleOutputPublishesFallbac
 			response: &providers.LLMResponse{Content: "stream response"},
 		}},
 	}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 
 	got := runConfiguredStreamingTurn(t, al, "pico")
@@ -703,7 +703,7 @@ func TestConfiguredStreamingFinalFlushFailureBeforeVisibleOutputKeepsNormalOutbo
 			response: &providers.LLMResponse{Content: "stream response"},
 		}},
 	}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 	opts := configuredStreamingProcessOptions("pico")
 	opts.SendResponse = true
@@ -740,7 +740,7 @@ func TestConfiguredStreamingUpdateFailureThenStreamErrorFallsBackToChat(t *testi
 		}},
 		chatResponse: &providers.LLMResponse{Content: "chat fallback after invisible update"},
 	}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 
 	got := runConfiguredStreamingTurn(t, al, "pico")
@@ -776,7 +776,7 @@ func TestConfiguredStreamingUpdateFailureThenStreamSuccessFallsBackToChat(t *tes
 		}},
 		chatResponse: &providers.LLMResponse{Content: "chat fallback after invisible update"},
 	}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 
 	got := runConfiguredStreamingTurn(t, al, "pico")
@@ -812,7 +812,7 @@ func TestConfiguredStreamingLaterUpdateFailureThenStreamSuccessReturnsVisibleErr
 		}},
 		chatResponse: &providers.LLMResponse{Content: "chat fallback after later update failure"},
 	}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 
 	_, err := al.runAgentLoop(
@@ -884,7 +884,7 @@ func TestConfiguredStreamingBeforeLLMModelRewriteReevaluatesModelStreaming(t *te
 					response: &providers.LLMResponse{Content: "stream response"},
 				}},
 			}
-			al := NewAgentLoop(cfg, msgBus, provider)
+			al := newAgentLoop(cfg, msgBus, provider)
 			t.Cleanup(al.Close)
 			if err := al.MountHook(NamedHook("rewrite-model", configuredStreamingBeforeModelHook{
 				model: tt.rewriteModel,
@@ -932,7 +932,7 @@ func TestConfiguredStreamingPostChunkFailureDoesNotFallBackToChat(t *testing.T) 
 			err:    errors.New("stream failed after chunk"),
 		}},
 	}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 
 	_, err := al.runAgentLoop(
@@ -966,7 +966,7 @@ func TestConfiguredStreamingPostChunkEOFDoesNotRetryOrCancelVisibleOutput(t *tes
 		}},
 		chatResponse: &providers.LLMResponse{Content: "chat retry"},
 	}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 
 	_, err := al.runAgentLoop(
@@ -999,7 +999,7 @@ func TestConfiguredStreamingFinalizesAfterAfterLLMHookMutation(t *testing.T) {
 			response: &providers.LLMResponse{Content: "original streamed response"},
 		}},
 	}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 	if err := al.MountHook(NamedHook("rewrite-stream-response", configuredStreamingAfterHook{
 		content: "hooked final response",
@@ -1038,7 +1038,7 @@ func TestConfiguredStreamingAfterLLMAbortCancelsPublishedStream(t *testing.T) {
 					response: &providers.LLMResponse{Content: "should not be visible"},
 				}},
 			}
-			al := NewAgentLoop(cfg, msgBus, provider)
+			al := newAgentLoop(cfg, msgBus, provider)
 			t.Cleanup(al.Close)
 			if err := al.MountHook(NamedHook("abort-stream-response", configuredStreamingAfterHook{
 				action: tt.action,
@@ -1073,7 +1073,7 @@ func TestConfiguredStreamingFinalizesWithDefaultResponseWhenContentEmpty(t *test
 			response: &providers.LLMResponse{},
 		}},
 	}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 
 	got := runConfiguredStreamingTurn(t, al, "pico")
@@ -1110,7 +1110,7 @@ func TestConfiguredStreamingToolCallsUseCompleteStreamResponse(t *testing.T) {
 			},
 		},
 	}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 	agent := al.GetRegistry().GetDefaultAgent()
 	agent.Tools.Register(&toolLimitTestTool{})
@@ -1162,7 +1162,7 @@ func TestConfiguredStreamingTelegramQueuesResponsesInTurnOrder(t *testing.T) {
 		}},
 		chatResponse: &providers.LLMResponse{Content: "tool call handled"},
 	}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 	al.GetRegistry().GetDefaultAgent().Tools.Register(&toolLimitTestTool{})
 	got := runConfiguredStreamingTurn(t, al, "telegram")

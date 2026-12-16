@@ -385,7 +385,7 @@ func newTurnCoordTestLoop(t *testing.T, provider providers.LLMProvider) (*AgentL
 	}
 
 	msgBus := bus.NewMessageBus()
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 	agent := al.registry.GetDefaultAgent()
 	if agent == nil {
@@ -834,7 +834,7 @@ func TestPipeline_CallLLM_HTTP5xxRetry(t *testing.T) {
 	}
 
 	msgBus := bus.NewMessageBus()
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 	defer al.Close()
 	agent := al.registry.GetDefaultAgent()
@@ -948,7 +948,7 @@ func TestPipeline_CallLLM_RetryConfigRespected(t *testing.T) {
 
 	msgBus := bus.NewMessageBus()
 	provider := &errorProvider{errType: "connection_reset"}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 	defer al.Close()
 	agent := al.registry.GetDefaultAgent()
@@ -1000,7 +1000,7 @@ func TestPipeline_CallLLM_RetryCountLimit(t *testing.T) {
 	}
 
 	msgBus := bus.NewMessageBus()
-	al := NewAgentLoop(cfg, msgBus, counterPrv)
+	al := newAgentLoop(cfg, msgBus, counterPrv)
 	t.Cleanup(al.Close)
 	defer al.Close()
 	agent := al.registry.GetDefaultAgent()

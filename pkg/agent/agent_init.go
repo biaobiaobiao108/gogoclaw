@@ -22,7 +22,9 @@ import (
 	"github.com/biaobiaobiao108/gogoclaw/pkg/tools"
 )
 
-func NewAgentLoop(cfg *config.Config, msgBus *bus.MessageBus, provider providers.LLMProvider, opts ...AgentLoopOption) *AgentLoop {
+// newAgentLoop is a test convenience wrapper that panics on error.
+// Production code must use NewAgentLoopChecked.
+func newAgentLoop(cfg *config.Config, msgBus *bus.MessageBus, provider providers.LLMProvider, opts ...AgentLoopOption) *AgentLoop {
 	loop, err := NewAgentLoopChecked(cfg, msgBus, provider, opts...)
 	if err != nil {
 		panic(err)

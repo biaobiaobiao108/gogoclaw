@@ -281,7 +281,7 @@ func TestStreamingFallbackBeforeVisibleOutputKeepsCandidateChain(t *testing.T) {
 	provider := &configuredStreamingProvider{streamPlan: []configuredStreamingCall{{err: errors.New("unavailable")}}}
 	b := bus.NewMessageBus()
 	b.SetStreamDelegate(configuredStreamingDelegate{streamer: &recordingStreamer{}})
-	al := NewAgentLoop(cfg, b, provider)
+	al := newAgentLoop(cfg, b, provider)
 	t.Cleanup(al.Close)
 	defer al.Close()
 	runConfiguredStreamingTurn(t, al, "pico")

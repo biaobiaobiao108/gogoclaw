@@ -41,7 +41,7 @@ func newHookTestLoop(
 		},
 	}
 
-	al := NewAgentLoop(cfg, bus.NewMessageBus(), provider)
+	al := newAgentLoop(cfg, bus.NewMessageBus(), provider)
 	t.Cleanup(al.Close)
 	agent := al.registry.GetDefaultAgent()
 	if agent == nil {

@@ -79,7 +79,7 @@ func newCoreLoopTestAgent(t *testing.T, provider providers.LLMProvider) (*AgentL
 	cfg.Agents.Defaults.Workspace = t.TempDir()
 	cfg.Agents.Defaults.MaxParallelTurns = 2
 	msgBus := bus.NewMessageBus()
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 	runCtx, cancelRun := context.WithCancel(context.Background())
 	runDone := make(chan error, 1)
@@ -176,7 +176,7 @@ func TestRuntimeSnapshotStaysCoherentDuringReload(t *testing.T) {
 	cfg := config.DefaultConfig()
 	cfg.Agents.Defaults.Workspace = t.TempDir()
 	msgBus := bus.NewMessageBus()
-	al := NewAgentLoop(cfg, msgBus, &mockProvider{})
+	al := newAgentLoop(cfg, msgBus, &mockProvider{})
 	t.Cleanup(al.Close)
 	t.Cleanup(func() {
 		al.Close()
@@ -231,7 +231,7 @@ func TestMessageToolAllowedTargetsFollowReload(t *testing.T) {
 	cfg.Agents.Defaults.Workspace = t.TempDir()
 	cfg.Tools.Message.AllowedTargets = []config.MessageTarget{{Channel: "telegram", ChatID: "old"}}
 	msgBus := bus.NewMessageBus()
-	al := NewAgentLoop(cfg, msgBus, &mockProvider{})
+	al := newAgentLoop(cfg, msgBus, &mockProvider{})
 	t.Cleanup(al.Close)
 	t.Cleanup(func() { al.Close(); msgBus.Close() })
 
@@ -268,7 +268,7 @@ func TestStopCancelsAndWaitsForBackgroundWork(t *testing.T) {
 	cfg := config.DefaultConfig()
 	cfg.Agents.Defaults.Workspace = t.TempDir()
 	msgBus := bus.NewMessageBus()
-	al := NewAgentLoop(cfg, msgBus, &mockProvider{})
+	al := newAgentLoop(cfg, msgBus, &mockProvider{})
 	t.Cleanup(al.Close)
 	t.Cleanup(func() { msgBus.Close() })
 
@@ -299,7 +299,7 @@ func TestStopCancelsCriticalSubTurn(t *testing.T) {
 	cfg.Agents.Defaults.Workspace = t.TempDir()
 	msgBus := bus.NewMessageBus()
 	provider := &criticalWaitProvider{started: make(chan struct{})}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 	t.Cleanup(func() { msgBus.Close() })
 
@@ -338,7 +338,7 @@ func TestRespondApprovalConcurrentCAS(t *testing.T) {
 	cfg := config.DefaultConfig()
 	cfg.Agents.Defaults.Workspace = t.TempDir()
 	msgBus := bus.NewMessageBus()
-	al := NewAgentLoop(cfg, msgBus, &mockProvider{})
+	al := newAgentLoop(cfg, msgBus, &mockProvider{})
 	t.Cleanup(al.Close)
 	t.Cleanup(func() { al.Close(); msgBus.Close() })
 

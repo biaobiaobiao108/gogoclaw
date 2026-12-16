@@ -655,7 +655,7 @@ func TestProcessMessage_NativeSearchHandlesHookClearingOptions(t *testing.T) {
 	cfg.Tools.Web.PreferNative = true
 
 	provider := &nativeSearchProvider{supported: true}
-	al := NewAgentLoop(cfg, bus.NewMessageBus(), provider)
+	al := newAgentLoop(cfg, bus.NewMessageBus(), provider)
 	t.Cleanup(al.Close)
 	defer al.Close()
 	agent := al.registry.GetDefaultAgent()
@@ -740,7 +740,7 @@ func TestProcessMessage_ContextOverflowRecovery(t *testing.T) {
 	_ = cfg
 
 	provider := &overflowProvider{}
-	al.registry = NewAgentRegistry(al.cfg, provider)
+	al.registry = mustNewAgentRegistry(al.cfg, provider)
 
 	sessionKey := "agent:main:test-session"
 	agent := al.GetRegistry().GetDefaultAgent()
@@ -775,7 +775,7 @@ func TestProcessMessage_ContextOverflow_AnthropicStyle(t *testing.T) {
 	_ = cfg
 
 	provider := &overflowProvider{}
-	al.registry = NewAgentRegistry(al.cfg, provider)
+	al.registry = mustNewAgentRegistry(al.cfg, provider)
 
 	recoveryMsg := "error: status 400: context_window_exceeded"
 
@@ -875,7 +875,7 @@ func TestParallelMessageProcessing_DifferentSessionsProcessedConcurrently(t *tes
 		},
 	}
 
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 	defer al.Close()
 
@@ -962,7 +962,7 @@ func TestParallelMessageProcessing_SameSessionProcessedSequentially(t *testing.T
 	msgBus := bus.NewMessageBus()
 	defer msgBus.Close()
 
-	al := NewAgentLoop(cfg, msgBus, &concurrentMockProvider{
+	al := newAgentLoop(cfg, msgBus, &concurrentMockProvider{
 		responseFunc: func(callID int) string {
 			firstResponse.Do(func() {
 				wg.Done()
@@ -1054,7 +1054,7 @@ func TestRunWorkerPanicReleasesSessionTurnState(t *testing.T) {
 
 	msgBus := bus.NewMessageBus()
 	provider := &panicAfterStartProvider{started: make(chan struct{})}
-	al := NewAgentLoop(cfg, msgBus, provider)
+	al := newAgentLoop(cfg, msgBus, provider)
 	t.Cleanup(al.Close)
 	defer al.Close()
 

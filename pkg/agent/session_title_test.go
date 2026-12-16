@@ -366,7 +366,7 @@ func TestSessionTitleThroughPicoTurn(t *testing.T) {
 	root := t.TempDir()
 	cfg := &config.Config{Agents: config.AgentsConfig{Defaults: config.AgentDefaults{Workspace: root, ModelName: "test-model", MaxTokens: 4096, MaxToolIterations: 10, ContextManager: "seahorse"}}}
 	p := &simpleMockProvider{response: "生成的标题"}
-	al := NewAgentLoop(cfg, bus.NewMessageBus(), p)
+	al := newAgentLoop(cfg, bus.NewMessageBus(), p)
 	t.Cleanup(al.Close)
 	defer al.Close()
 	ctx := bus.InboundContext{Channel: "pico", ChatID: "pico:sample", ChatType: "direct", SenderID: "pico-user", MessageID: "first-id"}

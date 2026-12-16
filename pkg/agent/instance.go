@@ -90,8 +90,9 @@ func (p *unavailableLLMProvider) Chat(
 
 func (p *unavailableLLMProvider) GetDefaultModel() string { return p.model }
 
-// NewAgentInstance creates an agent instance from config.
-func NewAgentInstance(
+// mustNewAgentInstance is the test-only counterpart of newAgentInstance: it
+// panics on error instead of returning one.
+func mustNewAgentInstance(
 	agentCfg *config.AgentConfig, defaults *config.AgentDefaults, cfg *config.Config, provider providers.LLMProvider,
 ) *AgentInstance {
 	instance, err := newAgentInstance(agentCfg, defaults, cfg, provider)
